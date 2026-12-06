@@ -92,7 +92,7 @@ function showProfile(id){
     meter.max=max;meter.value=value;row.append(label+" "+value,meter);bars.append(row);
   }
   const title=document.createElement("h3");title.textContent=p.name+" · "+p.role;area.append(title);
-  const stats=document.createElement("p");stats.textContent=`難度 ${difficulty} · HP ${p.hp} · EN ${p.mp} · 速度 ${p.speed} · 重量 ${p.mass}`;area.append(stats,bars);
+  const stats=document.createElement("p");stats.textContent=`難度 ${difficulty} · 重量 ${p.mass}`;area.append(stats,bars);
   const list=document.createElement("ul");
   p.labels.forEach((label,i)=>{
     const li=document.createElement("li"),button=document.createElement("button");

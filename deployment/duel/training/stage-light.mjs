@@ -7,9 +7,26 @@ const glow=(ctx,x,y,rx,ry,color)=>{
 
 export class StageLight {
   constructor(){
+    this.crate=document.createElement("canvas");this.crate.width=56;this.crate.height=53;
+    const ctx=this.crate.getContext("2d");
+    const paint=(color,points)=>{
+      ctx.fillStyle=color;ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
+    };
+    paint("#0b1520",[[5,15],[15,4],[44,4],[51,13],[51,45],[42,51],[8,49]]);
+    paint("#284557",[[5,15],[16,6],[45,6],[48,13],[39,17],[10,17]]);
+    paint("#385463",[[10,20],[39,20],[42,44],[14,46]]);
+    paint("#182b3b",[[43,18],[49,14],[49,44],[43,47]]);
+    paint("#7ac6d5",[[17,24],[35,24],[34,27],[18,27]]);
+    paint("#a98950",[[10,35],[14,35],[17,44],[13,44]]);
     this.shadow=document.createElement("canvas");
     this.shadow.width=128;this.shadow.height=40;
     glow(this.shadow.getContext("2d"),64,20,63,19,"#02060cda");
+  }
+  prop(ctx,prop){
+    this.contact(ctx,prop.x,prop.y,0);
+    ctx.save();if(prop.hp<28)ctx.filter="saturate(.7) brightness(.8)";
+    ctx.drawImage(this.crate,prop.x-26,prop.y-47,52,49);ctx.restore();
   }
   ambient(ctx,tick,quality){
     ctx.save();

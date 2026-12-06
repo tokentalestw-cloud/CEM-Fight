@@ -176,7 +176,8 @@ export class CameraController {
     this.zoom+=(targetZoom-this.zoom)*damping;
     const scale=base*this.zoom;
     const center=(v,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,v));
-    this.x=center(this.x+(followX-this.x)*damping,w/2/scale,960-w/2/scale);
+    const focalX=frame.length===2&&highlight?followX+(effects.focal.x-followX)*highlight*.65:followX;
+    this.x=center(this.x+(focalX-this.x)*damping,w/2/scale,960-w/2/scale);
     this.y=center(this.y+(followY-60-this.y)*damping,h/2/scale,500-h/2/scale);
     const characterScale=this.characterHeight*h/base/166;
     ctx.translate(w/2,h/2);ctx.scale(scale,scale);
@@ -193,13 +194,7 @@ export class CameraController {
     const matrix=ctx.getTransform(),commands=[],details=[];
     for(const f of [...game.players,...game.props].sort((x,y)=>x.y-y.y)){
       if(f.slot===undefined){
-        if(f.hp>0){
-          ctx.fillStyle="#070e16bb";ctx.fillRect(f.x-24,f.y-4,48,8);
-          ctx.fillStyle="#1e3445";ctx.fillRect(f.x-18,f.y-43,36,43);
-          ctx.strokeStyle=f.hp===28?"#598ca3":"#ed9265";ctx.lineWidth=2;
-          ctx.strokeRect(f.x-18,f.y-43,36,43);
-          ctx.fillStyle="#83d8ef";ctx.fillRect(f.x-11,f.y-33,22,3);
-        }
+        if(f.hp>0)this.stageLight.prop(ctx,f);
         continue;
       }
       const old=previous[f.slot]??f;
