@@ -565,7 +565,7 @@ class Room:
             totalStages=len(STAGES) if self.solo else None,
             stageKey=self.stage_key,
             stageName=STAGES[self.stage][0] if self.solo else STAGE_KEYS.get(self.stage_key, "清華大草坪"),
-            briefing=now < self.resume,
+            briefing=False,
             enemiesRemaining=sum(1 for p in self.players[1:] if p.hp > 0) if self.solo else None,
             enemiesTotal=len(self.players) - 1 if self.solo else None,
         )
@@ -696,7 +696,7 @@ def application():
     app.router.add_get("/solo/", duel_page)
 
     async def landing(_):
-        return web.FileResponse(PROJECT / "deployment/duel/home.html")
+        return web.FileResponse(PROJECT / "deployment/duel/home.html", headers={"Cache-Control": "no-store"})
 
     async def roster(_):
         return web.FileResponse(PROJECT / "deployment/duel/roster.html")

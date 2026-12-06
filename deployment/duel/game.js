@@ -208,7 +208,7 @@ function connect(type) {
       $("roomCode").textContent = solo ? "單人闖關" : "房號 " + roomCode;
       $("lobby").hidden = true;
       $("room").hidden = false;
-      $("status").textContent = solo ? "進入關卡…" : "等待對手加入…";
+      $("status").textContent = solo ? "" : "等待對手加入…";
       document.activeElement?.blur();
       smooth.clear(); damageTrail.clear();
       particles.length = 0; skillFx.length = 0; popups.length = 0;
@@ -227,7 +227,7 @@ function connect(type) {
         $("roomCode").textContent = `房號 ${roomCode} · ${state.stageName}`;
       }
       $("status").textContent = state.winner === null
-        ? (state.briefing ? `${state.stageName}：準備作戰` : `剩餘 ${state.left} 秒`)
+        ? `剩餘 ${state.left} 秒`
         : solo ? (state.winner === 0 ? "六大清大地標制霸！作戰勝利" : "作戰失敗")
         : state.winner < 0 ? "平手" : state.winner === slot ? "你贏了" : "對手獲勝";
 
@@ -239,7 +239,7 @@ function connect(type) {
       const me = state.fighters[slot];
       if (me?.combo > matchStats.maxCombo) matchStats.maxCombo = me.combo;
 
-      // Process real server combat events
+      // Process real server combat events with refined, comfortable tactile feedback
       if (Array.isArray(state.events)) {
         for (const ev of state.events) {
           if (ev.kind === "hit" || ev.kind === "guard") {
@@ -250,17 +250,18 @@ function connect(type) {
             popups.push({
               x: ev.x, y: ev.y - (ev.z || 0) - 115,
               text: isGuard ? `格擋 -${ev.dmg}` : (heavy ? `-${ev.dmg}!` : `-${ev.dmg}`),
-              color: col, scale: heavy ? 1.38 : 1.0, life: 0.82,
+              color: col, scale: heavy ? 1.32 : 1.0, life: 0.78,
             });
-            spawnHitBurst(ev.x, ev.y - (ev.z || 0) - 64, col, ev.dir || 1, heavy ? 20 : 10, isGuard);
+            spawnHitBurst(ev.x, ev.y - (ev.z || 0) - 64, col, ev.dir || 1, heavy ? 18 : 9, isGuard);
             if (!isGuard) {
-              shake = Math.min(18, shake + (heavy ? 12 : 5));
-              shakeDirX = (ev.dir || 1) * (heavy ? 8 : 3.2);
-              if (heavy) { zoomPunch = 0.048; flashAlpha = 0.18; }
+              // Gentle, comfortable micro-shake (no nausea!)
+              shake = Math.min(3.6, shake + (heavy ? 2.8 : 1.3));
+              shakeDirX = (ev.dir || 1) * (heavy ? 1.8 : 0.7);
+              if (heavy) zoomPunch = 0.012;
               if (ev.target !== slot) comboPop = 1.0;
               playSfx(heavy ? "heavy" : "hit");
             } else {
-              shake = Math.min(10, shake + 3);
+              shake = Math.min(2.0, shake + 0.8);
               playSfx("guard");
             }
           } else if (ev.kind === "blink") {
@@ -277,7 +278,7 @@ function connect(type) {
             const prof = profiles.get(f.character);
             spawnCharacterSkillVfx(f.character, f.skill, f.x, f.y, f.z || 0, f.facing, prof?.color || "#7ee4ff");
             if (f.skill === "awaken") {
-              ultDim = 0.52; zoomPunch = 0.06; shake = Math.min(18, shake + 9);
+              ultDim = 0.36; zoomPunch = 0.016; shake = Math.min(3.8, shake + 2.4);
               if (idx === slot) playSfx("awaken");
             } else if (idx === slot) {
               playSfx("skill");
@@ -579,6 +580,37 @@ function render(now) {
   requestAnimationFrame(render);
 }
 
+// One-time pre-baked 3D studio lighting cache (0ms per frame -> silky 60fps + maximum 3D depth!)
+const sculptedCache = new WeakMap();
+function getSculptedSprite(image, accent) {
+  if (!image?.complete || !image.naturalWidth) return null;
+  let cached = sculptedCache.get(image);
+  if (cached) return cached;
+  const c = document.createElement("canvas");
+  c.width = image.naturalWidth;
+  c.height = image.naturalHeight;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(image, 0, 0);
+  // Subtle 3D cylindrical volume shading + warm top-left key light + cool bottom-right depth
+  g.globalCompositeOperation = "source-atop";
+  const vol = g.createLinearGradient(0, 0, c.width, c.height);
+  vol.addColorStop(0, "rgba(255,250,235,0.16)");
+  vol.addColorStop(0.45, "rgba(255,255,255,0)");
+  vol.addColorStop(1, "rgba(10,20,42,0.22)");
+  g.fillStyle = vol;
+  g.fillRect(0, 0, c.width, c.height);
+  // Subtle elemental rim sheen along upper silhouette
+  const rim = g.createLinearGradient(0, 0, c.width * 0.4, c.height * 0.35);
+  rim.addColorStop(0, accent ? accent + "28" : "rgba(180,230,255,0.16)");
+  rim.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = rim;
+  g.fillRect(0, 0, c.width, c.height);
+  sculptedCache.set(image, c);
+  return c;
+}
+
 function drawScene(t, dt) {
   const w = viewW, h = viewH;
   const meta = STAGE_META[currentStageKey] || STAGE_META.lawn;
@@ -587,35 +619,30 @@ function drawScene(t, dt) {
   ctx.fillStyle = "#0a121d";
   ctx.fillRect(0, 0, w, h);
 
-  // Decay camera punch, shake, ultimate dim & smooth horizontal parallax
-  shake = Math.max(0, shake - dt * 36);
-  shakeDirX *= Math.exp(-16 * dt);
-  zoomPunch *= Math.exp(-14 * dt);
-  flashAlpha = Math.max(0, flashAlpha - dt * 1.6);
-  ultDim = Math.max(0, ultDim - dt * 1.35);
+  // Decay camera punch, shake, ultimate dim
+  shake = Math.max(0, shake - dt * 26);
+  shakeDirX *= Math.exp(-20 * dt);
+  zoomPunch *= Math.exp(-16 * dt);
+  flashAlpha = 0;
+  ultDim = Math.max(0, ultDim - dt * 1.4);
   comboPop = Math.max(0, comboPop - dt * 4.5);
 
-  const mePos = smooth.get(slot);
-  const targetCam = mePos ? Math.max(-28, Math.min(28, (480 - mePos.x) * 0.065)) : 0;
-  camOffset += (targetCam - camOffset) * (1 - Math.exp(-6 * dt));
-
-  const ox = (shake ? Math.cos(t * 88) * shake : 0) + shakeDirX;
-  const oy = shake ? Math.sin(t * 72) * shake * 0.45 : 0;
+  const ox = (shake ? Math.cos(t * 58) * shake : 0) + shakeDirX;
+  const oy = shake ? Math.sin(t * 48) * shake * 0.4 : 0;
 
   // Full-bleed NTHU landmark background (fill cleanly so buildings stay above the walk zone on every aspect ratio)
   const stageImg = stages[currentStageKey] || stages.lawn;
   if (stageImg?.complete && stageImg.naturalWidth) {
-    const padX = w * (0.02 + zoomPunch * 0.5);
-    const padY = h * (0.02 + zoomPunch * 0.5);
-    ctx.drawImage(stageImg, -padX + ox * 0.55, -padY + oy * 0.55, w + padX * 2, h + padY * 2);
+    const padX = w * (0.015 + zoomPunch * 0.5);
+    const padY = h * (0.015 + zoomPunch * 0.5);
+    ctx.drawImage(stageImg, -padX + ox * 0.45, -padY + oy * 0.45, w + padX * 2, h + padY * 2);
     const grad = ctx.createLinearGradient(0, h * 0.58, 0, h);
     grad.addColorStop(0, "rgba(6,12,22,0)");
-    grad.addColorStop(1, "rgba(6,12,22,0.32)");
+    grad.addColorStop(1, "rgba(6,12,22,0.30)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, h * 0.58, w, h * 0.42);
   }
 
-  // Ultimate cinematic spotlight dim behind fighters & VFX
   if (ultDim > 0.01) {
     ctx.fillStyle = `rgba(3,6,16,${ultDim})`;
     ctx.fillRect(0, 0, w, h);
@@ -625,7 +652,7 @@ function drawScene(t, dt) {
   // while sprites keep uniform aspect ratio (un-stretched!) via `aspectFix`.
   const sx = w / 960;
   const sy = h / 500;
-  const aspectFix = sy / sx; // divides horizontal sprite scale so sprites are never stretched on wide screens!
+  const aspectFix = sy / sx;
 
   ctx.save();
   ctx.translate(ox, oy);
@@ -638,7 +665,7 @@ function drawScene(t, dt) {
     if (m.x < -10) m.x = 970;
     if (m.y > 510) { m.y = -10; m.x = Math.random() * 960; }
     const sway = Math.sin(t * 2.2 + m.ph) * 6;
-    ctx.globalAlpha = meta.moteKind === "petal" ? 0.65 : 0.40;
+    ctx.globalAlpha = meta.moteKind === "petal" ? 0.62 : 0.38;
     ctx.fillStyle = meta.mote;
     ctx.beginPath();
     if (meta.moteKind === "petal") {
@@ -654,17 +681,40 @@ function drawScene(t, dt) {
     const list = state.fighters.map((f, idx) => {
       let s = smooth.get(idx);
       if (!s || Math.hypot(f.x - s.x, f.y - s.y) > 260) {
-        s = {x: f.x, y: f.y, z: f.z || 0, walkPhase: 0, atkPhase: 0, hitTilt: 0, dustCd: 0};
+        s = {
+          x: f.x, y: f.y, z: f.z || 0, prevZ: f.z || 0, vzEst: 0,
+          walkPhase: 0, atkPhase: 0, prevAttack: false, comboStep: 0,
+          hitTilt: 0, landTimer: 0, dustCd: 0, guardPhase: 0,
+        };
         smooth.set(idx, s);
       }
       const k = 1 - Math.exp(-28 * dt);
+      s.prevZ = s.z;
       s.x += (f.x - s.x) * k;
       s.y += (f.y - s.y) * k;
       s.z += ((f.z || 0) - s.z) * k;
-      s.walkPhase = f.moving ? (s.walkPhase + dt * 11.5) % 4 : 0;
-      s.atkPhase = f.attack ? Math.min(1, s.atkPhase + dt * 12) : Math.max(0, s.atkPhase - dt * 14);
+      s.vzEst = (s.z - s.prevZ) / dt;
+      // Detect landing impact -> trigger squash & twin landing dust puffs!
+      if (s.prevZ > 8 && s.z <= 2) {
+        s.landTimer = 0.16;
+        for (const dir of [-1, 1]) {
+          particles.push({
+            kind: "spark", x: s.x + dir * 12, y: s.y,
+            vx: dir * 55, vy: -22, color: "rgba(225,235,248,0.65)", life: 0.24, max: 0.24, size: 5.5,
+          });
+        }
+      }
+      s.landTimer = Math.max(0, s.landTimer - dt);
+      // Track 3-hit combo step variation so every strike looks distinct!
+      if (f.attack && !s.prevAttack) s.comboStep = (s.comboStep + 1) % 3;
+      s.prevAttack = Boolean(f.attack);
+
+      s.walkPhase = f.moving ? (s.walkPhase + dt * 12) % 8 : 0;
+      s.atkPhase = f.attack ? Math.min(1, s.atkPhase + dt * 11.5) : Math.max(0, s.atkPhase - dt * 13);
       s.hitTilt = f.hit ? Math.min(1, s.hitTilt + dt * 20) : Math.max(0, s.hitTilt - dt * 10);
-      // Subtle footstep dust puffs when running on ground
+      s.guardPhase = f.guard ? Math.min(1, s.guardPhase + dt * 14) : Math.max(0, s.guardPhase - dt * 12);
+
+      // Subtle footstep dust puffs on heel-strike
       s.dustCd -= dt;
       if (f.moving && s.z <= 1 && s.dustCd <= 0 && particles.length < 70) {
         s.dustCd = 0.16;
@@ -706,7 +756,7 @@ function drawScene(t, dt) {
       ctx.beginPath();
       ctx.ellipse(meta.skew * 22 * shadowScale * aspectFix, 3, baseRadius * 1.24 * shadowScale, 9.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(3,6,12,0.60)";
+      ctx.fillStyle = "rgba(3,6,12,0.62)";
       ctx.beginPath();
       ctx.ellipse(0, 1, baseRadius * 0.78 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -735,56 +785,167 @@ function drawScene(t, dt) {
       }
       ctx.restore();
 
-      // Fluid motion continuity + physical hit recoil (constant base size, zero ctx.filter!)
-      const breathe = !f.moving && !f.attack && s.z <= 1 ? Math.sin(t * 3.5 + idx) * 0.015 : 0;
-      const walkBob = f.moving && s.z <= 1 && !profile.hover ? Math.abs(Math.sin(s.walkPhase * Math.PI * 0.5)) * 4.8 : 0;
-      const recoilLean = s.hitTilt * -0.22;
-      const moveLean = f.dash ? 0.18 : f.attack ? 0.11 * s.atkPhase : f.moving ? 0.055 : 0;
-      const lungeX = f.attack ? f.facing * (11 * Math.sin(s.atkPhase * Math.PI)) : 0;
-      const scaleX = (1 - breathe * 0.5 + (s.z > 8 ? -0.04 : 0) + s.hitTilt * 0.05) * aspectFix;
-      const scaleY = 1 + breathe + (s.z > 8 ? 0.05 : 0) - s.hitTilt * 0.04;
+      // =================================================================
+      // 10x Multi-State Kinetic Motion Articulation Rig
+      // =================================================================
+      let offsetX = 0, offsetY = 0, lean = 0, rot = 0, stretchX = 1, stretchY = 1;
+      const atkArc = Math.sin(s.atkPhase * Math.PI);
 
-      if (image?.complete && image.naturalWidth) {
+      if (f.hp <= 0) {
+        // Defeat collapse
+        lean = -0.35; stretchY = 0.84; stretchX = 1.08;
+      } else if (f.hit) {
+        // Hit reaction: light snap-back vs aerial launch tumble
+        lean = -0.24 * s.hitTilt;
+        rot = s.z > 12 ? -0.18 * s.hitTilt : -0.06 * s.hitTilt;
+        stretchX = 1 + 0.07 * s.hitTilt;
+        stretchY = 1 - 0.06 * s.hitTilt;
+      } else if (f.skill === "awaken") {
+        // Skill 3 Ultimate: heroic levitation + energy surge
+        offsetY = 20 * atkArc;
+        lean = 0.08 * atkArc;
+        stretchY = 1 + 0.07 * atkArc;
+        stretchX = 1 - 0.04 * atkArc;
+      } else if (f.skill === "skill2") {
+        // Skill 2: leaping aerial slam choreography
+        offsetY = 16 * atkArc;
+        offsetX = f.facing * 12 * atkArc;
+        lean = 0.15 * atkArc;
+        stretchY = 1 + 0.06 * atkArc;
+      } else if (f.skill === "skill1") {
+        // Skill 1: low aerodynamic blitz dash-lunge
+        offsetX = f.facing * 20 * atkArc;
+        lean = 0.24 * atkArc;
+        stretchX = 1 + 0.09 * atkArc;
+        stretchY = 1 - 0.05 * atkArc;
+      } else if (f.attack) {
+        // 3-Hit Distinct Normal Combo Choreography!
+        if (s.comboStep === 0) {
+          // Hit 1: snappy horizontal jab
+          offsetX = f.facing * 12 * atkArc;
+          lean = 0.14 * atkArc;
+          stretchX = 1 + 0.05 * atkArc;
+        } else if (s.comboStep === 1) {
+          // Hit 2: aggressive forward cross-step
+          offsetX = f.facing * 16 * atkArc;
+          offsetY = 4 * atkArc;
+          lean = 0.20 * atkArc;
+          rot = 0.04 * atkArc;
+          stretchX = 1 + 0.06 * atkArc;
+          stretchY = 1 - 0.03 * atkArc;
+        } else {
+          // Hit 3: explosive rising uppercut/finisher hop!
+          offsetX = f.facing * 14 * atkArc;
+          offsetY = 14 * atkArc;
+          lean = -0.08 * atkArc;
+          rot = -0.06 * atkArc;
+          stretchY = 1 + 0.09 * atkArc;
+          stretchX = 1 - 0.05 * atkArc;
+        }
+      } else if (f.dash) {
+        // High-speed aerodynamic dash
+        lean = 0.22;
+        stretchX = 1.08;
+        stretchY = 0.94;
+      } else if (f.guard) {
+        // Defensive crouch brace
+        lean = -0.07 * s.guardPhase;
+        stretchY = 1 - 0.06 * s.guardPhase;
+        stretchX = 1 + 0.05 * s.guardPhase;
+      } else if (s.z > 6) {
+        // Jump rise stretch -> apex hang -> fast-fall dive tilt
+        if (s.vzEst > 80) {
+          stretchY = 1.09; stretchX = 0.94; lean = -0.05;
+        } else if (s.vzEst < -80) {
+          stretchY = 1.05; stretchX = 0.96; lean = 0.09;
+        } else {
+          rot = 0.03;
+        }
+      } else if (s.landTimer > 0) {
+        // Crisp landing impact squash & recovery
+        const lp = s.landTimer / 0.16;
+        stretchY = 1 - 0.11 * lp;
+        stretchX = 1 + 0.09 * lp;
+      } else if (f.moving) {
+        // 8-phase fluid run/walk stride
+        const stride = Math.sin(s.walkPhase * Math.PI * 0.5);
+        offsetY = !profile.hover ? Math.abs(stride) * 5.2 : 0;
+        lean = 0.07 + Math.abs(stride) * 0.04;
+        stretchY = 1 + Math.abs(stride) * 0.025;
+        stretchX = 1 - Math.abs(stride) * 0.02;
+      } else {
+        // Natural idle breathing + rhythmic weight sway
+        const br = Math.sin(t * 3.2 + idx * 1.3);
+        const sw = Math.sin(t * 1.6 + idx);
+        stretchY = 1 + br * 0.016;
+        stretchX = 1 - br * 0.010;
+        lean = sw * 0.015;
+      }
+
+      const scaleX = stretchX * aspectFix;
+      const scaleY = stretchY;
+
+      const sculpted = getSculptedSprite(image, profile.color);
+      if (sculpted) {
         const targetH = profile.height ?? 146;
         const baseScale = targetH / (image.naturalHeight || 640);
         const foot = (image === pose.image && pose.foot) ? pose.foot : [image.naturalWidth / 2, image.naturalHeight];
         const drawW = image.naturalWidth * baseScale;
         const drawH = image.naturalHeight * baseScale;
 
-        if (f.dash) {
-          ctx.save();
-          ctx.globalAlpha = 0.28;
-          ctx.translate(s.x - f.facing * 26, s.y - effZ - walkBob);
-          ctx.scale(f.facing * aspectFix, 1);
-          ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
-          ctx.restore();
+        // 3-tier motion afterimages on dash or Skill 1 blitz!
+        if (f.dash || f.skill === "skill1") {
+          for (let g = 1; g <= 3; g++) {
+            ctx.save();
+            ctx.globalAlpha = 0.34 - g * 0.09;
+            ctx.translate(s.x - f.facing * (g * 15), s.y - effZ - offsetY);
+            ctx.scale(f.facing * scaleX, scaleY);
+            ctx.transform(1, 0, -lean, 1, 0, 0);
+            ctx.drawImage(sculpted, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
+            ctx.restore();
+          }
         }
 
         ctx.save();
-        ctx.translate(s.x + lungeX, s.y - effZ - walkBob);
+        ctx.translate(s.x + offsetX, s.y - effZ - offsetY);
+        ctx.rotate(f.facing * rot);
         ctx.scale(f.facing * scaleX, scaleY);
-        ctx.transform(1, 0, -(moveLean + recoilLean), 1, 0, 0);
+        ctx.transform(1, 0, -lean, 1, 0, 0);
         if (f.hp <= 0) ctx.globalAlpha = 0.38;
-        ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
-        // Fast GPU-accelerated hit-flash / telegraph highlight (zero software ctx.filter!)
+        ctx.drawImage(sculpted, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
         if (f.hit || f.telegraph) {
           ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = f.hit ? 0.55 : 0.28;
-          ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
+          ctx.globalAlpha = f.hit ? 0.50 : 0.26;
+          ctx.drawImage(sculpted, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
         }
         ctx.restore();
       }
 
-      // Basic melee slash arc (skills use full bespoke signature VFX!)
+      // Distinct 3-hit combo slash arcs (Hit 1 horizontal, Hit 2 reverse diagonal, Hit 3 double golden crescent!)
       if (f.attack && !f.skill && s.atkPhase > 0.08 && s.atkPhase < 0.90) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = profile.color || "#7ee4ff";
-        ctx.lineWidth = 4.5;
-        ctx.globalAlpha = (1 - s.atkPhase) * 0.85;
-        ctx.beginPath();
-        ctx.arc(s.x + f.facing * 20, s.y - effZ - 66, 54, f.facing > 0 ? -0.9 : Math.PI - 0.9, f.facing > 0 ? 0.75 : Math.PI + 0.75);
-        ctx.stroke();
+        ctx.globalAlpha = (1 - s.atkPhase) * 0.88;
+        const cx = s.x + f.facing * 22, cy = s.y - effZ - 66;
+        if (s.comboStep === 2) {
+          // Finisher double golden-white crescent
+          ctx.strokeStyle = "#ffe082"; ctx.lineWidth = 6.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy - 8, 66, f.facing > 0 ? -1.35 : Math.PI - 1.35, f.facing > 0 ? 0.55 : Math.PI + 0.55);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy - 8, 54, f.facing > 0 ? -1.2 : Math.PI - 1.2, f.facing > 0 ? 0.45 : Math.PI + 0.45);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = profile.color || "#7ee4ff";
+          ctx.lineWidth = s.comboStep === 1 ? 5.5 : 4.2;
+          const a0 = s.comboStep === 1 ? -0.45 : -0.95;
+          const a1 = s.comboStep === 1 ? 1.15 : 0.65;
+          ctx.beginPath();
+          ctx.arc(cx, cy, s.comboStep === 1 ? 58 : 50, f.facing > 0 ? a0 : Math.PI - a1, f.facing > 0 ? a1 : Math.PI - a0);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 

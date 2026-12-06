@@ -73,7 +73,7 @@ export class EffectManager {
       Object.assign(this.items[this.cursor],{amount:0,z:0,face:1,name:null,move:null},event,{id,weight,life,max:life});
       this.cursor=(this.cursor+1)%this.items.length;
       if(event.kind==="hit"||event.kind==="block"){
-        this.shake=Math.max(this.shake,weight*2.3*combat.shakeScale*(event.kind==="block"?.5:1));
+        this.shake=Math.max(this.shake,weight*1.1*combat.shakeScale*(event.kind==="block"?.5:1));
         if(event.move==="awaken"&&event.sourceSlot===0&&weight===3)this.focal={x:event.x,life:.21};
       }
     }
