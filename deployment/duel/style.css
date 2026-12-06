@@ -93,11 +93,11 @@ body.fight{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
 .fight:has(#room:not([hidden])){touch-action:none;background:#03070d;-webkit-user-select:none;user-select:none}
 .fight:has(#room:not([hidden])) main{overflow:hidden}
 .fight:has(#room:not([hidden])) .site-head{display:none}
-.fight #room:not([hidden]){position:fixed;top:0;bottom:0;left:env(safe-area-inset-left);right:env(safe-area-inset-right);z-index:2;background:#03070d}
+.fight #room:not([hidden]){position:fixed;inset:0;z-index:2;background:#03070d}
 .fight #room canvas{position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;border:0;object-fit:fill;background:#0c1320}
-.fight #room>.row{position:absolute;z-index:4;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);gap:6px;padding:3px 6px;border:1px solid #4f759399;border-radius:10px;background:#071322d9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
-.fight #room>.row strong{font-size:.82rem;padding:0 .3rem}
-.fight #room>.row button{min-height:32px;padding:.2rem .55rem;font-size:.8rem}
+.fight #room>.row{position:absolute;z-index:4;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);gap:5px;padding:2px 6px;border:1px solid #4f759399;border-radius:10px;background:#071322d9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
+.fight #room>.row strong{font-size:.74rem;padding:0 .25rem}
+.fight #room>.row button{min-height:28px;padding:.15rem .48rem;font-size:.74rem}
 .fight #touch{position:absolute;inset:0;z-index:3;pointer-events:none;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .fight #touch button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .fight #stick-zone{position:absolute;left:3%;bottom:max(6%,env(safe-area-inset-bottom));width:35%;height:46%;touch-action:none}

@@ -17,10 +17,10 @@ ROOMS = {}
 ROOM_CODE_DIGITS = 4
 STEP = 1 / 30
 
-GROUND_MIN_Y = 342.0
-GROUND_MAX_Y = 462.0
-ARENA_MIN_X = 55.0
-ARENA_MAX_X = 905.0
+GROUND_MIN_Y = 235.0
+GROUND_MAX_Y = 485.0
+ARENA_MIN_X = 30.0
+ARENA_MAX_X = 930.0
 
 # Substantial HP pools for tactical, satisfying fights
 CHARACTER_HP = {

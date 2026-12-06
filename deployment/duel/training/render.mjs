@@ -208,12 +208,13 @@ export class CameraController {
       this.stageLight.contact(ctx,x,y,z,f.slot===0);
       if(image.complete&&image.naturalWidth){
         const original=anim.idle.naturalHeight||840;
+        const stature=({sheng:1.06,xiang:1.04,qi:1.03,min:1.02,fu:.96,chi:.90,yun:.90,xuan:.89,wei:.88})[f.id]??1;
         const moving=f.state==="Walk"||f.state==="Run";
         const breathe=f.state==="Idle"?Math.sin(game.tick*.08+f.slot)*.015:0;
         const airStretch=z>8?.04:0;
         const strideBob=moving&&z<=1?Math.abs(Math.sin(f.walkPhase*Math.PI*.5))*4.2:0;
         const lunge=f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?7:0;
-        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*(1+breathe+airStretch);
+        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*stature*(1+breathe+airStretch);
         const width=image.naturalWidth/image.naturalHeight*height*(1-breathe*.5-airStretch*.6);
         const anchor=anim.authored.placeholder?
           (image===anim.attack?anim.authored.attackFoot:anim.authored.idleFoot)/image.naturalWidth:

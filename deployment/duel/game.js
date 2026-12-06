@@ -139,6 +139,12 @@ let matchStats = {damage: 0, maxCombo: 0}, winnerSoundPlayed = false;
 const invitation = new URL(location.href).searchParams.get("code");
 if (invitation) $("code").value = invitation.replace(/[^0-9]/g, "").slice(0, 4);
 
+const RESEARCHER_HEIGHT = {
+  sheng: 158, xiang: 155, qi: 154, min: 153,  // 170幾公分
+  fu: 144,                                     // 160幾公分
+  chi: 136, yun: 135, xuan: 134, wei: 133,    // 150幾公分
+};
+
 try {
   const response = await fetch("/duel/characters");
   if (!response.ok) throw Error();
@@ -147,6 +153,7 @@ try {
     for (const pose of Object.values(profile.poses)) {
       pose.image = loadImg("/duel/art/" + pose.texture.split("/").pop());
     }
+    profile.height = RESEARCHER_HEIGHT[profile.id] ?? 146;
     profile.portrait = loadImg(`/duel/art/${profile.id}_portrait.png`);
     if (profile.id === "fu" || profile.id === "xiang") {
       profile.walk = [0, 1, 2, 3].map(i => loadImg(`/duel/art/train-${profile.id}-walk${i}.webp`));
@@ -215,7 +222,7 @@ function connect(type) {
       if (solo) {
         const rem = state.enemiesRemaining ?? 0;
         const tot = state.enemiesTotal ?? 1;
-        $("roomCode").textContent = `第 ${state.stage}/${state.totalStages ?? 6} 關 · ${state.stageName} · 剩餘對手 ${rem}/${tot}`;
+        $("roomCode").textContent = `${state.stage}/${state.totalStages ?? 6} ${state.stageName} · 剩 ${rem}/${tot}`;
       } else if (state.stageName) {
         $("roomCode").textContent = `房號 ${roomCode} · ${state.stageName}`;
       }
@@ -730,8 +737,8 @@ function drawScene(t, dt) {
 
       if (image?.complete && image.naturalWidth) {
         const targetH = profile.height ?? 146;
-        const baseScale = targetH / (idle.image.naturalHeight || 640);
-        const foot = pose.foot ?? [image.naturalWidth / 2, image.naturalHeight];
+        const baseScale = targetH / (image.naturalHeight || 640);
+        const foot = (image === pose.image && pose.foot) ? pose.foot : [image.naturalWidth / 2, image.naturalHeight];
         const drawW = image.naturalWidth * baseScale;
         const drawH = image.naturalHeight * baseScale;
 
@@ -906,9 +913,9 @@ function drawHUD(dt) {
     ? state.fighters.slice(1).find(d => d.hp > 0) || state.fighters[1]
     : state.fighters[1 - slot];
   const pair = [
-    {f: me, x: 24, label: `${profiles.get(me.character)?.name || ""} · 你`, accent: "#73d5fd", key: "me"},
+    {f: me, x: 16, label: `${profiles.get(me.character)?.name || ""} · 你`, accent: "#73d5fd", key: "me"},
     opp ? {
-      f: opp, x: 642,
+      f: opp, x: 702,
       label: solo ? `${profiles.get(opp.character)?.name || "對手"} (${state.enemiesRemaining}/${state.enemiesTotal})` : (profiles.get(opp.character)?.name || "對手"),
       accent: profiles.get(opp.character)?.color || "#ff7b89", key: "opp"
     } : null
@@ -917,7 +924,7 @@ function drawHUD(dt) {
   for (const item of pair) {
     const {f, x, label, accent, key} = item;
     const prof = profiles.get(f.character);
-    const wide = 242;
+    const wide = 198;
     ctx.fillStyle = "rgba(7,19,33,0.86)";
     ctx.fillRect(x - 4, 10, wide + 48, 68);
     ctx.fillStyle = accent;
