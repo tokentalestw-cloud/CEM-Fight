@@ -25,7 +25,7 @@ for(const [id,p] of Object.entries(profiles)){
     g.step(input("dash"));
     assert.equal(a.state,"Dodge");assert.ok(a.invul>0);
     frames(g,20);
-    g.step(input(null,0,0,{guard:true}));assert.equal(a.state,"Guard");
+    g.step(input(null,0,0,{guard:true}));assert.equal(a.state,"GuardStart");
     frames(g,4);
     a.face=1;
     const chain=new Set();
@@ -50,10 +50,10 @@ for(const [id,p] of Object.entries(profiles)){
     const recovery=practice("fu",id),states=new Set();
     recovery.step(input("heavy"));
     for(let i=0;i<120;i++){recovery.step();states.add(recovery.players[1].state);}
-    for(const state of ["Knockback","Knockdown","GetUp","Idle"])assert.ok(states.has(state),state);
+    for(const state of ["HitHeavy","Knockdown","GetUp","Idle"])assert.ok(states.has(state),state);
     const fight=new GameLoop(id,{mode:"versus",level:"easy",lineup:[id,"fu"]});
     fight.players[0].hp=1;fight.players[1].x=fight.players[0].x+70;
-    frames(fight,360);assert.equal(fight.players[0].state,"Dead");
+    frames(fight,360);assert.equal(fight.players[0].state,"Defeat");
     assert.equal(fight.result,1);
     assert.equal(practice(id).players[0].hp,p.hp);
   });

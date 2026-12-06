@@ -15,7 +15,8 @@ PROJECT = Path(__file__).resolve().parents[1]
 PROFILES = {p["id"]: p for p in json.loads((PROJECT / "data/characters.json").read_text(encoding="utf-8"))}
 ROOMS = {}
 ROOM_CODE_DIGITS = 4
-STEP = 1 / 45
+STEP = 1 / 60
+RECONNECT_GRACE_SECONDS = 2.5
 
 GROUND_MIN_Y = 250.0
 GROUND_MAX_Y = 485.0
@@ -59,6 +60,7 @@ SKILLS = {
 class Fighter:
     def __init__(self, socket, character, slot, max_hp=None):
         self.socket = socket
+        self.token = secrets.token_hex(8)
         self.character = character
         self.slot = slot
         self.x = 240.0 if slot == 0 else 700.0
@@ -613,10 +615,31 @@ async def engine(app):
     await asyncio.gather(task, return_exceptions=True)
 
 
+async def _close_room_peers(room, leaver):
+    if leaver in room.players:
+        room.players.remove(leaver)
+    ROOMS.pop(room.code, None)
+    for peer in tuple(room.players):
+        if peer.socket is None:
+            continue
+        try:
+            await peer.socket.send_json({"type": "left"})
+            await peer.socket.close()
+        except Exception:
+            pass
+
+
+async def _grace_expire(room, leaver):
+    await asyncio.sleep(RECONNECT_GRACE_SECONDS)
+    if room.code in ROOMS and leaver.socket is None:
+        await _close_room_peers(room, leaver)
+
+
 async def socket_handler(request):
     ws = web.WebSocketResponse(max_msg_size=1024, heartbeat=25)
     await ws.prepare(request)
     room = player = None
+    explicit_leave = False
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -627,6 +650,25 @@ async def socket_handler(request):
                     continue
                 if player is None:
                     kind = data.get("type")
+                    if kind == "rejoin":
+                        code = str(data.get("code", "")).strip()
+                        token = str(data.get("token", "")).strip()
+                        cand_room = ROOMS.get(code)
+                        if cand_room is None:
+                            raise ValueError("房間已結束")
+                        matched = next((p for p in cand_room.players if p.token == token), None)
+                        if matched is None:
+                            raise ValueError("重連憑證無效")
+                        room = cand_room
+                        player = matched
+                        player.socket = ws
+                        await ws.send_json(dict(
+                            type="room", code=room.code, slot=player.slot,
+                            solo=room.solo, stageKey=room.stage_key,
+                            token=player.token, rejoined=True
+                        ))
+                        continue
+
                     character = data.get("character")
                     if not isinstance(character, str) or character not in PROFILES:
                         raise ValueError("請先選擇角色")
@@ -657,10 +699,16 @@ async def socket_handler(request):
                     elif slot == 1:
                         room.started = True
                         room.deadline = time.monotonic() + 120
-                    await ws.send_json(dict(type="room", code=room.code, slot=slot, solo=room.solo, stageKey=room.stage_key))
+                    await ws.send_json(dict(
+                        type="room", code=room.code, slot=slot,
+                        solo=room.solo, stageKey=room.stage_key, token=player.token
+                    ))
+                elif data.get("type") == "leave":
+                    explicit_leave = True
+                    break
                 elif data.get("type") == "input":
                     now = time.monotonic()
-                    if now - player.last_input < 0.012:
+                    if now - player.last_input < 0.010:
                         continue
                     dx, dy = data.get("x", 0), data.get("y", 0)
                     if any(type(v) not in (int, float) or not -1 <= v <= 1 for v in (dx, dy)):
@@ -680,15 +728,18 @@ async def socket_handler(request):
             except (ValueError, TypeError) as exc:
                 await ws.send_json(dict(type="error", message=str(exc) if player is None else "輸入錯誤"))
     finally:
-        if room is not None and player is not None:
-            if player in room.players:
-                room.players.remove(player)
-            ROOMS.pop(room.code, None)
-            for peer in tuple(room.players):
-                if peer.socket is None:
-                    continue
-                await peer.socket.send_json({"type": "left"})
-                await peer.socket.close()
+        if room is not None and player is not None and player.socket is ws:
+            player.socket = None
+            if not room.solo and room.started and room.winner is None and not explicit_leave:
+                for peer in tuple(room.players):
+                    if peer is not player and peer.socket is not None:
+                        try:
+                            await peer.socket.send_json({"type": "reconnecting", "slot": player.slot})
+                        except Exception:
+                            pass
+                asyncio.create_task(_grace_expire(room, player))
+            else:
+                await _close_room_peers(room, player)
     return ws
 
 
@@ -727,6 +778,7 @@ def application():
         return web.json_response(list(PROFILES.values()))
 
     app.router.add_get("/duel/characters", characters)
+    app.router.add_static("/duel/data/", PROJECT / "deployment/duel/data")
     app.router.add_static("/duel/ui/", PROJECT / "deployment/duel")
     app.router.add_static("/duel/art/", PROJECT / "assets")
     static = Path(os.getenv("CEM_WEB_ROOT", PROJECT / "build")).resolve()

@@ -1,0 +1,536 @@
+{
+  "id": "chi",
+  "code": "R06",
+  "name": "小綺",
+  "style": "magnet",
+  "image": "atlas/chi_atlas.webp",
+  "size": [
+    1908,
+    860
+  ],
+  "standingWorldH": 166.0,
+  "parts": {
+    "back_leg": {
+      "x": 657,
+      "y": 599,
+      "w": 47,
+      "h": 145,
+      "jointLocal": [
+        0.6978,
+        0.0824
+      ],
+      "bindWorld": [
+        -4.0,
+        -72.2
+      ],
+      "worldSize": [
+        26.09,
+        80.5
+      ]
+    },
+    "front_leg": {
+      "x": 707,
+      "y": 599,
+      "w": 58,
+      "h": 144,
+      "jointLocal": [
+        0.262,
+        0.083
+      ],
+      "bindWorld": [
+        4.0,
+        -72.2
+      ],
+      "worldSize": [
+        32.2,
+        79.95
+      ]
+    },
+    "upper_body": {
+      "x": 768,
+      "y": 599,
+      "w": 90,
+      "h": 128,
+      "jointLocal": [
+        0.4444,
+        0.8746
+      ],
+      "bindWorld": [
+        0.0,
+        -72.2
+      ],
+      "worldSize": [
+        49.97,
+        71.06
+      ]
+    },
+    "head": {
+      "x": 861,
+      "y": 599,
+      "w": 72,
+      "h": 74,
+      "jointLocal": [
+        0.5416,
+        0.8687
+      ],
+      "bindWorld": [
+        0.0,
+        -128.64
+      ],
+      "worldSize": [
+        39.97,
+        41.08
+      ]
+    }
+  },
+  "frames": {
+    "idle_0": {
+      "x": 1074,
+      "y": 3,
+      "w": 90,
+      "h": 299,
+      "worldH": 166.0,
+      "pivot": [
+        0.4444,
+        0.99
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "original"
+    },
+    "action_main": {
+      "x": 719,
+      "y": 310,
+      "w": 156,
+      "h": 270,
+      "worldH": 150,
+      "pivot": [
+        0.4311,
+        0.985
+      ],
+      "weaponTip": [
+        0.96,
+        0.44
+      ],
+      "sourceType": "original"
+    },
+    "atk1_prep": {
+      "x": 3,
+      "y": 3,
+      "w": 107,
+      "h": 304,
+      "worldH": 168.78,
+      "pivot": [
+        0.5234,
+        0.9901
+      ],
+      "weaponTip": [
+        0.74,
+        0.34
+      ],
+      "sourceType": "articulated"
+    },
+    "atk2_prep": {
+      "x": 467,
+      "y": 3,
+      "w": 112,
+      "h": 302,
+      "worldH": 167.67,
+      "pivot": [
+        0.5446,
+        0.9901
+      ],
+      "weaponTip": [
+        0.72,
+        0.42
+      ],
+      "sourceType": "articulated"
+    },
+    "atk3_prep": {
+      "x": 582,
+      "y": 3,
+      "w": 116,
+      "h": 301,
+      "worldH": 167.11,
+      "pivot": [
+        0.5603,
+        0.99
+      ],
+      "weaponTip": [
+        0.68,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "heavy_prep": {
+      "x": 950,
+      "y": 3,
+      "w": 121,
+      "h": 300,
+      "worldH": 166.56,
+      "pivot": [
+        0.5785,
+        0.99
+      ],
+      "weaponTip": [
+        0.64,
+        0.24
+      ],
+      "sourceType": "articulated"
+    },
+    "air_prep": {
+      "x": 113,
+      "y": 3,
+      "w": 125,
+      "h": 304,
+      "worldH": 168.78,
+      "pivot": [
+        0.6,
+        0.9783
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "dodge_pose": {
+      "x": 3,
+      "y": 310,
+      "w": 184,
+      "h": 286,
+      "worldH": 158.78,
+      "pivot": [
+        0.4891,
+        0.9895
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "guard_pose": {
+      "x": 1167,
+      "y": 3,
+      "w": 145,
+      "h": 299,
+      "worldH": 166.0,
+      "pivot": [
+        0.4897,
+        0.99
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "guard_hit": {
+      "x": 1600,
+      "y": 3,
+      "w": 161,
+      "h": 293,
+      "worldH": 162.67,
+      "pivot": [
+        0.4907,
+        0.9898
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "hit_light": {
+      "x": 241,
+      "y": 3,
+      "w": 110,
+      "h": 303,
+      "worldH": 168.22,
+      "pivot": [
+        0.5364,
+        0.9901
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "hit_heavy": {
+      "x": 1315,
+      "y": 3,
+      "w": 126,
+      "h": 296,
+      "worldH": 164.33,
+      "pivot": [
+        0.5952,
+        0.9899
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "launch_pose": {
+      "x": 1764,
+      "y": 3,
+      "w": 138,
+      "h": 287,
+      "worldH": 159.34,
+      "pivot": [
+        0.6449,
+        0.9805
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "down_pose": {
+      "x": 431,
+      "y": 599,
+      "w": 223,
+      "h": 193,
+      "worldH": 107.15,
+      "pivot": [
+        0.6861,
+        0.9845
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "getup_pose": {
+      "x": 190,
+      "y": 310,
+      "w": 183,
+      "h": 286,
+      "worldH": 158.78,
+      "pivot": [
+        0.4699,
+        0.9895
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "victory_pose": {
+      "x": 701,
+      "y": 3,
+      "w": 128,
+      "h": 301,
+      "worldH": 167.11,
+      "pivot": [
+        0.4844,
+        0.99
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "skill1_prep": {
+      "x": 832,
+      "y": 3,
+      "w": 115,
+      "h": 301,
+      "worldH": 167.11,
+      "pivot": [
+        0.5565,
+        0.99
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "skill2_prep": {
+      "x": 354,
+      "y": 3,
+      "w": 110,
+      "h": 303,
+      "worldH": 168.22,
+      "pivot": [
+        0.5364,
+        0.9901
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "skill3_prep": {
+      "x": 1444,
+      "y": 3,
+      "w": 153,
+      "h": 294,
+      "worldH": 163.22,
+      "pivot": [
+        0.4902,
+        0.9898
+      ],
+      "weaponTip": [
+        0.88,
+        0.28
+      ],
+      "sourceType": "articulated"
+    },
+    "atk1_follow": {
+      "x": 878,
+      "y": 310,
+      "w": 182,
+      "h": 268,
+      "worldH": 148.79,
+      "pivot": [
+        0.4451,
+        0.9888
+      ],
+      "weaponTip": [
+        0.96,
+        0.44
+      ],
+      "sourceType": "articulated"
+    },
+    "atk2_strike": {
+      "x": 376,
+      "y": 310,
+      "w": 168,
+      "h": 275,
+      "worldH": 152.68,
+      "pivot": [
+        0.5,
+        0.9891
+      ],
+      "weaponTip": [
+        0.94,
+        0.22
+      ],
+      "sourceType": "articulated"
+    },
+    "atk3_strike": {
+      "x": 1262,
+      "y": 310,
+      "w": 198,
+      "h": 262,
+      "worldH": 145.46,
+      "pivot": [
+        0.4596,
+        0.9885
+      ],
+      "weaponTip": [
+        0.97,
+        0.48
+      ],
+      "sourceType": "articulated"
+    },
+    "heavy_strike": {
+      "x": 3,
+      "y": 599,
+      "w": 210,
+      "h": 256,
+      "worldH": 142.13,
+      "pivot": [
+        0.4571,
+        0.9883
+      ],
+      "weaponTip": [
+        0.98,
+        0.54
+      ],
+      "sourceType": "articulated"
+    },
+    "air_strike": {
+      "x": 1669,
+      "y": 310,
+      "w": 210,
+      "h": 259,
+      "worldH": 143.79,
+      "pivot": [
+        0.4714,
+        0.9923
+      ],
+      "weaponTip": [
+        0.96,
+        0.56
+      ],
+      "sourceType": "articulated"
+    },
+    "dash_strike": {
+      "x": 216,
+      "y": 599,
+      "w": 212,
+      "h": 255,
+      "worldH": 141.57,
+      "pivot": [
+        0.467,
+        0.9882
+      ],
+      "weaponTip": [
+        0.97,
+        0.42
+      ],
+      "sourceType": "articulated"
+    },
+    "skill1_cast": {
+      "x": 1063,
+      "y": 310,
+      "w": 196,
+      "h": 263,
+      "worldH": 146.01,
+      "pivot": [
+        0.4643,
+        0.9886
+      ],
+      "weaponTip": [
+        0.96,
+        0.38
+      ],
+      "sourceType": "articulated"
+    },
+    "skill2_cast": {
+      "x": 547,
+      "y": 310,
+      "w": 169,
+      "h": 275,
+      "worldH": 152.68,
+      "pivot": [
+        0.5207,
+        0.9891
+      ],
+      "weaponTip": [
+        0.92,
+        0.16
+      ],
+      "sourceType": "articulated"
+    },
+    "skill3_cast": {
+      "x": 1463,
+      "y": 310,
+      "w": 203,
+      "h": 260,
+      "worldH": 144.35,
+      "pivot": [
+        0.4581,
+        0.9885
+      ],
+      "weaponTip": [
+        0.97,
+        0.4
+      ],
+      "sourceType": "articulated"
+    }
+  }
+}

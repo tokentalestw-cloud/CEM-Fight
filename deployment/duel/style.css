@@ -95,6 +95,7 @@ body.fight{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
 .fight:has(#room:not([hidden])) .site-head{display:none}
 .fight #room:not([hidden]){position:fixed;inset:0;z-index:2;background:#03070d}
 .fight #room canvas{position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;border:0;object-fit:fill;background:#0c1320}
+.fight #room canvas.world-layer{background:transparent;pointer-events:none}
 .fight #room>.row{position:absolute;z-index:4;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);gap:5px;padding:2px 6px;border:1px solid #4f759399;border-radius:10px;background:#071322d9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
 .fight #room>.row strong{font-size:.74rem;padding:0 .25rem}
 .fight #room>.row button{min-height:28px;padding:.15rem .48rem;font-size:.74rem}

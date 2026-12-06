@@ -1,0 +1,1218 @@
+{
+  "id": "xiang",
+  "code": "R03",
+  "name": "阿祥",
+  "atlas": "/duel/data/atlases/xiang.json",
+  "atlasImage": "/duel/art/atlas/xiang_atlas.webp",
+  "states": {
+    "Idle": {
+      "mode": "skeletal",
+      "pose": "idle",
+      "blendMs": 90,
+      "loop": true,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "idle_0",
+          "duration": 14
+        }
+      ],
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        96
+      ]
+    },
+    "Walk": {
+      "mode": "frames",
+      "pose": "walk",
+      "blendMs": 80,
+      "loop": true,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "walk_0",
+          "duration": 7,
+          "events": [
+            "footstep"
+          ]
+        },
+        {
+          "frame": "walk_1",
+          "duration": 6
+        },
+        {
+          "frame": "walk_2",
+          "duration": 7,
+          "events": [
+            "footstep"
+          ]
+        },
+        {
+          "frame": "walk_3",
+          "duration": 6
+        }
+      ],
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        95
+      ]
+    },
+    "RunStart": {
+      "mode": "skeletal",
+      "pose": "run_start",
+      "blendMs": 60,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "walk_0",
+          "duration": 3,
+          "rootMotion": [
+            45,
+            0
+          ],
+          "events": [
+            "dust"
+          ]
+        }
+      ],
+      "hurtbox": [
+        -21,
+        22,
+        -18,
+        18,
+        0,
+        90
+      ]
+    },
+    "RunLoop": {
+      "mode": "frames",
+      "pose": "run_loop",
+      "blendMs": 70,
+      "loop": true,
+      "playbackSpeed": 1.35,
+      "frames": [
+        {
+          "frame": "walk_0",
+          "duration": 5,
+          "events": [
+            "footstep"
+          ]
+        },
+        {
+          "frame": "walk_1",
+          "duration": 4
+        },
+        {
+          "frame": "walk_2",
+          "duration": 5,
+          "events": [
+            "footstep"
+          ]
+        },
+        {
+          "frame": "walk_3",
+          "duration": 4
+        }
+      ],
+      "hurtbox": [
+        -21,
+        22,
+        -18,
+        18,
+        0,
+        88
+      ]
+    },
+    "RunStop": {
+      "mode": "skeletal",
+      "pose": "run_stop",
+      "blendMs": 75,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "walk_1",
+          "duration": 4,
+          "events": [
+            "skid_dust"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          0,
+          4
+        ],
+        "skill": [
+          0,
+          4
+        ],
+        "dodge": [
+          0,
+          4
+        ],
+        "jump": [
+          0,
+          4
+        ]
+      },
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        92
+      ]
+    },
+    "Turn": {
+      "mode": "skeletal",
+      "pose": "turn",
+      "blendMs": 65,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "walk_3",
+          "duration": 4,
+          "events": [
+            "skid_dust"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          0,
+          4
+        ],
+        "skill": [
+          0,
+          4
+        ],
+        "dodge": [
+          0,
+          4
+        ],
+        "jump": [
+          0,
+          4
+        ]
+      },
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        92
+      ]
+    },
+    "JumpStart": {
+      "mode": "skeletal",
+      "pose": "jump_start",
+      "blendMs": 55,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "atk1_prep",
+          "duration": 2,
+          "events": [
+            "jump_dust"
+          ]
+        }
+      ],
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        82
+      ]
+    },
+    "JumpRise": {
+      "mode": "skeletal",
+      "pose": "jump_rise",
+      "blendMs": 80,
+      "loop": true,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "air_prep",
+          "duration": 8
+        }
+      ],
+      "hurtbox": [
+        -19,
+        19,
+        -18,
+        18,
+        10,
+        96
+      ]
+    },
+    "JumpApex": {
+      "mode": "skeletal",
+      "pose": "jump_apex",
+      "blendMs": 90,
+      "loop": true,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "air_prep",
+          "duration": 6
+        }
+      ],
+      "hurtbox": [
+        -19,
+        19,
+        -18,
+        18,
+        12,
+        94
+      ]
+    },
+    "JumpFall": {
+      "mode": "skeletal",
+      "pose": "jump_fall",
+      "blendMs": 85,
+      "loop": true,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "air_prep",
+          "duration": 8
+        }
+      ],
+      "hurtbox": [
+        -19,
+        19,
+        -18,
+        18,
+        6,
+        94
+      ]
+    },
+    "Landing": {
+      "mode": "skeletal",
+      "pose": "landing",
+      "blendMs": 70,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "atk1_prep",
+          "duration": 4,
+          "events": [
+            "land_dust"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          0,
+          4
+        ],
+        "skill": [
+          0,
+          4
+        ],
+        "dodge": [
+          0,
+          4
+        ],
+        "jump": [
+          1,
+          4
+        ]
+      },
+      "hurtbox": [
+        -21,
+        21,
+        -18,
+        18,
+        0,
+        84
+      ]
+    },
+    "Attack1": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "atk1_prep",
+          "duration": 4,
+          "phase": "startup",
+          "events": [
+            "prep"
+          ]
+        },
+        {
+          "frame": "action_main",
+          "duration": 5,
+          "phase": "active",
+          "rootMotion": [
+            130,
+            0
+          ],
+          "events": [
+            "release",
+            "trail"
+          ]
+        },
+        {
+          "frame": "atk1_follow",
+          "duration": 5,
+          "phase": "recovery",
+          "events": [
+            "follow"
+          ]
+        },
+        {
+          "frame": "walk_1",
+          "duration": 5,
+          "phase": "recovery"
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          6,
+          17
+        ],
+        "skill": [
+          5,
+          18
+        ],
+        "dodge": [
+          6,
+          18
+        ]
+      },
+      "hurtbox": [
+        -20,
+        24,
+        -18,
+        18,
+        0,
+        94
+      ]
+    },
+    "Attack2": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "atk2_prep",
+          "duration": 5,
+          "phase": "startup",
+          "events": [
+            "prep"
+          ]
+        },
+        {
+          "frame": "auth_upper",
+          "duration": 5,
+          "phase": "active",
+          "rootMotion": [
+            150,
+            0
+          ],
+          "events": [
+            "release",
+            "trail"
+          ]
+        },
+        {
+          "frame": "atk2_strike",
+          "duration": 5,
+          "phase": "recovery",
+          "events": [
+            "follow"
+          ]
+        },
+        {
+          "frame": "walk_3",
+          "duration": 6,
+          "phase": "recovery"
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          7,
+          19
+        ],
+        "skill": [
+          6,
+          20
+        ],
+        "dodge": [
+          7,
+          20
+        ]
+      },
+      "hurtbox": [
+        -20,
+        24,
+        -18,
+        18,
+        0,
+        95
+      ]
+    },
+    "Attack3": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "atk3_prep",
+          "duration": 6,
+          "phase": "startup",
+          "events": [
+            "prep"
+          ]
+        },
+        {
+          "frame": "auth_cross",
+          "duration": 6,
+          "phase": "active",
+          "rootMotion": [
+            195,
+            0
+          ],
+          "events": [
+            "release",
+            "trail"
+          ]
+        },
+        {
+          "frame": "atk3_strike",
+          "duration": 6,
+          "phase": "recovery",
+          "events": [
+            "follow"
+          ]
+        },
+        {
+          "frame": "auth_guard",
+          "duration": 7,
+          "phase": "recovery",
+          "events": [
+            "dissolve"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "skill": [
+          8,
+          22
+        ],
+        "dodge": [
+          10,
+          23
+        ]
+      },
+      "hurtbox": [
+        -20,
+        26,
+        -18,
+        18,
+        0,
+        94
+      ]
+    },
+    "HeavyAttack": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "heavy_prep",
+          "duration": 9,
+          "phase": "startup",
+          "events": [
+            "prep",
+            "charge_glint"
+          ]
+        },
+        {
+          "frame": "heavy_strike",
+          "duration": 7,
+          "phase": "active",
+          "rootMotion": [
+            240,
+            0
+          ],
+          "events": [
+            "release",
+            "trail",
+            "shockwave"
+          ]
+        },
+        {
+          "frame": "auth_cross",
+          "duration": 7,
+          "phase": "recovery",
+          "events": [
+            "follow"
+          ]
+        },
+        {
+          "frame": "auth_guard",
+          "duration": 8,
+          "phase": "recovery",
+          "events": [
+            "dissolve"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "skill": [
+          11,
+          24
+        ],
+        "dodge": [
+          14,
+          26
+        ]
+      },
+      "hurtbox": [
+        -20,
+        26,
+        -18,
+        18,
+        0,
+        92
+      ]
+    },
+    "AirAttack": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "air_prep",
+          "duration": 4,
+          "phase": "startup",
+          "events": [
+            "prep"
+          ]
+        },
+        {
+          "frame": "air_strike",
+          "duration": 6,
+          "phase": "active",
+          "events": [
+            "release",
+            "trail"
+          ]
+        },
+        {
+          "frame": "air_prep",
+          "duration": 7,
+          "phase": "recovery"
+        }
+      ],
+      "cancelWindow": {
+        "skill": [
+          6,
+          14
+        ]
+      },
+      "hurtbox": [
+        -19,
+        22,
+        -18,
+        18,
+        8,
+        92
+      ]
+    },
+    "DashAttack": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "atk1_prep",
+          "duration": 4,
+          "phase": "startup",
+          "rootMotion": [
+            260,
+            0
+          ],
+          "events": [
+            "prep",
+            "dust"
+          ]
+        },
+        {
+          "frame": "dash_strike",
+          "duration": 6,
+          "phase": "active",
+          "rootMotion": [
+            290,
+            0
+          ],
+          "events": [
+            "release",
+            "trail",
+            "afterimage"
+          ]
+        },
+        {
+          "frame": "atk1_follow",
+          "duration": 6,
+          "phase": "recovery"
+        },
+        {
+          "frame": "walk_1",
+          "duration": 5,
+          "phase": "recovery"
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          7,
+          17
+        ],
+        "skill": [
+          6,
+          18
+        ],
+        "dodge": [
+          8,
+          18
+        ]
+      },
+      "hurtbox": [
+        -18,
+        25,
+        -18,
+        18,
+        0,
+        88
+      ]
+    },
+    "GuardStart": {
+      "mode": "frames",
+      "blendMs": 55,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "auth_guard",
+          "duration": 3
+        }
+      ],
+      "hurtbox": [
+        -18,
+        20,
+        -18,
+        18,
+        0,
+        90
+      ]
+    },
+    "GuardLoop": {
+      "mode": "frames",
+      "pose": "guard",
+      "blendMs": 80,
+      "loop": true,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "auth_guard",
+          "duration": 12
+        }
+      ],
+      "hurtbox": [
+        -18,
+        20,
+        -18,
+        18,
+        0,
+        90
+      ]
+    },
+    "GuardHit": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "guard_hit",
+          "duration": 5,
+          "events": [
+            "guard_spark"
+          ]
+        },
+        {
+          "frame": "auth_guard",
+          "duration": 4
+        }
+      ],
+      "hurtbox": [
+        -18,
+        20,
+        -18,
+        18,
+        0,
+        90
+      ]
+    },
+    "Dodge": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "dodge_pose",
+          "duration": 4,
+          "events": [
+            "dust",
+            "afterimage"
+          ]
+        },
+        {
+          "frame": "dodge_pose",
+          "duration": 6,
+          "events": [
+            "afterimage"
+          ]
+        },
+        {
+          "frame": "walk_1",
+          "duration": 4
+        }
+      ],
+      "cancelWindow": {
+        "normal": [
+          9,
+          14
+        ],
+        "skill": [
+          8,
+          14
+        ]
+      },
+      "hurtbox": [
+        -16,
+        16,
+        -14,
+        14,
+        0,
+        76
+      ]
+    },
+    "HitLight": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "auth_hurt",
+          "duration": 6
+        },
+        {
+          "frame": "hit_light",
+          "duration": 6
+        }
+      ],
+      "hurtbox": [
+        -21,
+        21,
+        -18,
+        18,
+        0,
+        94
+      ]
+    },
+    "HitHeavy": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "hit_heavy",
+          "duration": 8
+        },
+        {
+          "frame": "auth_hurt",
+          "duration": 8
+        }
+      ],
+      "hurtbox": [
+        -22,
+        22,
+        -18,
+        18,
+        0,
+        94
+      ]
+    },
+    "Launch": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "launch_pose",
+          "duration": 10
+        },
+        {
+          "frame": "hit_heavy",
+          "duration": 12
+        }
+      ],
+      "hurtbox": [
+        -22,
+        22,
+        -18,
+        18,
+        6,
+        92
+      ]
+    },
+    "AirHit": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "launch_pose",
+          "duration": 7
+        },
+        {
+          "frame": "hit_heavy",
+          "duration": 9
+        }
+      ],
+      "hurtbox": [
+        -22,
+        22,
+        -18,
+        18,
+        6,
+        92
+      ]
+    },
+    "Knockdown": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "auth_down",
+          "duration": 20,
+          "events": [
+            "ground_thud"
+          ]
+        }
+      ],
+      "hurtbox": [
+        -26,
+        26,
+        -18,
+        18,
+        0,
+        36
+      ]
+    },
+    "GetUp": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "getup_pose",
+          "duration": 8
+        },
+        {
+          "frame": "walk_1",
+          "duration": 6
+        }
+      ],
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        86
+      ]
+    },
+    "Skill1": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "skill1_wind",
+          "duration": 8,
+          "phase": "startup",
+          "events": [
+            "skill_prep"
+          ]
+        },
+        {
+          "frame": "skill1_strike",
+          "duration": 8,
+          "phase": "active",
+          "events": [
+            "skill_release",
+            "trail",
+            "afterimage"
+          ]
+        },
+        {
+          "frame": "atk1_follow",
+          "duration": 6,
+          "phase": "recovery",
+          "events": [
+            "follow"
+          ]
+        },
+        {
+          "frame": "auth_guard",
+          "duration": 6,
+          "phase": "recovery",
+          "events": [
+            "skill_dissolve"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "skill": [
+          14,
+          26
+        ],
+        "dodge": [
+          16,
+          28
+        ]
+      },
+      "hurtbox": [
+        -18,
+        24,
+        -18,
+        18,
+        0,
+        88
+      ]
+    },
+    "Skill2": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "skill2_wind",
+          "duration": 8,
+          "phase": "startup",
+          "events": [
+            "skill_prep"
+          ]
+        },
+        {
+          "frame": "skill2_strike",
+          "duration": 9,
+          "phase": "active",
+          "events": [
+            "skill_release",
+            "trail",
+            "afterimage"
+          ]
+        },
+        {
+          "frame": "atk2_strike",
+          "duration": 7,
+          "phase": "recovery",
+          "events": [
+            "follow"
+          ]
+        },
+        {
+          "frame": "walk_1",
+          "duration": 6,
+          "phase": "recovery",
+          "events": [
+            "skill_dissolve"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "skill": [
+          15,
+          28
+        ],
+        "jump": [
+          13,
+          26
+        ],
+        "dodge": [
+          16,
+          28
+        ]
+      },
+      "hurtbox": [
+        -19,
+        24,
+        -18,
+        18,
+        0,
+        96
+      ]
+    },
+    "Skill3": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "skill3_wind",
+          "duration": 10,
+          "phase": "startup",
+          "events": [
+            "skill_prep",
+            "charge_glint"
+          ]
+        },
+        {
+          "frame": "skill3_strike",
+          "duration": 8,
+          "phase": "active",
+          "events": [
+            "skill_release",
+            "trail",
+            "shockwave"
+          ]
+        },
+        {
+          "frame": "auth_cross",
+          "duration": 8,
+          "phase": "active",
+          "events": [
+            "skill_release",
+            "trail"
+          ]
+        },
+        {
+          "frame": "skill3_strike",
+          "duration": 8,
+          "phase": "active",
+          "events": [
+            "skill_release",
+            "trail",
+            "afterimage"
+          ]
+        },
+        {
+          "frame": "auth_guard",
+          "duration": 10,
+          "phase": "recovery",
+          "events": [
+            "skill_dissolve"
+          ]
+        }
+      ],
+      "cancelWindow": {
+        "dodge": [
+          34,
+          44
+        ]
+      },
+      "hurtbox": [
+        -20,
+        25,
+        -18,
+        18,
+        0,
+        94
+      ]
+    },
+    "Victory": {
+      "mode": "frames",
+      "blendMs": 90,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "auth_guard",
+          "duration": 10
+        },
+        {
+          "frame": "victory_pose",
+          "duration": 30,
+          "events": [
+            "victory_glint"
+          ]
+        }
+      ],
+      "hurtbox": [
+        -20,
+        20,
+        -18,
+        18,
+        0,
+        96
+      ]
+    },
+    "Defeat": {
+      "mode": "frames",
+      "blendMs": 0,
+      "loop": false,
+      "playbackSpeed": 1.0,
+      "frames": [
+        {
+          "frame": "hit_heavy",
+          "duration": 8
+        },
+        {
+          "frame": "auth_down",
+          "duration": 40,
+          "events": [
+            "ground_thud"
+          ]
+        }
+      ],
+      "hurtbox": [
+        -26,
+        26,
+        -18,
+        18,
+        0,
+        30
+      ]
+    }
+  }
+}

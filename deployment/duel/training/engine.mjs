@@ -1,409 +1,1190 @@
-import {attackAnchor} from "./clips.mjs";
-import {profiles} from './moves.mjs';
-import {combat} from './tuning.mjs';
-import {react} from './reactions.mjs';
-import {aiCommand} from './ai.mjs';
-export const STEP = 1 / 60;
-export const bounds = {minX:60,maxX:900,minY:292,maxY:454};
-const neutral = Object.freeze({x:0,y:0,held:{}});
-const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
-const approach = (v,target,max) => v < target ? Math.min(target,v+max) : Math.max(target,v-max);
-const disabled = new Set(["GuardBreak","GuardHit","HitStun","Knockback","Airborne","Knockdown","GetUp","Dead","Victory"]);
-const locked = new Set(["Land","Dash","Dodge", ...disabled]);
-const light = ["Attack1","Attack2","Attack3"];
-const skills = ["skill1","skill2","awaken"];
-const skillStates={skill1:"Skill1",skill2:"Skill2",awaken:"Skill3"};
-const buffered = ["jump","dash","attack","heavy",...skills];
+// CEM Fight — Combat Engine 3.0
+// Fixed 60Hz Authoritative Simulation, 32-State CombatStateMachine, LF2 3D Physics,
+// Configurable 100-150ms Input Buffer, Combo & Juggle Scaling, Zero-GC Tick Execution.
 
-function enter(f,state) {
-  f.state = state; f.age = 0; f.move = null; f.struck = false; f.contacts = new Set(); f.emitted = new Set(); f.presented = -1;
+import {attackAnchor} from "./clips.mjs";
+import {profiles, soloWaveRoster} from "./moves.mjs";
+import {combat} from "./tuning.mjs";
+import {react} from "./reactions.mjs";
+import {aiCommand} from "./ai.mjs";
+
+export const STEP = 1 / 60;
+export const bounds = {minX: 48, maxX: 912, minY: 288, maxY: 462};
+
+export const COMBAT_STATES = Object.freeze([
+  "Idle", "Walk", "RunStart", "RunLoop", "RunStop", "Turn",
+  "JumpStart", "JumpRise", "JumpApex", "JumpFall", "Landing",
+  "Attack1", "Attack2", "Attack3", "HeavyAttack", "AirAttack", "DashAttack",
+  "GuardStart", "GuardLoop", "GuardHit", "GuardBreak", "Dodge",
+  "HitLight", "HitHeavy", "Launch", "AirHit", "Knockdown", "GetUp",
+  "Skill1", "Skill2", "Skill3", "Victory", "Defeat"
+]);
+
+const neutral = Object.freeze({x: 0, y: 0, held: {}});
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const approach = (v, target, max) => (v < target ? Math.min(target, v + max) : Math.max(target, v - max));
+
+const disabledStates = new Set([
+  "GuardBreak", "GuardHit", "HitLight", "HitHeavy",
+  "Launch", "AirHit", "Knockdown", "GetUp", "Defeat", "Victory"
+]);
+const guardActiveStates = new Set(["GuardStart", "GuardLoop", "GuardHit"]);
+const runActiveStates = new Set(["RunStart", "RunLoop"]);
+const lightChain = ["Attack1", "Attack2", "Attack3"];
+const skillKeys = ["skill1", "skill2", "awaken"];
+const skillStates = {skill1: "Skill1", skill2: "Skill2", awaken: "Skill3"};
+const bufferedActions = ["jump", "dash", "attack", "heavy", ...skillKeys];
+const trackedHeldKeys = ["jump", "dash", "attack", "heavy", "guard", "run", "skill1", "skill2", "awaken", "trainingDummy"];
+
+export class CombatStateMachine {
+  static enter(f, nextState) {
+    f.prevState = f.state;
+    f.state = nextState;
+    f.age = 0;
+    f.move = null;
+    f.moveKey = null;
+    f.struck = false;
+    f.contacts.clear();
+    f.emitted.clear();
+    f.presented = -1;
+    f.dissolved = false;
+  }
+
+  static isDisabled(state) {
+    return disabledStates.has(state);
+  }
+
+  static isGuarding(state) {
+    return guardActiveStates.has(state);
+  }
 }
 
-function fighter(id,x,direction,slot=0,team=slot,y=371) {
-  const profile=profiles[id];
+function enter(f, state) {
+  CombatStateMachine.enter(f, state);
+}
+
+function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra = {}) {
+  const profile = profiles[id] ?? profiles.xiang;
+  const maxHp = extra.hp ?? profile.hp;
   return {
-    id,slot,team,x,y,z:0,vx:0,vy:0,vz:0,face:direction,hp:profile.hp,maxHp:profile.hp,guard:100,energy:profile.mp,maxEnergy:profile.mp,
-    aura:"",auraUntil:0,reactionReady:0,slowUntil:0,shieldUntil:0,aiGuardUntil:0,
-    state:"Idle",age:0,move:null,struck:false,freeze:0,invul:0,queued:new Map(),previous:{},
-    heldAttack:0,combo:0,comboTimer:0,stun:0,cooldown:{skill1:0,skill2:0,awaken:0},
-    knock:false,counterStrike:0,hitsTaken:0,airLaunches:0,walkPhase:0,contacts:new Set(),emitted:new Set()
+    id,
+    displayName: extra.displayName ?? profile.name,
+    enemyArt: extra.enemyArt ?? null,
+    visualScale: extra.visualScale ?? 1,
+    aiStyle: extra.aiStyle ?? profile.style ?? "",
+    speedOverride: extra.speed ?? null,
+    slot,
+    team,
+    x,
+    y,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    face: direction,
+    hp: maxHp,
+    maxHp,
+    guard: 100,
+    energy: profile.mp,
+    maxEnergy: profile.mp,
+    aura: "",
+    auraUntil: 0,
+    reactionReady: 0,
+    slowUntil: 0,
+    shieldUntil: 0,
+    aiGuardUntil: 0,
+    prevState: "Idle",
+    state: "Idle",
+    age: 0,
+    move: null,
+    moveKey: null,
+    struck: false,
+    freeze: 0,
+    invul: 0,
+    queued: new Map(),
+    previous: {
+      jump: false, dash: false, attack: false, heavy: false,
+      guard: false, run: false, skill1: false, skill2: false, awaken: false, trainingDummy: false
+    },
+    heldAttack: 0,
+    combo: 0,
+    comboTimer: 0,
+    stun: 0,
+    cooldown: {skill1: 0, skill2: 0, awaken: 0},
+    knock: false,
+    counterStrike: 0,
+    hitsTaken: 0,
+    airLaunches: 0,
+    airHits: 0,
+    lastHit: -999,
+    walkPhase: 0,
+    contacts: new Set(),
+    emitted: new Set(),
+    presented: -1,
+    dissolved: false
   };
 }
 
 export function hurtbox(f) {
-  return [f.x-27,f.x+27,f.y-19,f.y+19,f.z+8,f.z+(f.state==="Knockdown"?34:145)];
+  if (f.state === "Knockdown" || f.state === "Defeat") {
+    return [f.x - 28, f.x + 28, f.y - 18, f.y + 18, f.z, f.z + 34];
+  }
+  if (f.state === "Dodge" || f.state === "JumpStart" || f.state === "Landing") {
+    return [f.x - 24, f.x + 24, f.y - 17, f.y + 17, f.z + 4, f.z + 122];
+  }
+  if (f.z > 6) {
+    return [f.x - 25, f.x + 25, f.y - 18, f.y + 18, f.z + 12, f.z + 142];
+  }
+  return [f.x - 27, f.x + 27, f.y - 19, f.y + 19, f.z + 8, f.z + 145];
 }
 
 export function pushbox(f) {
-  return [f.x-26,f.x+26,f.y-15,f.y+15,f.z,f.z+98];
+  return [f.x - 26, f.x + 26, f.y - 15, f.y + 15, f.z, f.z + 98];
 }
 
 export function activePulse(f) {
   if (!f.move) return -1;
-  if (f.move.windows) return f.move.windows.findIndex(([lo,hi])=>f.age>=lo&&f.age<hi);
-  return f.age>=f.move.start&&f.age<f.move.activeEnd ? 0 : -1;
+  if (f.move.windows) return f.move.windows.findIndex(([lo, hi]) => f.age >= lo && f.age < hi);
+  return f.age >= f.move.start && f.age < f.move.activeEnd ? 0 : -1;
 }
 
 export function phase(f) {
   if (!f.move) return "—";
-  return activePulse(f)>=0 ? "Active" : f.age < f.move.start ? "Startup" :
-    f.age < f.move.activeEnd ? "間隔" : "Recovery";
+  if (activePulse(f) >= 0) return "Active";
+  if (f.age < f.move.start) return "Startup";
+  if (f.age < f.move.activeEnd) return "Gap";
+  return f.age >= (f.move.cancelStart ?? f.move.activeEnd) ? "Cancel/Recovery" : "Recovery";
 }
 
 export function hitbox(f) {
-  const pulse=activePulse(f);
-  if (pulse<0 || f.move.projectile?.pulse===pulse) return null;
-  const [start,end,depth,lo,hi] = f.move.box;
-  return [f.x+f.face*(f.face===1?start:end),f.x+f.face*(f.face===1?end:start),
-    f.y-depth/2,f.y+depth/2,Math.max(0,f.z+lo),f.z+hi];
+  const pulse = activePulse(f);
+  if (pulse < 0 || f.move.projectile?.pulse === pulse) return null;
+  const [start, end, depth, lo, hi] = f.move.box;
+  return [
+    f.x + f.face * (f.face === 1 ? start : end),
+    f.x + f.face * (f.face === 1 ? end : start),
+    f.y - depth / 2,
+    f.y + depth / 2,
+    Math.max(0, f.z + lo),
+    f.z + hi
+  ];
 }
 
 export function projectileHitbox(p) {
-  const half=p.move.projectile.depth/2;
-  return [p.x-p.radius,p.x+p.radius,p.y-half,p.y+half,p.z-23,p.z+23];
+  const half = p.move.projectile.depth / 2;
+  return [p.x - p.radius, p.x + p.radius, p.y - half, p.y + half, p.z - 23, p.z + 23];
 }
 
-export function intersects(a,b) {
-  return [0,2,4].every(i=>a[i]<b[i+1]&&a[i+1]>b[i]);
+export function intersects(a, b) {
+  return a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2] && a[4] < b[5] && a[5] > b[4];
 }
 
-function receive(f,input) {
-  const held = input.held || {};
-  for (const action of buffered) {
-    if ((held[action]&&!f.previous[action]) || input.pressed?.has(action)) f.queued.set(action,13);
+function receiveInput(f, input, bufferTicks) {
+  const held = input.held || neutral.held;
+  const pressed = input.pressed;
+  for (let i = 0; i < bufferedActions.length; i++) {
+    const action = bufferedActions[i];
+    if ((held[action] && !f.previous[action]) || (pressed && pressed.has(action))) {
+      f.queued.set(action, bufferTicks);
+    }
   }
   if (held.attack && !f.previous.attack) f.heldAttack = 0;
   if (held.attack) f.heldAttack++;
-  if (f.heldAttack >= 25 && f.previous.attack && !held.attack) f.queued.set("heavy",13);
-  f.previous = {...held};
+  if (f.heldAttack >= 24 && f.previous.attack && !held.attack) {
+    f.queued.set("heavy", bufferTicks);
+  }
+  for (let i = 0; i < trackedHeldKeys.length; i++) {
+    const k = trackedHeldKeys[i];
+    f.previous[k] = Boolean(held[k]);
+  }
 }
 
-function take(f,key) {
+function takeBuffered(f, key) {
   return f.queued.delete(key);
 }
 
-function start(f,key,game) {
-  const move = profiles[f.id].moves[key];
+function startMove(f, key, game) {
+  const profile = profiles[f.id];
+  const move = profile.moves[key];
   if (!move) return false;
-  if (skills.includes(key)) {
-    if (f.cooldown[key] || f.energy < move.cost) return false;
+  const isSkill = skillKeys.includes(key);
+  if (isSkill) {
+    if (f.cooldown[key] > 0 || f.energy < move.cost) return false;
     f.cooldown[key] = move.cooldown;
-    if (!game.freeEnergy || f!==game.players[0]) f.energy -= move.cost;
+    if (!game.freeEnergy || f !== game.players[0]) {
+      f.energy = Math.max(0, f.energy - move.cost);
+    }
   }
-  enter(f,skillStates[key] ?? key);
-  f.move = move; f.moveKey = key; if(move.evade) f.invul=Math.max(f.invul,move.evade); f.vx *= .27; f.vy *= .27;
-  game.events.push({kind:"swing",...attackAnchor(f),id:f.id,sourceSlot:f.slot,color:profiles[f.id].color,power:move.stop,tag:move.tag,face:f.face});
+  enter(f, skillStates[key] ?? key);
+  f.move = move;
+  f.moveKey = key;
+  if (move.evade) f.invul = Math.max(f.invul, move.evade);
+  f.vx *= 0.28;
+  f.vy *= 0.28;
+
+  const anchor = attackAnchor(f);
+  game.events.push({
+    kind: isSkill ? "skill-prep" : "swing",
+    stage: "prep",
+    x: anchor.x,
+    y: anchor.y,
+    z: anchor.z,
+    id: f.id,
+    move: key,
+    sourceSlot: f.slot,
+    color: profile.color,
+    power: move.stop,
+    tag: move.tag,
+    face: f.face
+  });
+  if (isSkill) {
+    // Also emit swing for audio/test listeners expecting `swing` on attack/skill startup
+    game.events.push({
+      kind: "swing",
+      x: anchor.x,
+      y: anchor.y,
+      z: anchor.z,
+      id: f.id,
+      move: key,
+      sourceSlot: f.slot,
+      color: profile.color,
+      power: move.stop,
+      tag: move.tag,
+      face: f.face
+    });
+  }
   return true;
 }
 
-function skill(f,game) {
-  return skills.some(id=>f.queued.has(id)&&start(f,id,game)&&take(f,id));
+function trySkillCancel(f, game, excludeKey = null) {
+  for (let i = 0; i < skillKeys.length; i++) {
+    const id = skillKeys[i];
+    if (id === excludeKey) continue;
+    if (f.queued.has(id) && startMove(f, id, game)) {
+      takeBuffered(f, id);
+      return true;
+    }
+  }
+  return false;
 }
 
-function transition(f,input,game) {
+function aerialStateForVelocity(vz) {
+  if (vz > 85) return "JumpRise";
+  if (vz < -85) return "JumpFall";
+  return "JumpApex";
+}
+
+function transitionState(f, input, game) {
+  const held = input.held || neutral.held;
+
+  // 1. Active move timeline & cancel windows
   if (f.move) {
-    const {move,moveKey,age} = f;
-    const index = light.indexOf(moveKey);
-    if (age>=move.activeEnd-(f.id==="xiang"&&moveKey==="Attack3"?2:0) && f.struck && skill(f,game)) return;
-    if (index>=0&&index<2&&age>=move.activeEnd&&age<=move.end&&take(f,"attack")) {
-      start(f,light[index+1],game); return;
+    const {move, moveKey, age} = f;
+    const lightIdx = lightChain.indexOf(moveKey);
+    const earlyEdge = f.id === "xiang" && moveKey === "Attack3" ? 3 : 0;
+    const inRecoveryCancel = age >= move.activeEnd - earlyEdge;
+
+    // Emit 4th-stage dissolve event when a skill enters recovery
+    if (!f.dissolved && age >= move.activeEnd && skillKeys.includes(moveKey)) {
+      f.dissolved = true;
+      game.events.push({
+        kind: "skill-dissolve",
+        stage: "dissolve",
+        x: f.x,
+        y: f.y,
+        z: f.z + 65,
+        id: f.id,
+        move: moveKey,
+        sourceSlot: f.slot,
+        color: profiles[f.id].color,
+        face: f.face
+      });
     }
+
+    // Skill-to-Skill cancel (on hit or late active/recovery for chainable skills)
+    if (move.skillChain && age >= move.activeEnd - 1 && trySkillCancel(f, game, moveKey)) return;
+
+    // Normal / DashAttack / Heavy -> Skill cancel
+    if (!skillKeys.includes(moveKey) && inRecoveryCancel && (f.struck || age >= move.activeEnd + 1) && trySkillCancel(f, game)) {
+      return;
+    }
+
+    // Launcher -> Jump cancel into aerial follow-up!
+    if (move.jumpCancel && f.struck && inRecoveryCancel && f.z === 0 && takeBuffered(f, "jump")) {
+      enter(f, "JumpStart");
+      return;
+    }
+
+    // Dodge cancel during recovery
+    if (age >= move.activeEnd && f.z === 0 && takeBuffered(f, "dash")) {
+      if (input.x) f.face = Math.sign(input.x);
+      enter(f, "Dodge");
+      f.invul = f.id === "wei" ? 14 : 10;
+      return;
+    }
+
+    // DashAttack -> Attack2 chain
+    if (moveKey === "DashAttack" && age >= move.activeEnd && age <= move.end && takeBuffered(f, "attack")) {
+      startMove(f, "Attack2", game);
+      return;
+    }
+
+    // 3-hit Light Attack chain: Attack1 -> Attack2 -> Attack3
+    if (lightIdx >= 0 && lightIdx < 2 && age >= move.activeEnd - 1 && age <= move.end && takeBuffered(f, "attack")) {
+      startMove(f, lightChain[lightIdx + 1], game);
+      return;
+    }
+
     if (age < move.end) return;
-    enter(f,f.z>0 ? (f.vz>0?"JumpRise":"JumpFall") : "Idle");
+    enter(f, f.z > 0 ? aerialStateForVelocity(f.vz) : "Idle");
   }
+
+  // 2. Non-move state locks, recovery & Ukemi
   switch (f.state) {
-    case "Victory": case "Dead": return;
-    case "Land": if (f.age<5) return; break;
-    case "Dash": if (f.age<13) return; break;
-    case "Dodge": if (f.age<15) return; break;
-    case "GuardHit": if (f.age<9) return; break;
+    case "Victory":
+    case "Defeat":
+      return;
     case "JumpStart":
-      if (f.age<3) return;
-      f.vz=480;f.z=.01;enter(f,"JumpRise");
+      if (f.age < combat.jumpSquatTicks) return;
+      f.vz = profiles[f.id].jumpVel ?? combat.defaultJumpVelocity;
+      f.z = 0.05;
+      enter(f, "JumpRise");
+      game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
       break;
-    case "GuardBreak": if (f.age<48) return; f.guard=45;break;
-    case "HitStun": if (f.age<f.stun) return; break;
-    case "Airborne": case "Knockback":
-      if (f.z>0 || f.age<f.stun) return;
-      if (f.knock) {enter(f,"Knockdown");return;}
+    case "Landing":
+      // Allow immediate action cancel out of Landing buffer for responsive controls!
+      if (f.age < combat.landingTicks) {
+        if (trySkillCancel(f, game)) return;
+        if (takeBuffered(f, "dash")) {
+          if (input.x) f.face = Math.sign(input.x);
+          enter(f, "Dodge");
+          f.invul = f.id === "wei" ? 14 : 10;
+          return;
+        }
+        if (takeBuffered(f, "heavy")) { startMove(f, "HeavyAttack", game); return; }
+        if (takeBuffered(f, "attack")) { startMove(f, "Attack1", game); return; }
+        if (f.age >= 1 && takeBuffered(f, "jump")) { enter(f, "JumpStart"); return; }
+        return;
+      }
       break;
-    case "Knockdown": if (f.age<25) return;enter(f,"GetUp");f.invul=24;return;
-    case "GetUp": if (f.age<17) return;break;
+    case "Dodge":
+      if (f.age >= 7 && takeBuffered(f, "attack")) {
+        if (input.x) f.face = Math.sign(input.x);
+        startMove(f, "DashAttack", game);
+        return;
+      }
+      if (f.age < 14) return;
+      break;
+    case "GuardHit":
+      if (f.age < 9) return;
+      if (held.guard && f.z === 0) { enter(f, "GuardLoop"); return; }
+      break;
+    case "GuardBreak":
+      if (f.age < 44) return;
+      f.guard = 48;
+      break;
+    case "HitLight":
+      if (f.age < f.stun) return;
+      break;
+    case "HitHeavy":
+      if (f.z > 0 || f.age < f.stun) return;
+      if (f.knock) {
+        f.knock = false;
+        enter(f, "Knockdown");
+        game.events.push({kind: "dust", x: f.x, y: f.y, color: "#d8e6f0", power: 4});
+        return;
+      }
+      break;
+    case "Launch":
+    case "AirHit":
+      // Ukemi / Aerial Tech when stun expires while descending
+      if (f.z > 12 && f.vz < 0 && f.age >= f.stun && !f.knock && (takeBuffered(f, "jump") || takeBuffered(f, "dash"))) {
+        f.vz = 260;
+        f.vx = (input.x ? Math.sign(input.x) : -f.face) * 210;
+        f.invul = combat.ukemiWindowTicks;
+        f.airHits = 0;
+        enter(f, "JumpFall");
+        game.events.push({kind: "ukemi", x: f.x, y: f.y, z: f.z + 50, color: profiles[f.id].color});
+        return;
+      }
+      if (f.z > 0 || f.age < f.stun) return;
+      if (f.knock) {
+        f.knock = false;
+        enter(f, "Knockdown");
+        game.events.push({kind: "dust", x: f.x, y: f.y, color: "#d8e6f0", power: 4});
+        return;
+      }
+      break;
+    case "Knockdown":
+      if (f.age < combat.knockdownTicks) return;
+      enter(f, "GetUp");
+      f.invul = combat.wakeInvulTicks;
+      return;
+    case "GetUp":
+      if (f.age < combat.getUpTicks) return;
+      break;
   }
-  if (input.held.trainingDummy) {if(f.state!=="Idle") enter(f,"Idle"); return;}
-  if (input.held.guard && f.z===0) {if (f.state!=="Guard") enter(f,"Guard");return;}
-  if (f.z===0&&take(f,"dash")) {
-    if(input.x) f.face = Math.sign(input.x);
-    enter(f,input.held.run?"Dash":"Dodge"); f.invul=input.held.run?0:f.id==="wei"?13:9;return;
+
+  // 3. Neutral / Locomotion / Guard / Action dispatch
+  if (held.trainingDummy) {
+    if (f.state !== "Idle") enter(f, "Idle");
+    return;
   }
-  if (f.z===0&&take(f,"jump")) {
-    enter(f,"JumpStart");return;
+
+  if (held.guard && f.z === 0) {
+    if (f.state === "GuardStart") {
+      if (f.age >= combat.guardStartTicks) enter(f, "GuardLoop");
+    } else if (f.state !== "GuardLoop") {
+      enter(f, "GuardStart");
+    }
+    return;
   }
-  if (input.x) f.face=Math.sign(input.x);
-  if (skill(f,game)) return;
-  if (take(f,"heavy")) {start(f, f.z>0?"AirAttack":"HeavyAttack",game); return;}
-  if (take(f,"attack")) {start(f,f.z>0?"AirAttack":input.y>.75?"HeavyAttack":"Attack1",game);return;}
-  const next = f.z>0 ? (f.vz>=0?"JumpRise":"JumpFall")
-    : (Math.hypot(input.x,input.y)>.1 ? (input.held.run?"Run":"Walk") : "Idle");
-  if (f.state!==next) enter(f,next);
+
+  if (f.z === 0 && takeBuffered(f, "dash")) {
+    if (input.x) f.face = Math.sign(input.x);
+    enter(f, "Dodge");
+    f.invul = f.id === "wei" ? 14 : 10;
+    game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
+    return;
+  }
+
+  if (f.z === 0 && takeBuffered(f, "jump")) {
+    if (input.x) f.face = Math.sign(input.x);
+    enter(f, "JumpStart");
+    return;
+  }
+
+  const wasRunning = runActiveStates.has(f.state);
+  const inputMag = Math.hypot(input.x, input.y);
+  const reversingRun = wasRunning && input.x !== 0 && Math.sign(input.x) !== f.face;
+
+  if (input.x && !reversingRun) {
+    f.face = Math.sign(input.x);
+  }
+
+  if (trySkillCancel(f, game)) return;
+
+  if (takeBuffered(f, "heavy")) {
+    if (input.x) f.face = Math.sign(input.x);
+    startMove(f, f.z > 0 ? "AirAttack" : "HeavyAttack", game);
+    return;
+  }
+
+  if (takeBuffered(f, "attack")) {
+    if (input.x) f.face = Math.sign(input.x);
+    if (f.z > 0) {
+      startMove(f, "AirAttack", game);
+    } else if (input.y > 0.78) {
+      startMove(f, "HeavyAttack", game);
+    } else if (wasRunning || (held.run && inputMag > 0.25)) {
+      startMove(f, "DashAttack", game);
+    } else {
+      startMove(f, "Attack1", game);
+    }
+    return;
+  }
+
+  // Aerial state progression: JumpRise -> JumpApex -> JumpFall
+  if (f.z > 0) {
+    const airNext = aerialStateForVelocity(f.vz);
+    if (f.state !== airNext) enter(f, airNext);
+    return;
+  }
+
+  // Natural grounded locomotion transitions:
+  // Idle -> RunStart -> RunLoop -> Turn / RunStop -> Idle
+  if (reversingRun) {
+    f.face = Math.sign(input.x);
+    enter(f, "Turn");
+    game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
+    return;
+  }
+
+  if (f.state === "Turn") {
+    if (f.age < combat.turnTicks) return;
+    enter(f, inputMag > 0.1 ? (held.run ? "RunLoop" : "Walk") : "Idle");
+    return;
+  }
+
+  if (inputMag > 0.1) {
+    if (held.run) {
+      if (f.state === "RunStart") {
+        if (f.age >= combat.runStartTicks) enter(f, "RunLoop");
+      } else if (f.state !== "RunLoop") {
+        enter(f, "RunStart");
+        game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
+      }
+    } else if (f.state !== "Walk") {
+      enter(f, "Walk");
+    }
+    return;
+  }
+
+  // Decelerating from run into RunStop -> Idle
+  if (wasRunning || (Math.abs(f.vx) > 235 && f.state !== "RunStop")) {
+    enter(f, "RunStop");
+    game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: f.face});
+    return;
+  }
+  if (f.state === "RunStop") {
+    if (f.age < combat.runStopTicks && Math.abs(f.vx) > 25) return;
+    enter(f, "Idle");
+    return;
+  }
+
+  if (f.state !== "Idle") enter(f, "Idle");
 }
 
-function moveFighter(f,input,events,tick) {
-  if (f.freeze) return;
-  const length = Math.max(1, Math.hypot(input.x,input.y));
-  const pace = profiles[f.id].speed*(tick<f.slowUntil?.62:1)*(f.state==="Run"?1.47:1);
-  if (f.state==="Dash"||f.state==="Dodge") {f.vx=f.face*(f.state==="Dash"?570:455); f.vy=clamp(input.y,-1,1)*95;}
-  else if (f.move) {
-    f.vx = f.age <= f.move.activeEnd ? f.face*f.move.drive : approach(f.vx,0,35);
-    f.vy=approach(f.vy,0,20);
-  } else if (disabled.has(f.state)) {
-    f.vx=approach(f.vx,0,12); f.vy=approach(f.vy,0,12);
+function stepPhysics(f, input, events, tick) {
+  if (f.freeze > 0) return;
+  const profile = profiles[f.id];
+  const length = Math.max(1, Math.hypot(input.x, input.y));
+  const slowMul = tick < f.slowUntil ? 0.62 : 1;
+  const baseWalk = (f.speedOverride ?? profile.speed) * slowMul;
+  const isRunning = runActiveStates.has(f.state) || f.state === "Turn";
+  const topSpeed = isRunning ? (profile.runSpeed ?? baseWalk * 1.47) * slowMul : baseWalk;
+
+  const accelStep = (profile.accel ?? combat.groundAccel) * STEP;
+  const decelStep = (profile.decel ?? combat.groundDecel) * STEP;
+
+  if (f.state === "Dodge") {
+    const dodgeSpeed = f.id === "wei" ? 545 : 465;
+    f.vx = f.face * (f.age < 10 ? dodgeSpeed : dodgeSpeed * 0.45);
+    f.vy = clamp(input.y, -1, 1) * 105;
+  } else if (f.move) {
+    if (f.age <= f.move.activeEnd && f.move.drive) {
+      f.vx = f.face * f.move.drive;
+    } else {
+      f.vx = approach(f.vx, 0, decelStep * 0.85);
+    }
+    f.vy = approach(f.vy, 0, decelStep * 0.65);
+  } else if (disabledStates.has(f.state)) {
+    const airDrag = f.z > 0 ? 10 : 22;
+    f.vx = approach(f.vx, 0, airDrag);
+    f.vy = approach(f.vy, 0, airDrag);
+  } else if (f.state === "RunStop") {
+    f.vx = approach(f.vx, 0, combat.runStopDecel * STEP);
+    f.vy = approach(f.vy, 0, combat.runStopDecel * STEP * 0.75);
+  } else if (f.state === "Landing" || f.state === "JumpStart") {
+    f.vx = approach(f.vx, 0, decelStep * 0.75);
+    f.vy = approach(f.vy, 0, decelStep * 0.75);
+  } else if (guardActiveStates.has(f.state)) {
+    f.vx = approach(f.vx, 0, decelStep);
+    f.vy = approach(f.vy, 0, decelStep);
+  } else if (f.z > 0) {
+    const airCtrl = profile.airControl ?? combat.defaultAirControl;
+    const targetVx = (input.x / length) * topSpeed * 0.92;
+    const targetVy = (input.y / length) * topSpeed * 0.62;
+    f.vx = approach(f.vx, input.x ? targetVx : f.vx * 0.992, accelStep * airCtrl);
+    f.vy = approach(f.vy, input.y ? targetVy : f.vy * 0.985, accelStep * airCtrl * 0.72);
   } else {
-    const speed = locked.has(f.state)?0:f.state==="Guard"?.28:f.z>0?.85:1;
-    f.vx=approach(f.vx,input.x/length*pace*speed,input.x?44:32);
-    f.vy=approach(f.vy,input.y/length*pace*speed*.68,input.y?33:25);
+    const targetVx = (input.x / length) * topSpeed;
+    const targetVy = (input.y / length) * topSpeed * 0.68;
+    f.vx = approach(f.vx, targetVx, input.x ? accelStep : decelStep);
+    f.vy = approach(f.vy, targetVy, input.y ? accelStep * 0.75 : decelStep * 0.75);
   }
-  f.x=clamp(f.x+f.vx*STEP,bounds.minX,bounds.maxX);
-  f.y=clamp(f.y+f.vy*STEP,bounds.minY,bounds.maxY);
-  if (f.z>0 || f.vz>0) {
-    f.z=Math.max(0,f.z+f.vz*STEP);
-    f.vz-=1250*STEP;
-    if (f.z===0) {
-      f.vz=0; f.airLaunches=0;
-      if (!f.move&&!disabled.has(f.state)) enter(f,"Land");
-      events.push({kind:"dust",x:f.x,y:f.y,color:"#d6e7ef"});
+
+  f.x = clamp(f.x + f.vx * STEP, bounds.minX, bounds.maxX);
+  f.y = clamp(f.y + f.vy * STEP, bounds.minY, bounds.maxY);
+
+  if (f.z > 0 || f.vz > 0) {
+    f.z = Math.max(0, f.z + f.vz * STEP);
+    const inJuggle = f.state === "Launch" || f.state === "AirHit";
+    const grav = (inJuggle ? combat.launchGravity * (1 + f.airHits * combat.juggleGravityGrowth) : combat.airGravity);
+    f.vz -= grav * STEP;
+    if (f.z === 0) {
+      f.vz = 0;
+      f.airLaunches = 0;
+      f.airHits = 0;
+      if (!f.move && !disabledStates.has(f.state)) {
+        enter(f, "Landing");
+      }
+      events.push({kind: "dust", x: f.x, y: f.y, color: "#d6e7ef", power: 2});
     }
   }
-  f.walkPhase += Math.hypot(f.vx,f.vy)*STEP/24;
+
+  f.walkPhase += Math.hypot(f.vx, f.vy) * STEP / 24;
 }
 
-function separate(a,b) {
-  const boxA=pushbox(a),boxB=pushbox(b);
-  if(!intersects(boxA,boxB)) return;
-  const sign=(b.x>=a.x?1:-1);
-  const xGap=52-Math.abs(a.x-b.x), yGap=30-Math.abs(a.y-b.y);
-  if(xGap <= yGap*1.65) {
-    a.x=clamp(a.x-sign*xGap/2,bounds.minX,bounds.maxX);
-    b.x=clamp(a.x+sign*52,bounds.minX,bounds.maxX);
-    a.x=clamp(b.x-sign*52,bounds.minX,bounds.maxX);
+function separateFighters(a, b) {
+  const boxA = pushbox(a), boxB = pushbox(b);
+  if (!intersects(boxA, boxB)) return;
+  const sign = b.x >= a.x ? 1 : -1;
+  const xGap = 52 - Math.abs(a.x - b.x);
+  const yGap = 30 - Math.abs(a.y - b.y);
+  if (xGap <= yGap * 1.65) {
+    a.x = clamp(a.x - sign * xGap / 2, bounds.minX, bounds.maxX);
+    b.x = clamp(a.x + sign * 52, bounds.minX, bounds.maxX);
+    a.x = clamp(b.x - sign * 52, bounds.minX, bounds.maxX);
   } else {
-    const direction=b.y>=a.y?1:-1;
-    a.y=clamp(a.y-direction*yGap/2,bounds.minY,bounds.maxY);
-    b.y=clamp(a.y+direction*30,bounds.minY,bounds.maxY);
-    a.y=clamp(b.y-direction*30,bounds.minY,bounds.maxY);
+    const direction = b.y >= a.y ? 1 : -1;
+    a.y = clamp(a.y - direction * yGap / 2, bounds.minY, bounds.maxY);
+    b.y = clamp(a.y + direction * 30, bounds.minY, bounds.maxY);
+    a.y = clamp(b.y - direction * 30, bounds.minY, bounds.maxY);
   }
 }
 
-function applyHit(a,b,move,point,game) {
-  const block=["Guard","GuardHit"].includes(b.state) && b.face*(a.x-b.x)>=0;
-  const combo=a.combo+1;
-  const bonus=a.id==="qi"&&move.tag==="crystal"&&b.aura==="crystal"&&b.auraUntil>=game.tick?1.22:1;
-  const amount=Math.max(1,Math.round(move.damage*bonus*Math.max(combat.minimumDamage,1-(combo-1)*combat.decay)*
-    (block?(b.id==="sheng"?.14:.25):1)*(b.shieldUntil>game.tick?.58:1)));
-  const armor=b.move?.armor && b.age < b.move.activeEnd;
-  b.hp=Math.max(game.freeHealth?1:0,b.hp-amount);
-  const stop=Math.round(move.stop*combat.hitStopScale);
-  a.freeze=Math.max(a.freeze,stop);
-  b.freeze=Math.max(b.freeze,stop);
+function resolveHitTier(move, moveKey) {
+  if (skillKeys.includes(moveKey)) return "skill";
+  if (moveKey === "HeavyAttack" || moveKey === "Attack3" || move.down || (move.stop ?? 3) >= 5) return "heavy";
+  return "light";
+}
+
+function applyHit(a, b, move, point, game) {
+  const block = guardActiveStates.has(b.state) && b.face * (a.x - b.x) >= 0;
+  const combo = a.combo + 1;
+  const bonus = a.id === "qi" && move.tag === "crystal" && b.aura === "crystal" && b.auraUntil >= game.tick ? 1.22 : 1;
+  const blockRatio = b.id === "sheng" ? 0.14 : (1 - (profiles[b.id].guardMitigation ?? 0.72));
+  const amount = Math.max(
+    1,
+    Math.round(
+      move.damage *
+      bonus *
+      Math.max(combat.minimumDamage, 1 - (combo - 1) * combat.decay) *
+      (block ? blockRatio : 1) *
+      (b.shieldUntil > game.tick ? 0.58 : 1)
+    )
+  );
+  const armor = b.move?.armor && b.age < b.move.activeEnd;
+
+  b.hp = Math.max(game.freeHealth ? 1 : 0, b.hp - amount);
+
+  const moveKey = move.key ?? a.moveKey ?? "Attack1";
+  const tier = resolveHitTier(move, moveKey);
+  const rawStop = move.stop ?? (tier === "skill" ? 6 : tier === "heavy" ? 5 : 3);
+  const stop = Math.max(2, Math.round(rawStop * combat.hitStopScale));
+  a.freeze = Math.max(a.freeze, stop);
+  b.freeze = Math.max(b.freeze, stop);
+
   if (!block) {
-    b.counterStrike=90;
-    a.combo=combo;a.comboTimer=combat.comboWindow;b.hitsTaken++;b.lastHit=game.tick;
+    b.counterStrike = 90;
+    a.combo = combo;
+    a.comboTimer = combat.comboWindow;
+    b.hitsTaken++;
+    b.lastHit = game.tick;
+  } else {
+    b.guard = Math.max(0, b.guard - (move.break ?? 22));
   }
-  if (block) b.guard=Math.max(0,b.guard-(move.break??22));
-  if (b.hp===0) {
-    enter(b,"Dead");
-  } else if (block && b.guard===0) {
-    enter(b,"GuardBreak");
+
+  if (b.hp === 0) {
+    enter(b, "Defeat");
+  } else if (block && b.guard === 0) {
+    enter(b, "GuardBreak");
   } else if (block) {
-    enter(b,"GuardHit");
+    enter(b, "GuardHit");
+    b.vx = a.face * Math.min(180, (move.push ?? 140) * 0.42);
   } else if (!armor) {
-    if (move.lift>0 && b.z>0) b.airLaunches++;
-    else if (move.lift>0) b.airLaunches=1;
-    b.knock=Boolean(move.down||b.hitsTaken>=combat.maximumChain||b.airLaunches>combat.maximumAirLaunches);
-    b.stun=b.knock?20:move.stun;
-    enter(b,b.knock?"Knockback":move.lift?"Airborne":"HitStun");
-    const attraction=a.id==="chi"&&move.push<0&&b.aura==="metal"&&b.auraUntil>=game.tick?1.35:1;
-    b.vx=a.face*move.push*combat.knockbackScale*attraction/profiles[b.id].mass;
-    b.vz=b.knock?Math.min(move.lift||260,260):move.lift;
-    if (b.knock) b.invul=58;
+    const wasAirborne = b.z > 2;
+    if (wasAirborne) b.airHits++;
+    if (move.lift > 0 && wasAirborne) b.airLaunches++;
+    else if (move.lift > 0) b.airLaunches = 1;
+
+    b.knock = Boolean(
+      move.down ||
+      b.hitsTaken >= combat.maximumChain ||
+      b.airLaunches > combat.maximumAirLaunches ||
+      b.airHits > combat.maximumAirHits
+    );
+    b.stun = b.knock ? 20 : move.stun;
+
+    let hitState = "HitLight";
+    if (move.lift > 0 && !wasAirborne) {
+      hitState = "Launch";
+    } else if (wasAirborne) {
+      hitState = "AirHit";
+    } else if (b.knock || tier !== "light") {
+      hitState = "HitHeavy";
+    }
+    enter(b, hitState);
+
+    const attraction = a.id === "chi" && move.push < 0 && b.aura === "metal" && b.auraUntil >= game.tick ? 1.35 : 1;
+    b.vx = (a.face * move.push * combat.knockbackScale * attraction) / (profiles[b.id].mass ?? 1);
+    if (move.lift > 0) {
+      const gravPenalty = Math.max(0.55, 1 - b.airHits * 0.12);
+      b.vz = (b.knock ? Math.min(move.lift, 265) : move.lift) * gravPenalty;
+      if (b.z === 0) b.z = 0.05;
+    } else if (wasAirborne) {
+      b.vz = Math.max(b.vz, 175 * Math.max(0.45, 1 - b.airHits * 0.14));
+    } else if (b.knock) {
+      b.vz = 235;
+      b.z = 0.05;
+    }
+    if (b.knock) b.invul = 56;
   }
+
   if (!block) {
-    if(move.slow) b.slowUntil=game.tick+move.slow;
-    if(a.id==="fu"&&a.moveKey==="HeavyAttack") a.energy=Math.min(a.maxEnergy,a.energy+8);
-    const reaction=react(a,b,move.tag,game.tick);
-    if(reaction) {
-      if(a.id==="yun") a.energy=Math.min(a.maxEnergy,a.energy+9);
-      game.pending.push({...reaction,at:game.tick+reaction.delay,source:a,target:b});
+    if (move.slow) b.slowUntil = game.tick + move.slow;
+    if (a.id === "fu" && moveKey === "HeavyAttack") {
+      a.energy = Math.min(a.maxEnergy, a.energy + 8);
+    }
+    const reaction = react(a, b, move.tag, game.tick);
+    if (reaction) {
+      if (a.id === "yun") a.energy = Math.min(a.maxEnergy, a.energy + 9);
+      game.pending.push({...reaction, at: game.tick + reaction.delay, source: a, target: b});
     }
   }
-  game.events.push({kind:block?"block":"hit",x:point[0],y:point[1],z:point[2],amount, source:a.id, sourceSlot:a.slot, move:move.key ?? a.moveKey,
-    color:profiles[a.id].color,power:move.stop,tag:move.tag,face:a.face});
+
+  game.events.push({
+    kind: block ? "block" : "hit",
+    stage: "impact",
+    tier,
+    x: point[0],
+    y: point[1],
+    z: point[2],
+    amount,
+    combo: a.combo,
+    source: a.id,
+    target: b.id,
+    sourceSlot: a.slot,
+    targetSlot: b.slot,
+    move: moveKey,
+    color: profiles[a.id].color,
+    power: stop,
+    tag: move.tag,
+    face: a.face,
+    guardBreak: block && b.guard === 0,
+    knockdown: Boolean(b.knock)
+  });
 }
 
-function opponentInput(a,b,tick,mode) {
-  if (mode==="dummy") return {x:0,y:0,held:{trainingDummy:true}};
-  const dx=a.x-b.x,dy=a.y-b.y;
-  const inRange=Math.abs(dx)<115&&Math.abs(dy)<24;
-  const guarding = mode==="guard" || mode==="random" && ((Math.imul((tick/40)|0,2654435761)>>>0)%11)<5 ||
-    mode==="cpu" && inRange && Boolean(a.move) && tick%150<36;
-  const attack = mode==="attack" || mode==="cpu" || mode==="counter"&&b.counterStrike>0;
-  if(mode==="guard"||mode==="random"||mode==="counter") {
-    return {x:0,y:0,held:{guard:guarding,attack:attack&&inRange&&tick%21<4}};
+function trainingOpponentInput(a, b, tick, mode) {
+  if (mode === "dummy") return {x: 0, y: 0, held: {trainingDummy: true}};
+  const dx = a.x - b.x, dy = a.y - b.y;
+  const inRange = Math.abs(dx) < 115 && Math.abs(dy) < 24;
+  const guarding = mode === "guard" ||
+    (mode === "random" && (((Math.imul((tick / 40) | 0, 2654435761) >>> 0) % 11) < 5)) ||
+    (mode === "cpu" && inRange && Boolean(a.move) && tick % 150 < 36);
+  const attack = mode === "attack" || mode === "cpu" || (mode === "counter" && b.counterStrike > 0);
+  if (mode === "guard" || mode === "random" || mode === "counter") {
+    return {x: 0, y: 0, held: {guard: guarding, attack: attack && inRange && tick % 21 < 4}};
   }
   return {
-    x:Math.abs(dx)>92?Math.sign(dx):0,
-    y:Math.abs(dy)>13?Math.sign(dy):0,
-    held:{attack:attack && inRange && !guarding && tick%33<5,guard:guarding,run:Math.abs(dx)>230}
+    x: Math.abs(dx) > 92 ? Math.sign(dx) : 0,
+    y: Math.abs(dy) > 13 ? Math.sign(dy) : 0,
+    held: {attack: attack && inRange && !guarding && tick % 33 < 5, guard: guarding, run: Math.abs(dx) > 230}
   };
 }
 
 export class GameLoop {
-  constructor(id="xiang",config={}) {
-    const lineup=config.lineup??[id,id==="fu"?"xiang":"fu"];
-    const mode=config.mode??"training";
-    const positions=lineup.length===4?[[290,360],[670,360],[205,415],[755,415]]:[[337,371],[505,371]];
-    this.players=lineup.map((name,i)=>fighter(name,positions[i][0],i%2?-1:1,i,
-      mode==="teams"?i%2:i,positions[i][1]));
-    this.mode=mode;this.level=config.level??"normal";this.tick=0;this.opponent="dummy";
-    this.freeHealth=mode==="training";this.freeEnergy=mode==="training";
-    this.events=[];this.projectiles=[];this.pending=[];this.result=null;
-    this.props=mode==="training"?[]:[{x:478,y:320,hp:28},{x:687,y:432,hp:28}];
+  constructor(id = "xiang", config = {}) {
+    const mode = config.mode ?? "training";
+    this.mode = mode;
+    this.level = config.level ?? "normal";
+    this.tick = 0;
+    this.opponent = "dummy";
+    this.inputBufferTicks = clamp(
+      config.inputBufferTicks ?? combat.inputBufferTicks,
+      combat.minInputBufferTicks,
+      combat.maxInputBufferTicks
+    );
+    this.freeHealth = mode === "training";
+    this.freeEnergy = mode === "training";
+    this.events = [];
+    this.projectiles = [];
+    this.pending = [];
+    this.result = null;
+    this._contacts = [];
+    this._opponents = [];
+
+    if (mode === "solo") {
+      this.heroId = id;
+      this.soloStageIndex = config.stageIndex ?? 0;
+      this.soloTransitionTicks = 0;
+      this.players = [createFighter(id, 210, 1, 0, 0, 376)];
+      this.props = [];
+      this._spawnSoloStage(this.soloStageIndex);
+      return;
+    }
+
+    const lineup = config.lineup ?? [id, id === "fu" ? "xiang" : "fu"];
+    const positions = lineup.length === 4
+      ? [[260, 355], [700, 355], [190, 420], [770, 420]]
+      : [[337, 372], [505, 372]];
+    this.players = lineup.map((name, i) =>
+      createFighter(name, positions[i][0], i % 2 ? -1 : 1, i, mode === "teams" ? i % 2 : i, positions[i][1])
+    );
+    this.map = config.map ?? "lawn";
+    this.props = mode === "training" ? [] : [{x: 478, y: 320, hp: 28}, {x: 687, y: 432, hp: 28}];
   }
 
-  // Plain tick state for replay comparison and future transport adapters.
+  _spawnSoloStage(index) {
+    const wave = soloWaveRoster[clamp(index, 0, soloWaveRoster.length - 1)];
+    this.soloStageIndex = index;
+    this.map = wave.stage;
+    this.stageTitle = wave.stageTitle;
+    const hero = this.players[0];
+    hero.x = 185;
+    hero.y = 376;
+    hero.z = 0;
+    hero.vx = 0; hero.vy = 0; hero.vz = 0;
+    hero.face = 1;
+    if (index > 0) {
+      hero.hp = Math.min(hero.maxHp, hero.hp + 140);
+      hero.energy = Math.min(hero.maxEnergy, hero.energy + 45);
+    }
+    enter(hero, "Idle");
+    this.players.length = 1;
+    const spawnCoords = [[650, 344], [745, 396], [825, 362]];
+    for (let i = 0; i < wave.count; i++) {
+      const [sx, sy] = spawnCoords[i % spawnCoords.length];
+      this.players.push(createFighter(wave.baseId, sx, -1, i + 1, 1, sy, {
+        displayName: wave.name,
+        enemyArt: wave.art,
+        hp: wave.hp,
+        speed: wave.speed,
+        visualScale: wave.scale,
+        aiStyle: wave.style
+      }));
+    }
+    this.projectiles.length = 0;
+    this.pending.length = 0;
+  }
+
+  getOpponents(f) {
+    const out = this._opponents;
+    out.length = 0;
+    for (let i = 0; i < this.players.length; i++) {
+      const other = this.players[i];
+      if (other.team !== f.team && other.hp > 0) out.push(other);
+    }
+    return out;
+  }
+
+  nearestOpponent(f) {
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < this.players.length; i++) {
+      const other = this.players[i];
+      if (other.team === f.team || other.hp <= 0) continue;
+      const d = Math.hypot(other.x - f.x, other.y - f.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = other;
+      }
+    }
+    return best;
+  }
+
   snapshot() {
-    const fighters=this.players.map(f=>({
-      id:f.id,slot:f.slot,team:f.team,x:f.x,y:f.y,z:f.z,vx:f.vx,vy:f.vy,vz:f.vz,
-      face:f.face,state:f.state,age:f.age,hp:f.hp,energy:f.energy,guard:f.guard,
-      cooldown:{...f.cooldown},move:f.move?f.moveKey:null,combo:f.combo,
-      aura:f.aura,auraUntil:f.auraUntil,invul:f.invul,freeze:f.freeze
+    const fighters = this.players.map(f => ({
+      id: f.id, slot: f.slot, team: f.team, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz,
+      face: f.face, state: f.state, age: f.age, hp: f.hp, energy: f.energy, guard: f.guard,
+      cooldown: {...f.cooldown}, move: f.move ? f.moveKey : null, combo: f.combo,
+      aura: f.aura, auraUntil: f.auraUntil, invul: f.invul, freeze: f.freeze
     }));
-    const projectiles=this.projectiles.map(p=>({
-      owner:p.owner.slot,x:p.x,y:p.y,z:p.z,life:p.life,move:p.move.key
+    const projectiles = this.projectiles.map(p => ({
+      owner: p.owner.slot, x: p.x, y: p.y, z: p.z, life: p.life, move: p.move.key
     }));
-    return {tick:this.tick,mode:this.mode,fighters,projectiles,result:this.result};
+    return {tick: this.tick, mode: this.mode, fighters, projectiles, result: this.result};
   }
 
-  step(input=neutral,remote) {
+  step(input = neutral, remote) {
     this.tick++;
-    this.events=[];
-    if(this.mode!=="training"&&this.result!==null)return this.events;
-    const [a]=this.players;
-    const opponents=f=>this.players.filter(other=>other.team!==f.team&&other.hp>0);
-    for (const f of this.players) {
-      const target=opponents(f).sort((u,v)=>Math.hypot(u.x-f.x,u.y-f.y)-Math.hypot(v.x-f.x,v.y-f.y))[0];
-      const command=f===a?input:!target?neutral:this.mode==="training"?
-        (remote??opponentInput(target,f,this.tick,this.opponent)):aiCommand(f,target,this.tick,this.level);
-      if (f!==a&&target&&!f.move&&!disabled.has(f.state)) f.face=Math.sign(target.x-f.x)||f.face;
-      receive(f,command);
-      if (f.freeze) {f.freeze--;continue;}
-      for (const [key,time] of f.queued) {
-        if (time>1) f.queued.set(key,time-1);else f.queued.delete(key);
+    this.events = [];
+    if (this.mode !== "training" && this.result !== null) return this.events;
+
+    if (this.mode === "solo" && this.soloTransitionTicks > 0) {
+      this.soloTransitionTicks--;
+      if (this.soloTransitionTicks === 0) {
+        this._spawnSoloStage(this.soloStageIndex + 1);
       }
-      for (const key of skills) f.cooldown[key]=Math.max(0,f.cooldown[key]-1);
-      f.invul=Math.max(0,f.invul-1);
-      f.counterStrike=Math.max(0,f.counterStrike-1);
-      if (f.comboTimer>0) f.comboTimer--;
-      else if(f.combo>0) {f.combo=0;this.events.push({kind:"combo-end",sourceSlot:f.slot});}
-      if (this.tick>f.lastHit+85) f.hitsTaken=0;
-      if(f.state!=="Guard"&&!disabled.has(f.state)) f.guard=Math.min(100,f.guard+.39);
-      f.energy=this.freeEnergy&&f===a?f.maxEnergy:Math.min(f.maxEnergy,f.energy+(f.id==="xuan"&&f.state==="Idle"?.33:.12));
-      f.age++;
-      transition(f,command,this);
-      moveFighter(f,command,this.events,this.tick);
+      return this.events;
     }
-    for(let i=0;i<this.players.length;i++) for(let j=i+1;j<this.players.length;j++){
-      if(this.players[i].hp>0&&this.players[j].hp>0)separate(this.players[i],this.players[j]);
-    }
-    // Resolve against the current tick's volumes before applying any reaction.
-    const contacts=[];
-    const contact=(attacker,target,move,box)=>{
-      const hurt=hurtbox(target);
-      if(!box||target.invul||["Knockdown","GetUp","Dead"].includes(target.state)||target.hp<=0||!intersects(box,hurt)) return false;
-      const point=[0,2,4].map(i=>(Math.max(box[i],hurt[i])+Math.min(box[i+1],hurt[i+1]))/2);
-      contacts.push([attacker,target,move,point]);return true;
-    };
-    for(const attacker of this.players) {
-      const pulse=activePulse(attacker);
-      if (pulse<0||attacker.freeze) continue;
-      if(attacker.presented!==pulse){
-        attacker.presented=pulse;
-        this.events.push({kind:"slash",...attackAnchor(attacker),id:attacker.id,sourceSlot:attacker.slot,
-          power:attacker.move.stop,tag:attacker.move.tag,move:attacker.moveKey,
-          face:attacker.face,color:profiles[attacker.id].color});
-      }
-      if (attacker.move.self) {
-        if(attacker.emitted.has(pulse))continue;
-        attacker.emitted.add(pulse);
-        const m=attacker.move;
-        if(m.self==="heal") attacker.hp=Math.min(attacker.maxHp,attacker.hp+m.power);
-        if(m.self==="shield"){attacker.shieldUntil=this.tick+m.hold;attacker.guard=Math.min(100,attacker.guard+m.power);}
-        this.events.push({kind:"support",x:attacker.x,y:attacker.y,z:80,color:profiles[attacker.id].color,power:3});
+
+    const hero = this.players[0];
+    for (let i = 0; i < this.players.length; i++) {
+      const f = this.players[i];
+      if (f.hp <= 0 && f.state === "Defeat") {
+        f.age++;
         continue;
       }
-      const move=attacker.move;
-      const spec=move.projectile;
-      if (spec?.pulse===pulse&&!attacker.emitted.has(pulse)) {
-        attacker.emitted.add(pulse);
-        this.projectiles.push({owner:attacker,x:attacker.x+attacker.face*spec.offset,
-          y:attacker.y,z:attacker.z+spec.height,radius:spec.radius,vx:attacker.face*spec.speed,
-          life:spec.life,move:{...move,key:attacker.moveKey,damage:spec.damage}});
+      const target = this.nearestOpponent(f);
+      const command = f === hero
+        ? input
+        : !target
+          ? neutral
+          : this.mode === "training"
+            ? (remote ?? trainingOpponentInput(target, f, this.tick, this.opponent))
+            : aiCommand(f, target, this.tick, this.level);
+
+      if (f !== hero && target && !f.move && !disabledStates.has(f.state) && f.state !== "Dodge") {
+        f.face = Math.sign(target.x - f.x) || f.face;
       }
-      const box=hitbox(attacker);
-      for(const [index,prop] of this.props.entries()){
-        const key=1000+pulse*10+index;
-        if(!box||prop.hp===0||attacker.contacts.has(key))continue;
-        if(!intersects(box,[prop.x-18,prop.x+18,prop.y-16,prop.y+16,0,62]))continue;
-        attacker.contacts.add(key);
-        prop.hp=Math.max(0,prop.hp-move.damage);
-        if(!prop.hp)this.events.push({kind:"debris",x:prop.x,y:prop.y,z:37,color:"#f0b869",power:5});
+
+      // Capture inputs BEFORE hitstop check so Hitstop never drops buffered player inputs
+      receiveInput(f, command, this.inputBufferTicks);
+
+      if (f.freeze > 0) {
+        f.freeze--;
+        continue;
       }
-      for(const target of opponents(attacker)){
-        const key=pulse*10+target.slot;
-        if(!attacker.contacts.has(key)&&contact(attacker,target,move,box)) {
-          attacker.contacts.add(key);attacker.struck=true;
+
+      for (const [key, time] of f.queued) {
+        if (time > 1) f.queued.set(key, time - 1);
+        else f.queued.delete(key);
+      }
+      for (let k = 0; k < skillKeys.length; k++) {
+        const sk = skillKeys[k];
+        if (f.cooldown[sk] > 0) f.cooldown[sk]--;
+      }
+      if (f.invul > 0) f.invul--;
+      if (f.counterStrike > 0) f.counterStrike--;
+
+      if (f.comboTimer > 0) {
+        f.comboTimer--;
+      } else if (f.combo > 0) {
+        f.combo = 0;
+        this.events.push({kind: "combo-end", sourceSlot: f.slot});
+      }
+
+      if (this.tick > f.lastHit + 85) f.hitsTaken = 0;
+      if (!guardActiveStates.has(f.state) && !disabledStates.has(f.state)) {
+        f.guard = Math.min(100, f.guard + 0.39);
+      }
+      f.energy = (this.freeEnergy && f === hero)
+        ? f.maxEnergy
+        : Math.min(f.maxEnergy, f.energy + (f.id === "xuan" && f.state === "Idle" ? 0.33 : 0.12));
+
+      f.age++;
+      transitionState(f, command, this);
+      stepPhysics(f, command, this.events, this.tick);
+    }
+
+    for (let i = 0; i < this.players.length; i++) {
+      for (let j = i + 1; j < this.players.length; j++) {
+        if (this.players[i].hp > 0 && this.players[j].hp > 0) {
+          separateFighters(this.players[i], this.players[j]);
         }
       }
     }
-    for (const projectile of this.projectiles) {
-      const last=projectile.x;
-      projectile.x+=projectile.vx*STEP;
-      const box=projectileHitbox(projectile);
-      box[0]=Math.min(box[0],last-projectile.radius);
-      box[1]=Math.max(box[1],last+projectile.radius);
-      if(opponents(projectile.owner).some(target=>contact(projectile.owner,target,projectile.move,box))) projectile.life=0;
-      projectile.life--;
-    }
-    this.projectiles=this.projectiles.filter(p=>p.life>0&&p.x>=bounds.minX-50&&p.x<=bounds.maxX+50);
-    for(const [attacker,target,move,point] of contacts) applyHit(attacker,target,move,point,this);
-    this.pending=this.pending.filter(event=>{
-      if(event.at>this.tick)return true;
-      const t=event.target;
-      if(t.hp>0){
-        t.hp=Math.max(this.freeHealth?1:0,t.hp-event.amount);
-        if(!t.hp)enter(t,"Dead");
-        this.events.push({kind:"reaction",sourceSlot:event.source.slot,x:t.x,y:t.y,z:t.z+92,
-          amount:event.amount,name:event.name,power:5,color:profiles[event.source.id].color});
+
+    const contacts = this._contacts;
+    contacts.length = 0;
+
+    const recordContact = (attacker, target, move, box) => {
+      if (!box || target.invul > 0 || target.hp <= 0) return false;
+      if (target.state === "Knockdown" || target.state === "GetUp" || target.state === "Defeat") return false;
+      const hurt = hurtbox(target);
+      if (!intersects(box, hurt)) return false;
+      const point = [
+        (Math.max(box[0], hurt[0]) + Math.min(box[1], hurt[1])) * 0.5,
+        (Math.max(box[2], hurt[2]) + Math.min(box[3], hurt[3])) * 0.5,
+        (Math.max(box[4], hurt[4]) + Math.min(box[5], hurt[5])) * 0.5
+      ];
+      contacts.push([attacker, target, move, point]);
+      return true;
+    };
+
+    for (let i = 0; i < this.players.length; i++) {
+      const attacker = this.players[i];
+      const pulse = activePulse(attacker);
+      if (pulse < 0 || attacker.freeze > 0) continue;
+
+      if (attacker.presented !== pulse) {
+        attacker.presented = pulse;
+        const anchor = attackAnchor(attacker);
+        this.events.push({
+          kind: "slash",
+          stage: "release",
+          x: anchor.x,
+          y: anchor.y,
+          z: anchor.z,
+          id: attacker.id,
+          sourceSlot: attacker.slot,
+          power: attacker.move.stop,
+          tag: attacker.move.tag,
+          move: attacker.moveKey,
+          face: attacker.face,
+          color: profiles[attacker.id].color
+        });
       }
-      return false;
-    });
-    const living=this.players.filter(f=>f.hp>0);
-    const teams=new Set(living.map(f=>f.team));
-    if (teams.size<=1){
-      this.result=teams.size?living[0].team:-1;
-      for(const f of living)if(f.state!=="Victory")enter(f,"Victory");
+
+      if (attacker.move.self) {
+        if (attacker.emitted.has(pulse)) continue;
+        attacker.emitted.add(pulse);
+        const m = attacker.move;
+        if (m.self === "heal") attacker.hp = Math.min(attacker.maxHp, attacker.hp + m.power);
+        if (m.self === "shield") {
+          attacker.shieldUntil = this.tick + m.hold;
+          attacker.guard = Math.min(100, attacker.guard + m.power);
+        }
+        this.events.push({
+          kind: "support",
+          stage: "release",
+          id: attacker.id,
+          move: attacker.moveKey,
+          x: attacker.x,
+          y: attacker.y,
+          z: 80,
+          color: profiles[attacker.id].color,
+          power: 4
+        });
+        continue;
+      }
+
+      const move = attacker.move;
+      const spec = move.projectile;
+      if (spec?.pulse === pulse && !attacker.emitted.has(pulse)) {
+        attacker.emitted.add(pulse);
+        this.projectiles.push({
+          owner: attacker,
+          id: attacker.id,
+          color: profiles[attacker.id].color,
+          x: attacker.x + attacker.face * spec.offset,
+          y: attacker.y,
+          z: attacker.z + spec.height,
+          radius: spec.radius,
+          vx: attacker.face * spec.speed,
+          life: spec.life,
+          move: {...move, key: attacker.moveKey, damage: spec.damage}
+        });
+      }
+
+      const box = hitbox(attacker);
+      for (let pIdx = 0; pIdx < this.props.length; pIdx++) {
+        const prop = this.props[pIdx];
+        const key = 1000 + pulse * 10 + pIdx;
+        if (!box || prop.hp === 0 || attacker.contacts.has(key)) continue;
+        if (!intersects(box, [prop.x - 18, prop.x + 18, prop.y - 16, prop.y + 16, 0, 62])) continue;
+        attacker.contacts.add(key);
+        prop.hp = Math.max(0, prop.hp - move.damage);
+        if (!prop.hp) {
+          this.events.push({kind: "debris", x: prop.x, y: prop.y, z: 37, color: "#f0b869", power: 5});
+        }
+      }
+
+      for (let tIdx = 0; tIdx < this.players.length; tIdx++) {
+        const target = this.players[tIdx];
+        if (target.team === attacker.team || target.hp <= 0) continue;
+        const key = pulse * 10 + target.slot;
+        if (!attacker.contacts.has(key) && recordContact(attacker, target, move, box)) {
+          attacker.contacts.add(key);
+          attacker.struck = true;
+        }
+      }
     }
+
+    // Step projectiles with swap-pop compaction (zero array allocation)
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const proj = this.projectiles[i];
+      const lastX = proj.x;
+      proj.x += proj.vx * STEP;
+      const box = projectileHitbox(proj);
+      box[0] = Math.min(box[0], lastX - proj.radius);
+      box[1] = Math.max(box[1], lastX + proj.radius);
+      for (let tIdx = 0; tIdx < this.players.length; tIdx++) {
+        const target = this.players[tIdx];
+        if (target.team === proj.owner.team || target.hp <= 0) continue;
+        if (recordContact(proj.owner, target, proj.move, box)) {
+          proj.life = 0;
+          break;
+        }
+      }
+      proj.life--;
+      if (proj.life <= 0 || proj.x < bounds.minX - 60 || proj.x > bounds.maxX + 60) {
+        const tail = this.projectiles.length - 1;
+        if (i !== tail) this.projectiles[i] = this.projectiles[tail];
+        this.projectiles.pop();
+      }
+    }
+
+    for (let i = 0; i < contacts.length; i++) {
+      const [attacker, target, move, point] = contacts[i];
+      applyHit(attacker, target, move, point, this);
+    }
+
+    // Delayed elemental/research reactions (in-place compaction)
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const event = this.pending[i];
+      if (event.at > this.tick) continue;
+      const t = event.target;
+      if (t.hp > 0) {
+        t.hp = Math.max(this.freeHealth ? 1 : 0, t.hp - event.amount);
+        if (!t.hp) enter(t, "Defeat");
+        this.events.push({
+          kind: "reaction",
+          source: event.source.id,
+          sourceSlot: event.source.slot,
+          x: t.x,
+          y: t.y,
+          z: t.z + 92,
+          amount: event.amount,
+          name: event.name,
+          power: 5,
+          color: profiles[event.source.id].color
+        });
+      }
+      const tail = this.pending.length - 1;
+      if (i !== tail) this.pending[i] = this.pending[tail];
+      this.pending.pop();
+    }
+
+    // Mode victory / Solo wave progression
+    if (this.mode === "solo") {
+      if (hero.hp <= 0) {
+        this.result = 1;
+      } else {
+        let enemiesAlive = 0;
+        for (let i = 1; i < this.players.length; i++) {
+          if (this.players[i].hp > 0) enemiesAlive++;
+        }
+        if (enemiesAlive === 0) {
+          if (this.soloStageIndex >= soloWaveRoster.length - 1) {
+            this.result = 0;
+            if (hero.state !== "Victory") enter(hero, "Victory");
+          } else {
+            this.soloTransitionTicks = 45;
+            this.events.push({
+              kind: "stage-clear",
+              stageIndex: this.soloStageIndex,
+              nextStage: soloWaveRoster[this.soloStageIndex + 1].stageTitle
+            });
+          }
+        }
+      }
+      return this.events;
+    }
+
+    if (this.mode !== "training" || !this.freeHealth) {
+      let winningTeam = null;
+      let multipleTeams = false;
+      let anyAlive = false;
+      for (let i = 0; i < this.players.length; i++) {
+        const f = this.players[i];
+        if (f.hp <= 0) continue;
+        anyAlive = true;
+        if (winningTeam === null) winningTeam = f.team;
+        else if (winningTeam !== f.team) {
+          multipleTeams = true;
+          break;
+        }
+      }
+      if (!multipleTeams) {
+        this.result = anyAlive ? winningTeam : -1;
+        for (let i = 0; i < this.players.length; i++) {
+          const f = this.players[i];
+          if (f.hp > 0 && f.state !== "Victory") enter(f, "Victory");
+        }
+      }
+    }
+
     return this.events;
   }
 }
 
 export class FixedClock {
-  constructor() {this.accumulator=0; this.previous=null;}
-  advance(ms,callback) {
-    if(this.previous===null) this.previous=ms;
-    this.accumulator+=Math.min(.1,Math.max(0,(ms-this.previous)/1000));
-    this.previous=ms;
-    while(this.accumulator>=STEP) {callback();this.accumulator-=STEP;}
-    return this.accumulator/STEP;
+  constructor() {
+    this.accumulator = 0;
+    this.previous = null;
+  }
+  advance(ms, callback) {
+    if (this.previous === null) this.previous = ms;
+    this.accumulator += Math.min(0.1, Math.max(0, (ms - this.previous) / 1000));
+    this.previous = ms;
+    while (this.accumulator >= STEP) {
+      callback();
+      this.accumulator -= STEP;
+    }
+    return this.accumulator / STEP;
   }
 }

@@ -1,312 +1,689 @@
+// Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
 import {StageLight} from "./stage-light.mjs";
-import {choosePose} from "./clips.mjs";
+import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
-import {profiles} from './moves.mjs';
-import {visuals} from './animation-data.mjs';
-import {hitbox,hurtbox,pushbox,projectileHitbox} from './engine.mjs';
+import {profiles} from "./moves.mjs";
+import {hitbox, hurtbox, pushbox, projectileHitbox, phase} from "./engine.mjs";
+import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
+
+export {AnimationController, EffectManager};
 
 function sprite(url) {
-  const image=new Image();image.src="/duel/art/"+url;return image;
+  if (typeof Image === "undefined") {
+    return {src: url, complete: true, naturalWidth: 1280, naturalHeight: 720, decode: () => Promise.resolve()};
+  }
+  const image = new Image();
+  image.decoding = "async";
+  image.src = "/duel/art/" + url;
+  return image;
 }
 
-export class AnimationController {
-  constructor(id) {
-    this.idle=sprite(id+"_idle.png");this.attack=sprite(id+"_action.png");
-    this.authored=visuals[id];
-    if(this.authored.placeholder){
-      this.idle=sprite(`anim/${id}_idle.webp`);
-      this.attack=sprite(`anim/${id}_atk1.webp`);
-      this.walk=Array.from({length:4},(_,i)=>sprite(`anim/${id}_walk${i}.webp`));
-      this.hurt=sprite(`anim/${id}_hurt.webp`);
-      this.upper=sprite(`anim/${id}_atk2.webp`);
-      this.cross=sprite(`anim/${id}_atk3.webp`);
-      this.guard=sprite(`anim/${id}_guard.webp`);
-      this.down=sprite(`anim/${id}_hurt.webp`);
-      this.heights=new Map();this.anchors=new Map();this.skills=[];
-      return;
-    }
-    this.walk=Array.from({length:4},(_,i)=>sprite("train-"+id+"-walk"+i+".webp"));
-    this.hurt=sprite("train-"+id+"-hurt.webp");this.upper=sprite("train-"+id+"-upper.webp");
-    this.cross=sprite("train-"+id+"-cross.webp");
-    this.guard=sprite("train-"+id+"-guard.webp");this.down=sprite("train-"+id+"-down.webp");
-    this.heights=new Map([[this.hurt,142],[this.upper,157],[this.cross,146],
-      [this.guard,id==="xiang"?179:156],[this.down,47],[this.attack,id==="xiang"?116:122]]);
-    this.skills = id==="xiang" ? [1,2,3].map((n,i)=>{
-      const wind=sprite("train-xiang-skill"+n+"-wind.webp"), strike=sprite("train-xiang-skill"+n+"-strike.webp");
-      this.heights.set(wind,[111,143,157][i]);
-      this.heights.set(strike,[126,168,139][i]);
-      return {wind,strike};
-    }) : [];
-    this.anchors=new Map([[this.idle,id==="xiang"?143/358:144/279],
-      [this.attack,id==="xiang"?253/785:262/587],[this.cross,id==="xiang"?.36:.5]]);
-  }
-  frame(f) {
-    const {pose}=choosePose(f,false);
-    const [,skill,phase]=/^skill([1-3])-(wind|strike)$/.exec(pose)??[];
-    const image=skill?this.skills[Number(skill)-1]?.[phase]:
-      pose.startsWith("walk")?this.walk[+pose.slice(-1)]:this[pose];
-    return image?.complete&&image.naturalWidth?image:this.idle;
-  }
-}
-
-export {EffectManager} from "./vfx.mjs";
+const AUDIO_PROFILES = {
+  fu:    {wave: "triangle", swing: 155, hit: 112, end: 38},
+  sheng: {wave: "square",   swing: 138, hit: 98,  end: 42},
+  xiang: {wave: "sawtooth", swing: 360, hit: 520, end: 185},
+  qi:    {wave: "sine",     swing: 480, hit: 740, end: 390},
+  xuan:  {wave: "triangle", swing: 310, hit: 420, end: 210},
+  chi:   {wave: "sawtooth", swing: 410, hit: 590, end: 195},
+  min:   {wave: "sine",     swing: 390, hit: 510, end: 280},
+  wei:   {wave: "sawtooth", swing: 580, hit: 860, end: 170},
+  yun:   {wave: "sine",     swing: 350, hit: 490, end: 620}
+};
 
 export class AudioManager {
-  unlock(){
-    const Audio=window.AudioContext||window.webkitAudioContext;
-    if(!Audio)return;
-    this.context??=new Audio();
-    this.context.resume().catch(()=>{});
+  unlock() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    this.context ??= new Audio();
+    this.context.resume().catch(() => {});
   }
-  music(active){
-    const context=this.context;
-    if(!active||context?.state!=="running"){
-      this.musicAt=undefined;
+
+  music(active) {
+    const context = this.context;
+    if (!active || context?.state !== "running") {
+      this.musicAt = undefined;
       return;
     }
-    const now=context.currentTime;
-    if(this.musicAt!==undefined&&now<this.musicAt)return;
-    const note=[49,49,58.27,55,49,73.42,65.41,55][(this.beat??0)%8];
-    this.musicAt=now+.29;
-    this.beat=(this.beat??0)+1;
-    const voice=context.createOscillator(),gain=context.createGain();
-    voice.type=this.beat%4===1?"triangle":"sine";
-    voice.frequency.value=note*(this.beat%4===1?1:2);
-    gain.gain.setValueAtTime(.001,now);
-    gain.gain.exponentialRampToValueAtTime(.035,now+.025);
-    gain.gain.exponentialRampToValueAtTime(.001,now+.25);
+    const now = context.currentTime;
+    if (this.musicAt !== undefined && now < this.musicAt) return;
+    const note = [49, 49, 58.27, 55, 49, 73.42, 65.41, 55][(this.beat ?? 0) % 8];
+    this.musicAt = now + 0.29;
+    this.beat = (this.beat ?? 0) + 1;
+    const voice = context.createOscillator(), gain = context.createGain();
+    voice.type = this.beat % 4 === 1 ? "triangle" : "sine";
+    voice.frequency.value = note * (this.beat % 4 === 1 ? 1 : 2);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.032, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
     voice.connect(gain).connect(context.destination);
-    voice.start(now);voice.stop(now+.26);
+    voice.start(now);
+    voice.stop(now + 0.26);
   }
-  play(events){
-    if(this.muted||this.context?.state!=="running")return;
-    for(const e of events) {
-      if(!Number.isFinite(e.x))continue;
-      const tone=this.context.createOscillator(),gain=this.context.createGain(),now=this.context.currentTime;
-      tone.type=e.kind==="hit"||(e.power??0)>=6?"triangle":"sine";
-      tone.frequency.setValueAtTime(e.kind==="block"?310:e.kind==="slash"?243:e.kind==="swing"?212:90+(e.power??0)*12,now);
-      tone.frequency.exponentialRampToValueAtTime(e.kind==="block"?160:48,now+.12);
-      gain.gain.setValueAtTime(e.kind==="swing"?.05:.14,now);
-      gain.gain.exponentialRampToValueAtTime(.001,now+.15);
-      tone.connect(gain).connect(this.context.destination);tone.start(now);tone.stop(now+.16);
+
+  play(events) {
+    if (this.muted || this.context?.state !== "running") return;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      if (!Number.isFinite(e.x)) continue;
+      if (e.kind !== "swing" && e.kind !== "slash" && e.kind !== "hit" && e.kind !== "block") continue;
+      const cid = e.id ?? e.source ?? "xiang";
+      const ap = AUDIO_PROFILES[cid] ?? AUDIO_PROFILES.xiang;
+      const now = this.context.currentTime;
+      const tone = this.context.createOscillator();
+      const gain = this.context.createGain();
+      const isImpact = e.kind === "hit" || e.kind === "block";
+
+      tone.type = e.kind === "block" ? "triangle" : ap.wave;
+      const startFreq = e.kind === "block" ? 320 : isImpact ? ap.hit + (e.power ?? 3) * 14 : ap.swing;
+      const endFreq = e.kind === "block" ? 155 : ap.end;
+      const dur = isImpact ? 0.14 : 0.09;
+
+      tone.frequency.setValueAtTime(startFreq, now);
+      tone.frequency.exponentialRampToValueAtTime(Math.max(28, endFreq), now + dur);
+      gain.gain.setValueAtTime(isImpact ? 0.13 : 0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.015);
+      tone.connect(gain).connect(this.context.destination);
+      tone.start(now);
+      tone.stop(now + dur + 0.02);
     }
   }
 }
 
-function bar(ctx,x,y,value,color,width,height=8){
-  const bevel=(size)=>{
-    if(size<=0)return;
-    ctx.beginPath();ctx.moveTo(x+6,y);ctx.lineTo(x+size+6,y);ctx.lineTo(x+size,y+height);
-    ctx.lineTo(x,y+height);ctx.closePath();ctx.fill();
+function drawBevelBar(ctx, x, y, value, color, width, height = 8) {
+  const bevel = (size) => {
+    if (size <= 0) return;
+    ctx.beginPath();
+    ctx.moveTo(x + 6, y);
+    ctx.lineTo(x + size + 6, y);
+    ctx.lineTo(x + size, y + height);
+    ctx.lineTo(x, y + height);
+    ctx.closePath();
+    ctx.fill();
   };
-  ctx.fillStyle="#102236";bevel(width);
-  ctx.fillStyle=color;bevel(Math.max(0,Math.min(100,value))*width/100);
+  ctx.fillStyle = "#0d1d30";
+  bevel(width);
+  ctx.fillStyle = color;
+  bevel((Math.max(0, Math.min(100, value)) * width) / 100);
 }
-function debugBox(ctx,box,color){
-  if(!box)return;
-  ctx.strokeStyle=color;ctx.lineWidth=1.5;
-  for(const y of [box[2],box[3]])ctx.strokeRect(box[0],y-box[5],box[1]-box[0],box[5]-box[4]);
+
+function drawDebugVolume(ctx, box, color) {
+  if (!box) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  const w = box[1] - box[0];
+  const h = box[5] - box[4];
+  ctx.strokeRect(box[0], box[2] - box[5], w, h);
+  ctx.globalAlpha = 0.55;
+  ctx.strokeRect(box[0], box[3] - box[5], w, h);
+  ctx.globalAlpha = 1;
 }
+
+const hitFlashStates = new Set(["HitLight", "HitHeavy", "Launch", "AirHit", "GuardBreak"]);
 
 export class CameraController {
-  constructor(canvas){
-    this.canvas=canvas;
-    this.ctx=canvas.getContext("2d");this.back=sprite("nthu-lawn.jpg");
-    this.portraits=Object.fromEntries(Object.keys(profiles).map(id=>[id,sprite(id+"_portrait.png")]));
-    const lawn=this.back,cafeteria=sprite("nthu-cafeteria.jpg"),library=sprite("nthu-library.jpg"),
-      plum=sprite("nthu-plum.jpg"),materials=sprite("nthu-materials.jpg"),delta=sprite("nthu-delta.jpg");
-    this.maps={lawn,cafeteria,library,plum,materials,delta,rift:lawn,corridor:materials,reactor:delta};
-    this.quality=2;this.viewport={width:960,height:500};
-    this.damageBars=new Map();this.stageLight=new StageLight();
-    this.x=480;this.y=297;this.zoom=1;this.characterHeight=.30;
-    new ResizeObserver(([entry])=>{this.viewport=entry.contentRect;this.resize();}).observe(canvas);
-    this.animations={};
-    this.gpuCanvas=document.createElement("canvas");
-    this.overlay=document.createElement("canvas");
-    this.gpuCanvas.className="world-layer";
-    this.overlay.className="world-layer";
-    for(const layer of [this.gpuCanvas,this.overlay])layer.setAttribute("aria-hidden","true");
-    canvas.after(this.gpuCanvas,this.overlay);
-    const renderer=new URLSearchParams(location.search).get("renderer");
-    this.gpu=renderer==="canvas2d"?null:new SpriteBatch(this.gpuCanvas,{force:renderer==="webgl"});
-    this.resolutionScale=1;this.frameBudget=0;this.samples=0;this.goodWindows=0;
-    this.foreground=this.overlay.getContext("2d");
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.back = sprite("nthu-lawn.jpg");
+    this.portraits = Object.fromEntries(Object.keys(profiles).map(id => [id, sprite(id + "_portrait.png")]));
+    const lawn = this.back,
+      cafeteria = sprite("nthu-cafeteria.jpg"),
+      library = sprite("nthu-library.jpg"),
+      plum = sprite("nthu-plum.jpg"),
+      materials = sprite("nthu-materials.jpg"),
+      delta = sprite("nthu-delta.jpg");
+    this.maps = {lawn, cafeteria, library, plum, materials, delta, rift: lawn, corridor: materials, reactor: delta};
+    this.quality = 2;
+    this.viewport = {width: canvas.clientWidth || 960, height: canvas.clientHeight || 500};
+    this.damageBars = new Map();
+    this.stageLight = new StageLight();
+    this.x = 480;
+    this.y = 297;
+    this.zoom = 1;
+    this.characterHeight = 0.30;
+
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+          this.viewport = entry.contentRect;
+          this.resize();
+        }
+      }).observe(canvas);
+    }
+
+    this.animations = {};
+    this.gpuCanvas = document.createElement("canvas");
+    this.overlay = document.createElement("canvas");
+    this.gpuCanvas.className = "world-layer";
+    this.overlay.className = "world-layer";
+    for (const layer of [this.gpuCanvas, this.overlay]) layer.setAttribute("aria-hidden", "true");
+    canvas.after(this.gpuCanvas, this.overlay);
+
+    const renderer = new URLSearchParams(location.search).get("renderer");
+    this.gpu = renderer === "canvas2d" ? null : new SpriteBatch(this.gpuCanvas, {force: renderer === "webgl"});
+    this.resolutionScale = 1;
+    this.frameBudget = 0;
+    this.samples = 0;
+    this.goodWindows = 0;
+    this.foreground = this.overlay.getContext("2d");
+
+    // Reusable zero-GC render scratch arrays & frame-time ring buffer
+    this._renderOrder = [];
+    this._commands = [];
+    this._details = [];
+    this._frameTimes = new Float32Array(60);
+    this._ftIndex = 0;
+    this._ftCount = 0;
+    this.fps = 60;
+    this.frameTimeMs = 16.7;
+    this.p95FrameMs = 16.7;
   }
-  resize(){
-    const {width,height}=this.viewport;
-    const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(2_600_000/Math.max(1,width*height)))*this.resolutionScale;
-    const pixelWidth=Math.max(1,Math.round(width*density)),pixelHeight=Math.max(1,Math.round(height*density));
-    if(pixelWidth===this.canvas.width&&pixelHeight===this.canvas.height&&this.overlay.width===pixelWidth)return;
-    this.canvas.width=pixelWidth;this.canvas.height=pixelHeight;
-    for(const layer of [this.gpuCanvas,this.overlay]){
-      layer.width=this.canvas.width;layer.height=this.canvas.height;
+
+  resize() {
+    const {width, height} = this.viewport;
+    if (!width || !height) return;
+    const density = Math.min(
+      devicePixelRatio || 1,
+      this.quality,
+      Math.sqrt(2_600_000 / Math.max(1, width * height))
+    ) * this.resolutionScale;
+    const pixelWidth = Math.max(1, Math.round(width * density));
+    const pixelHeight = Math.max(1, Math.round(height * density));
+    if (pixelWidth === this.canvas.width && pixelHeight === this.canvas.height && this.overlay.width === pixelWidth) return;
+    this.canvas.width = pixelWidth;
+    this.canvas.height = pixelHeight;
+    for (const layer of [this.gpuCanvas, this.overlay]) {
+      layer.width = pixelWidth;
+      layer.height = pixelHeight;
     }
   }
-  animation(id){return this.animations[id]??=new AnimationController(id);}
-  prepare(players){
-    const ids=players.map(p=>p.id).sort().join(",");
-    if(ids!==this.lineup){
-      this.gpu?.clearAtlas();this.lineup=ids;
-      for(const key of Object.keys(this.animations))if(!players.some(f=>f.id===key))delete this.animations[key];
-    }
-    return players.map(f=>this.animation(f.id).idle);
+
+  animation(id, enemyArt = null) {
+    const key = enemyArt ? `${id}:${enemyArt}` : id;
+    return (this.animations[key] ??= new AnimationController(id, enemyArt));
   }
-  setQuality(value){
-    if(this.quality===value)return;
-    this.quality=value;this.resolutionScale=1;this.frameBudget=0;this.samples=0;this.goodWindows=0;
+
+  prepare(players) {
+    const keys = players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)).sort().join(",");
+    if (keys !== this.lineup) {
+      this.gpu?.clearAtlas();
+      this.lineup = keys;
+      const keep = new Set(players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)));
+      for (const k of Object.keys(this.animations)) {
+        if (!keep.has(k)) delete this.animations[k];
+      }
+    }
+    return players.map(f => this.animation(f.id, f.enemyArt).atlasImage);
+  }
+
+  preloadLineup(players) {
+    this.prepare(players);
+    return Promise.all(players.map(f => this.animation(f.id, f.enemyArt).preload()));
+  }
+
+  setQuality(value) {
+    if (this.quality === value) return;
+    this.quality = value;
+    this.resolutionScale = 1;
+    this.frameBudget = 0;
+    this.samples = 0;
+    this.goodWindows = 0;
     this.resize();
   }
-  observeFrame(seconds){
-    if(seconds<=0||seconds>.25)return;
-    this.frameBudget+=seconds;this.samples++;
-    if(this.samples<120)return;
-    const average=this.frameBudget/this.samples;
-    this.frameBudget=0;this.samples=0;
-    this.goodWindows=average<.0175?this.goodWindows+1:0;
-    const next=average>.022?Math.max(.7,this.resolutionScale-.12):
-      this.goodWindows>=3?Math.min(1,this.resolutionScale+.08):this.resolutionScale;
-    if(next!==this.resolutionScale){this.resolutionScale=next;this.resize();}
+
+  observeFrame(seconds) {
+    if (seconds <= 0 || seconds > 0.25) return;
+    const ms = seconds * 1000;
+    this._frameTimes[this._ftIndex] = ms;
+    this._ftIndex = (this._ftIndex + 1) % this._frameTimes.length;
+    if (this._ftCount < this._frameTimes.length) this._ftCount++;
+
+    let sum = 0, maxMs = 0;
+    for (let i = 0; i < this._ftCount; i++) {
+      const v = this._frameTimes[i];
+      sum += v;
+      if (v > maxMs) maxMs = v;
+    }
+    this.frameTimeMs = sum / Math.max(1, this._ftCount);
+    this.fps = Math.min(144, Math.round(1000 / Math.max(1, this.frameTimeMs)));
+    this.p95FrameMs = maxMs;
+
+    this.frameBudget += seconds;
+    if (++this.samples < 45) return;
+    const avg = this.frameBudget / this.samples;
+    this.frameBudget = 0;
+    this.samples = 0;
+    if (avg > 1 / 50 && this.resolutionScale > 0.75) {
+      this.goodWindows = 0;
+      this.resolutionScale = Math.max(0.75, +(this.resolutionScale - 0.12).toFixed(2));
+      this.resize();
+    } else if (avg < 1 / 58 && this.resolutionScale < 1 && ++this.goodWindows >= 3) {
+      this.goodWindows = 0;
+      this.resolutionScale = Math.min(1, +(this.resolutionScale + 0.08).toFixed(2));
+      this.resize();
+    }
   }
-  draw(game,previous,alpha,delta,debug,effects){
-    let ctx=this.ctx;
-    const [a]=game.players;
-    const actors=game.players.filter(f=>f.hp>0);
-    const frame=actors.length?actors:game.players;
-    const spread=Math.max(...frame.map(f=>f.x))-Math.min(...frame.map(f=>f.x));
-    const followX=frame.reduce((sum,f)=>sum+f.x,0)/frame.length;
-    const followY=frame.reduce((sum,f)=>sum+f.y,0)/frame.length;
-    const {width:w,height:h}=this.canvas;
-    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-    this.foreground.imageSmoothingEnabled=true;this.foreground.imageSmoothingQuality="high";
-    ctx.fillStyle="#132637";ctx.fillRect(0,0,w,h);
+
+  draw(game, previous, alpha, delta, debug, effects) {
+    let ctx = this.ctx;
+    const w = this.canvas.width, h = this.canvas.height;
     ctx.save();
-    const base=Math.min(w/960,h/500);
-    const damping=1-Math.exp(-9*delta);
-    effects.quality=this.quality;
-    const highlight=effects.focal?.life??0;
-    const targetZoom=Math.min(1.13,1+Math.max(0,1-spread/470)*.11+highlight*.24);
-    this.zoom+=(targetZoom-this.zoom)*damping;
-    const scale=base*this.zoom;
-    const center=(v,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,v));
-    const focalX=frame.length===2&&highlight?followX+(effects.focal.x-followX)*highlight*.65:followX;
-    this.x=center(this.x+(focalX-this.x)*damping,w/2/scale,960-w/2/scale);
-    this.y=center(this.y+(followY-60-this.y)*damping,h/2/scale,500-h/2/scale);
-    const characterScale=this.characterHeight*h/base/166;
-    ctx.translate(w/2,h/2);ctx.scale(scale,scale);
-    ctx.translate(-this.x+Math.cos(game.tick*1.6)*effects.shake,-this.y+Math.sin(game.tick)*effects.shake*.42);
-    const back=this.maps[game.map??"lawn"]??this.back;
-    if(back?.complete&&back.naturalWidth){
-      const cover=Math.max(w/back.naturalWidth,h/back.naturalHeight);
-      ctx.save();ctx.resetTransform();
-      ctx.drawImage(back,(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,back.naturalWidth*cover,back.naturalHeight*cover);
+    ctx.clearRect(0, 0, w, h);
+    const [a] = game.players;
+    const base = Math.max(w / 960, h / 500);
+
+    // Compute camera framing without allocating filter arrays
+    let minX = Infinity, maxX = -Infinity, sumY = 0, aliveCount = 0;
+    for (let i = 0; i < game.players.length; i++) {
+      const p = game.players[i];
+      if (p.hp <= 0 && game.players.length > 1) continue;
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      sumY += p.y;
+      aliveCount++;
+    }
+    if (!aliveCount) {
+      minX = a.x; maxX = a.x; sumY = a.y; aliveCount = 1;
+    }
+    const followX = (minX + maxX) * 0.5;
+    const followY = sumY / aliveCount;
+    const spread = Math.max(0, maxX - minX);
+    const damping = 1 - Math.exp(-delta * 9);
+
+    effects.quality = this.quality;
+    const highlight = effects.focal?.life ?? 0;
+    const targetZoom = Math.min(1.12, 1 + Math.max(0, 1 - spread / 490) * 0.10 + highlight * 0.22);
+    this.zoom += (targetZoom - this.zoom) * damping;
+    const scale = base * this.zoom;
+    const clampCam = (v, lo, hi) => (lo > hi ? (lo + hi) * 0.5 : Math.max(lo, Math.min(hi, v)));
+    const focalX = aliveCount === 2 && highlight ? followX + (effects.focal.x - followX) * highlight * 0.6 : followX;
+    this.x = clampCam(this.x + (focalX - this.x) * damping, w / 2 / scale, 960 - w / 2 / scale);
+    this.y = clampCam(this.y + (followY - 60 - this.y) * damping, h / 2 / scale, 500 - h / 2 / scale);
+    const charScale = (this.characterHeight * h) / base / 166;
+
+    const shakeAmt = effects.shakeEnabled ? effects.shake : 0;
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(scale, scale);
+    ctx.translate(
+      -this.x + Math.cos(game.tick * 1.65) * shakeAmt,
+      -this.y + Math.sin(game.tick * 1.15) * shakeAmt * 0.42
+    );
+
+    // Stage background
+    const back = this.maps[game.map ?? "lawn"] ?? this.back;
+    if (back?.complete && back.naturalWidth) {
+      const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
+      ctx.save();
+      ctx.resetTransform();
+      ctx.drawImage(
+        back,
+        (w - back.naturalWidth * cover) * 0.5,
+        (h - back.naturalHeight * cover) * 0.5,
+        back.naturalWidth * cover,
+        back.naturalHeight * cover
+      );
       ctx.restore();
     }
-    this.stageLight.ambient(ctx,game.tick,this.quality);
+
+    this.stageLight.ambient(ctx, game.tick, this.quality);
     effects.drawFloor(ctx);
-    const matrix=ctx.getTransform(),commands=[],details=[];
-    for(const f of [...game.players,...game.props].sort((x,y)=>x.y-y.y)){
-      if(f.slot===undefined){
-        if(f.hp>0)this.stageLight.prop(ctx,f);
+
+    const matrix = ctx.getTransform();
+    const order = this._renderOrder;
+    const commands = this._commands;
+    const details = this._details;
+    order.length = 0;
+    commands.length = 0;
+    details.length = 0;
+
+    for (let i = 0; i < game.players.length; i++) order.push(game.players[i]);
+    for (let i = 0; i < game.props.length; i++) order.push(game.props[i]);
+    order.sort((u, v) => u.y - v.y);
+
+    // Emit pooled tinted silhouette afterimages behind fighters
+    const afters = effects.pools.afterimages.active;
+    for (let i = 0; i < afters.length; i++) {
+      const af = afters[i];
+      const anim = this.animation(af.id);
+      const img = anim.atlasImage;
+      if (!img.complete || !img.naturalWidth) continue;
+      const fr = anim.atlas.frames[af.frame] ?? anim.atlas.frames.action_main ?? anim.atlas.frames.idle_0;
+      const wh = fr.worldH * charScale;
+      const ww = (fr.w / Math.max(1, fr.h)) * wh;
+      const left = af.x - af.face * ww * fr.pivot[0];
+      const right = left + af.face * ww;
+      const bottom = af.y - af.z + wh * (1 - fr.pivot[1]);
+      const top = bottom - wh;
+      const fade = Math.max(0, 1 - af.age / af.life) * af.alpha;
+      commands.push({
+        image: img,
+        srcRect: fr,
+        quad: [
+          left * scale + matrix.e, top * scale + matrix.f,
+          right * scale + matrix.e, top * scale + matrix.f,
+          left * scale + matrix.e, bottom * scale + matrix.f,
+          right * scale + matrix.e, bottom * scale + matrix.f
+        ],
+        opacity: fade,
+        flash: 0.25,
+        tint: af.tint
+      });
+    }
+
+    // Dynamic ground contact shadows & character quads
+    for (let i = 0; i < order.length; i++) {
+      const f = order[i];
+      if (f.slot === undefined) {
+        if (f.hp > 0) this.stageLight.prop(ctx, f);
         continue;
       }
-      const old=previous[f.slot]??f;
-      const x=old.x+(f.x-old.x)*alpha,y=old.y+(f.y-old.y)*alpha,z=old.z+(f.z-old.z)*alpha;
-      const anim=this.animation(f.id);
-      const image=anim.frame(f);
-      this.stageLight.contact(ctx,x,y,z,f.slot===0);
-      if(image.complete&&image.naturalWidth){
-        const original=anim.idle.naturalHeight||840;
-        const stature=({sheng:1.06,xiang:1.04,qi:1.03,min:1.02,fu:.96,chi:.90,yun:.90,xuan:.89,wei:.88})[f.id]??1;
-        const moving=f.state==="Walk"||f.state==="Run";
-        const breathe=f.state==="Idle"?Math.sin(game.tick*.08+f.slot)*.015:0;
-        const airStretch=z>8?.04:0;
-        const strideBob=moving&&z<=1?Math.abs(Math.sin(f.walkPhase*Math.PI*.5))*4.2:0;
-        const lunge=f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?7:0;
-        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*stature*(1+breathe+airStretch);
-        const width=image.naturalWidth/image.naturalHeight*height*(1-breathe*.5-airStretch*.6);
-        const anchor=anim.authored.placeholder?.5:(anim.anchors.get(image)??.5);
-        const origin=-width*anchor;
-        const flash=f.freeze&&disabledVisual(f.state)?.32:0;
-        const opacity=f.hp===0&&anim.authored.placeholder?.42:1;
-        const enqueue=(ghost,shift)=>{
-          const left=x+f.face*(origin+shift+lunge);
-          commands.push({image,x:left*scale+matrix.e,right:(left+f.face*width)*scale+matrix.e,
-            y:(y-z-strideBob-height)*scale+matrix.f,bottom:(y-z-strideBob)*scale+matrix.f,opacity:ghost? .19:opacity,flash:ghost?0:flash});
-        };
-        if(f.state==="Dash"||f.move?.drive>450)enqueue(true,-18);
-        enqueue(false,0);
+      const old = previous?.[f.slot] ?? f;
+      const ix = old.x + (f.x - old.x) * alpha;
+      const iy = old.y + (f.y - old.y) * alpha;
+      const iz = old.z + (f.z - old.z) * alpha;
+
+      this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
+
+      const anim = this.animation(f.id, f.enemyArt);
+      const flash = f.freeze > 0 && hitFlashStates.has(f.state) ? 0.52 : 0;
+      const opacity = f.hp === 0 && f.enemyArt ? 0.35 : 1;
+
+      if (f.state === "Dodge" || (f.move?.drive ?? 0) > 480) {
+        anim.emitCharacterQuads({
+          f,
+          x: ix - f.face * 18,
+          y: iy,
+          z: iz,
+          scale: scale * charScale,
+          matrix: {e: matrix.e + ix * scale * (1 - charScale), f: matrix.f + (iy - iz) * scale * (1 - charScale)},
+          dtSeconds: 0,
+          tick: game.tick,
+          flash: 0.2,
+          opacity: 0.24,
+          tint: CHAR_VFX_THEMES[f.id]?.tint ?? [0.4, 0.8, 1.0],
+          outCommands: commands
+        });
       }
-      details.push({f,x,y,z});
+
+      // Emit crisp scaled quads anchored at interpolated world (ix, iy, iz)
+      const beforeLen = commands.length;
+      const clipInfo = anim.emitCharacterQuads({
+        f,
+        x: ix,
+        y: iy,
+        z: iz,
+        scale,
+        matrix,
+        dtSeconds: delta,
+        tick: game.tick,
+        flash,
+        opacity,
+        tint: [0.97, 1.0, 1.03],
+        outCommands: commands
+      });
+      // Apply characterHeight viewport normalizer around screen foot anchor
+      if (Math.abs(charScale - 1) > 0.001 && commands.length > beforeLen) {
+        const anchorSX = ix * scale + matrix.e;
+        const anchorSY = (iy - iz) * scale + matrix.f;
+        for (let qIdx = beforeLen; qIdx < commands.length; qIdx++) {
+          const q = commands[qIdx].quad;
+          for (let k = 0; k < 8; k += 2) {
+            q[k] = anchorSX + (q[k] - anchorSX) * charScale;
+            q[k + 1] = anchorSY + (q[k + 1] - anchorSY) * charScale;
+          }
+        }
+      }
+
+      details.push({f, x: ix, y: iy, z: iz, clipInfo});
     }
     ctx.restore();
-    const accelerated=this.gpu?.draw(commands)??false;
-    this.gpuCanvas.hidden=!accelerated;
-    if(this.canvas.dataset.renderer!==(accelerated?"webgl":"canvas2d"))this.canvas.dataset.renderer=accelerated?"webgl":"canvas2d";
-    const batches=String(accelerated?this.gpu.batches:0);
-    if(this.canvas.dataset.batches!==batches)this.canvas.dataset.batches=batches;
-    ctx=this.foreground;
-    ctx.clearRect(0,0,w,h);
-    if(!accelerated){
-      for(const c of commands){
-        ctx.save();ctx.globalAlpha=c.opacity;
-        if(c.flash)ctx.filter="brightness(1.4)";
-        ctx.translate(c.x,c.y);ctx.scale(c.right<c.x?-1:1,1);
-        ctx.drawImage(c.image,0,0,Math.abs(c.right-c.x),c.bottom-c.y);ctx.restore();
+
+    const accelerated = this.gpu?.draw(commands) ?? false;
+    this.gpuCanvas.hidden = !accelerated;
+    const targetRenderer = accelerated ? "webgl" : "canvas2d";
+    if (this.canvas.dataset.renderer !== targetRenderer) this.canvas.dataset.renderer = targetRenderer;
+    const batches = String(accelerated ? this.gpu.batches : 0);
+    if (this.canvas.dataset.batches !== batches) this.canvas.dataset.batches = batches;
+
+    ctx = this.foreground;
+    ctx.clearRect(0, 0, w, h);
+
+    // Canvas2D fallback supporting sub-rect atlases & rotated bone quads
+    if (!accelerated) {
+      for (let i = 0; i < commands.length; i++) {
+        const c = commands[i];
+        const img = c.image;
+        if (!img?.complete || !img.naturalWidth) continue;
+        const sr = c.srcRect ?? {x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight};
+        const q = c.quad;
+        ctx.save();
+        ctx.globalAlpha = c.opacity ?? 1;
+        // Affine transform mapping (0,0)->(q0,q1), (sw,0)->(q2,q3), (0,sh)->(q4,q5)
+        ctx.setTransform(
+          (q[2] - q[0]) / Math.max(1, sr.w),
+          (q[3] - q[1]) / Math.max(1, sr.w),
+          (q[4] - q[0]) / Math.max(1, sr.h),
+          (q[5] - q[1]) / Math.max(1, sr.h),
+          q[0],
+          q[1]
+        );
+        ctx.drawImage(img, sr.x, sr.y, sr.w, sr.h, 0, 0, sr.w, sr.h);
+        ctx.restore();
       }
     }
-    ctx.save();ctx.setTransform(matrix);
-    for(const {f,x,y,z} of details){
-      if(debug){
-        if(debug.hurt) debugBox(ctx,hurtbox(f),"#6de8ff");
-        if(debug.push) debugBox(ctx,pushbox(f),"#a4ff95");
-        if(debug.hit) debugBox(ctx,hitbox(f),"#ff9967");
-        ctx.font="13px monospace";ctx.fillStyle="#fff";
-        ctx.fillText(`${f.state} ${Math.round(f.x)} / ${Math.round(f.y)} / Z ${Math.round(f.z)}`,x-62,y-z-175);
+
+    // World-space overlays (character guard aura for R07 Min tome glyphs, solo enemy bars, projectiles, VFX, Debug boxes)
+    ctx.save();
+    ctx.setTransform(matrix);
+
+    for (let i = 0; i < details.length; i++) {
+      const {f, x, y, z, clipInfo} = details[i];
+
+      // R07 Min psychic tome glyph barrier on Guard (explicitly NO physical shield or round bubble!)
+      if (f.id === "min" && (f.state === "GuardStart" || f.state === "GuardLoop" || f.state === "GuardHit")) {
+        ctx.save();
+        ctx.translate(x + f.face * 26, y - z - 74);
+        ctx.strokeStyle = "#56f0f8";
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-8, -22, 16, 44);
+        ctx.strokeRect(-4, -16, 8, 32);
+        ctx.restore();
+      }
+
+      // Floating HP bar for Solo Campaign enemies
+      if (game.mode === "solo" && f.slot > 0 && f.hp > 0) {
+        const bw = 64;
+        const bx = x - bw * 0.5;
+        const by = y - z - 156;
+        ctx.fillStyle = "#081422cc";
+        ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
+        ctx.fillStyle = "#4be3d4";
+        ctx.fillRect(bx, by, (bw * f.hp) / f.maxHp, 5);
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.fillStyle = "#eef7ff";
+        ctx.textAlign = "center";
+        ctx.fillText(f.displayName ?? profiles[f.id].name, x, by - 4);
+        ctx.textAlign = "start";
+      }
+
+      if (debug) {
+        if (debug.hurt) drawDebugVolume(ctx, hurtbox(f), f.invul > 0 ? "#ffd95e" : "#5ce6ff");
+        if (debug.push) drawDebugVolume(ctx, pushbox(f), "#8cff8a");
+        if (debug.hit) drawDebugVolume(ctx, hitbox(f), "#ff6b57");
+        // Foot anchor crosshair
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y);
+        ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4);
+        ctx.stroke();
+
+        ctx.font = "700 11px monospace";
+        ctx.fillStyle = "#ffffff";
+        const cName = clipInfo ? `${clipInfo.pose}[${(clipInfo.frameIndex ?? 0) + 1}/${clipInfo.frameCount ?? 1}]` : f.state;
+        ctx.fillText(`${f.state} · ${cName}`, x - 58, y - z - 168);
       }
     }
-    for(const p of game.projectiles){
-      effects.projectile(ctx,p);
-      if(debug?.projectile) debugBox(ctx,projectileHitbox(p),"#e597ff");
+
+    for (let i = 0; i < game.projectiles.length; i++) {
+      const p = game.projectiles[i];
+      effects.projectile(ctx, p);
+      if (debug?.projectile) drawDebugVolume(ctx, projectileHitbox(p), "#e597ff");
     }
-    effects.draw(ctx,delta); ctx.restore();
-    ctx.save();ctx.scale(w/960,w/960);
-    const compact=game.players.length>2;
-    const time=(game.tick/60)|0;
-    ctx.fillStyle="#061324e8";ctx.fillRect(441,7,78,29);
-    ctx.fillStyle="#b6e7ff";ctx.textAlign="center";ctx.font="700 18px monospace";
-    ctx.fillText(`${Math.floor(time/60)}:${String(time%60).padStart(2,"0")}`,480,27);
-    ctx.textAlign="start";
-    for(const [index,f] of game.players.entries()){
-      const x=compact?[15,230,522,738][index]:index?648:30;
-      const wide=compact?146:248;
-      ctx.fillStyle="#071321dc";ctx.fillRect(x-4,9,wide+49,70);
-      ctx.fillStyle=index===0?"#73d5fd":f.team===0?"#8ce9c1":"#9096af";
-      ctx.fillRect(x-4,9,2,70);
-      const portrait=this.portraits[f.id];
-      if(portrait.complete&&portrait.naturalWidth)ctx.drawImage(portrait,x,12,35,47);
-      const pos=x+38;
-      ctx.fillStyle="#eaf3ff";ctx.font="bold 17px system-ui";
-      const side=game.mode==="teams"?` · ${f.team?"B":"A"}`:"";
-      ctx.fillText((index===1&&game.mode==="training"&&game.opponent==="dummy"?"靜止木樁":profiles[f.id].name)+side,pos,26);
-      const hp=100*f.hp/f.maxHp;
-      const previousHp=this.damageBars.get(f)??hp;
-      const trail=Math.max(hp,previousHp-delta*42);
-      this.damageBars.set(f,trail);
-      bar(ctx,pos,34,trail,"#ffb55d",wide);
-      bar(ctx,pos,34,hp,hp<28?"#ff706d":profiles[f.id].color,wide);
-      bar(ctx,pos,48,100*f.energy/f.maxEnergy,"#67cdfd",wide*.87,5);
-      bar(ctx,pos,59,f.guard,"#a6ec9e",wide*.71,4);
-      ctx.fillStyle="#dbeeff";ctx.font=compact?"bold 10px monospace":"bold 12px monospace";
-      ctx.fillText(`HP ${Math.ceil(f.hp)}   EN ${Math.floor(f.energy)}   ◈ ${Math.floor(f.guard)}`,pos,74);
-      if(debug){ctx.font="12px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,pos,92);}
+
+    effects.draw(ctx, delta);
+    ctx.restore();
+
+    // Screen-space HUD & Debug Telemetry Overlay
+    ctx.save();
+    ctx.scale(w / 960, w / 960);
+    this._drawHud(ctx, game, delta);
+    if (debug) {
+      this._drawDebugOverlay(ctx, game, details[0]?.clipInfo, effects, accelerated);
     }
-    if(game.comboNotice){ctx.font="bold 15px system-ui";ctx.fillStyle="#abbcdc";ctx.fillText("連擊中斷",36,135);}
-    if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140); ctx.font="bold 14px system-ui";ctx.fillText(`${game.displayDamage??0} 累積傷害`,39,162);}
-    if(a.state==="Victory"||a.state==="Dead"){
-      ctx.font="bold 35px system-ui";ctx.fillStyle="#f6d2a8";ctx.textAlign="center";
-      ctx.fillText(a.state==="Victory"?"勝利":"敗北",480,155);ctx.textAlign="start";
+    ctx.restore();
+  }
+
+  _drawHud(ctx, game, delta) {
+    const [a] = game.players;
+    const time = (game.tick / 60) | 0;
+
+    if (game.mode === "solo") {
+      const aliveEnemies = game.players.slice(1).filter(e => e.hp > 0);
+      this._drawFighterCard(ctx, a, 24, 248, delta, `${profiles[a.id].name} · 你`);
+      const leadEnemy = aliveEnemies[0] ?? game.players[1];
+      if (leadEnemy) {
+        this._drawFighterCard(
+          ctx,
+          leadEnemy,
+          646,
+          248,
+          delta,
+          `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`
+        );
+      }
+    } else {
+      const compact = game.players.length > 2;
+      ctx.fillStyle = "#061324e8";
+      ctx.fillRect(441, 7, 78, 29);
+      ctx.fillStyle = "#b6e7ff";
+      ctx.textAlign = "center";
+      ctx.font = "700 18px monospace";
+      ctx.fillText(`${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`, 480, 27);
+      ctx.textAlign = "start";
+
+      for (let index = 0; index < game.players.length; index++) {
+        const f = game.players[index];
+        const x = compact ? [15, 230, 522, 738][index] : index ? 648 : 30;
+        const wide = compact ? 146 : 248;
+        const side = game.mode === "teams" ? ` · ${f.team ? "B" : "A"}` : "";
+        const label = (index === 1 && game.mode === "training" && game.opponent === "dummy"
+          ? "靜止木樁"
+          : (f.displayName ?? profiles[f.id].name)) + side;
+        this._drawFighterCard(ctx, f, x, wide, delta, label, compact);
+      }
     }
+
+    if (game.comboNotice) {
+      ctx.font = "bold 15px system-ui";
+      ctx.fillStyle = "#abbcdc";
+      ctx.fillText("連擊結束", 36, 135);
+    }
+    if (a.combo > 1) {
+      ctx.fillStyle = "#ffd18a";
+      ctx.font = "800 28px system-ui";
+      ctx.fillText(`${a.combo} HIT`, 36, 140);
+      if (game.displayDamage) {
+        ctx.font = "bold 14px system-ui";
+        ctx.fillText(`${game.displayDamage} 累積傷害`, 38, 160);
+      }
+    }
+    if (a.state === "Victory" || a.state === "Defeat") {
+      ctx.font = "800 36px system-ui";
+      ctx.fillStyle = a.state === "Victory" ? "#ffe0a3" : "#ff8e88";
+      ctx.textAlign = "center";
+      ctx.fillText(a.state === "Victory" ? "作戰勝利" : "作戰敗北", 480, 155);
+      ctx.textAlign = "start";
+    }
+  }
+
+  _drawFighterCard(ctx, f, x, wide, delta, label, compact = false) {
+    ctx.fillStyle = "#071321dc";
+    ctx.fillRect(x - 4, 9, wide + 49, 70);
+    ctx.fillStyle = f.slot === 0 ? "#73d5fd" : f.team === 0 ? "#8ce9c1" : "#ff9b73";
+    ctx.fillRect(x - 4, 9, 2.5, 70);
+    const portrait = f.enemyArt
+      ? this.animation(f.id, f.enemyArt).enemyImage
+      : this.portraits[f.id];
+    if (portrait?.complete && portrait.naturalWidth) {
+      ctx.drawImage(portrait, x, 12, 35, 47);
+    }
+    const pos = x + 38;
+    ctx.fillStyle = "#eaf3ff";
+    ctx.font = compact ? "bold 14px system-ui" : "bold 17px system-ui";
+    ctx.fillText(label, pos, 26);
+
+    const hp = (100 * f.hp) / Math.max(1, f.maxHp);
+    const prevHp = this.damageBars.get(f) ?? hp;
+    const trail = Math.max(hp, prevHp - delta * 42);
+    this.damageBars.set(f, trail);
+    drawBevelBar(ctx, pos, 34, trail, "#ffb55d", wide);
+    drawBevelBar(ctx, pos, 34, hp, hp < 28 ? "#ff706d" : profiles[f.id].color, wide);
+    drawBevelBar(ctx, pos, 48, (100 * f.energy) / Math.max(1, f.maxEnergy), "#67cdfd", wide * 0.87, 5);
+    drawBevelBar(ctx, pos, 59, f.guard, "#a6ec9e", wide * 0.71, 4);
+    ctx.fillStyle = "#dbeeff";
+    ctx.font = compact ? "bold 10px monospace" : "bold 12px monospace";
+    ctx.fillText(`HP ${Math.ceil(f.hp)}   EN ${Math.floor(f.energy)}   ◈ ${Math.floor(f.guard)}`, pos, 74);
+  }
+
+  _drawDebugOverlay(ctx, game, p1Clip, effects, accelerated) {
+    const f = game.players[0];
+    const bufItems = [];
+    for (const [k, t] of f.queued) bufItems.push(`${k}:${t}f`);
+
+    ctx.save();
+    ctx.fillStyle = "#040c18de";
+    ctx.strokeStyle = "#3ba8ff88";
+    ctx.lineWidth = 1;
+    ctx.fillRect(16, 88, 356, 108);
+    ctx.strokeRect(16, 88, 356, 108);
+
+    ctx.fillStyle = "#8ce6ff";
+    ctx.font = "700 11px monospace";
+    ctx.fillText(
+      `ENGINE 3.0 DEBUG ｜ ${this.fps} FPS ｜ ${this.frameTimeMs.toFixed(1)}ms (max ${this.p95FrameMs.toFixed(1)}ms) ｜ ${accelerated ? `WebGL(${this.gpu.batches})` : "Canvas2D"}`,
+      24,
+      104
+    );
+    ctx.fillStyle = "#eef7ff";
+    ctx.fillText(
+      `State: ${f.state} (${phase(f)}) #${f.age}f ｜ Freeze:${f.freeze} Invul:${f.invul}`,
+      24,
+      121
+    );
+    ctx.fillText(
+      `Anim : ${p1Clip?.pose ?? "idle_0"} [${(p1Clip?.frameIndex ?? 0) + 1}/${p1Clip?.frameCount ?? 1}] mode=${p1Clip?.mode ?? "frames"} blend=${p1Clip?.blendAlpha ?? 1}`,
+      24,
+      138
+    );
+    ctx.fillText(
+      `Pos  : X=${f.x.toFixed(1)} Y=${f.y.toFixed(1)} Z=${f.z.toFixed(1)} ｜ Vel=(${Math.round(f.vx)},${Math.round(f.vy)},${Math.round(f.vz)})`,
+      24,
+      155
+    );
+    ctx.fillStyle = "#ffd98e";
+    ctx.fillText(
+      `Buffer(${game.inputBufferTicks}f): [${bufItems.join(", ") || "empty"}]`,
+      24,
+      172
+    );
+    ctx.fillStyle = "#a8f5b8";
+    ctx.fillText(
+      `VFX Pools Active: ${effects.activeCount} (Particles:${effects.pools.particles.count} Trails:${effects.pools.ribbons.count} Ghost:${effects.pools.afterimages.count})`,
+      24,
+      188
+    );
     ctx.restore();
   }
 }
-const disabledVisual=state=>["HitStun","Knockback","Knockdown","GuardBreak"].includes(state);

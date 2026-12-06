@@ -1,0 +1,386 @@
+// Combat Engine 3.0 — Hybrid 2D Skeletal Rig (50-120ms Pose Blending) + Texture Atlas Keypose Animator
+import {atlasManifest, animationManifest} from "./atlas-manifest.mjs";
+import {choosePose, canonicalState} from "./clips.mjs";
+
+const STATURE = {
+  sheng: 1.05, xiang: 1.03, qi: 1.02, min: 1.01,
+  fu: 0.96, chi: 0.90, yun: 0.90, xuan: 0.89, wei: 0.88
+};
+
+// Distinct idle & locomotion posture signatures for all 9 researchers
+const STYLE_POSTURE = {
+  fu:    {lean: 4.5,  bobAmp: 1.9, breathRate: 0.11, strideAmp: 23, runLean: 15},
+  sheng: {lean: 2.5,  bobAmp: 1.2, breathRate: 0.07, strideAmp: 17, runLean: 12},
+  xiang: {lean: 3.2,  bobAmp: 1.5, breathRate: 0.09, strideAmp: 24, runLean: 17},
+  qi:    {lean: -1.5, bobAmp: 1.4, breathRate: 0.08, strideAmp: 18, runLean: 11},
+  xuan:  {lean: 1.0,  bobAmp: 1.6, breathRate: 0.08, strideAmp: 19, runLean: 12},
+  chi:   {lean: 1.8,  bobAmp: 1.5, breathRate: 0.09, strideAmp: 20, runLean: 13},
+  min:   {lean: -1.0, bobAmp: 1.3, breathRate: 0.07, strideAmp: 18, runLean: 11},
+  wei:   {lean: 6.5,  bobAmp: 2.0, breathRate: 0.13, strideAmp: 27, runLean: 21},
+  yun:   {lean: 1.2,  bobAmp: 1.5, breathRate: 0.08, strideAmp: 19, runLean: 12}
+};
+
+function makeImage(src) {
+  if (typeof Image === "undefined") {
+    return {src, complete: true, naturalWidth: 1024, naturalHeight: 1024, decode: () => Promise.resolve()};
+  }
+  const img = new Image();
+  img.decoding = "async";
+  img.src = src;
+  return img;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function lerpPose(out, a, b, t) {
+  out.upper_body = lerp(a.upper_body, b.upper_body, t);
+  out.head = lerp(a.head, b.head, t);
+  out.front_leg = lerp(a.front_leg, b.front_leg, t);
+  out.back_leg = lerp(a.back_leg, b.back_leg, t);
+  out.pelvisX = lerp(a.pelvisX, b.pelvisX, t);
+  out.pelvisY = lerp(a.pelvisY, b.pelvisY, t);
+  return out;
+}
+
+function copyPose(dst, src) {
+  dst.upper_body = src.upper_body;
+  dst.head = src.head;
+  dst.front_leg = src.front_leg;
+  dst.back_leg = src.back_leg;
+  dst.pelvisX = src.pelvisX;
+  dst.pelvisY = src.pelvisY;
+}
+
+function emptyPose() {
+  return {upper_body: 0, head: 0, front_leg: 0, back_leg: 0, pelvisX: 0, pelvisY: 0};
+}
+
+export class AnimationController {
+  constructor(id, enemyArtUrl = null) {
+    this.id = id;
+    this.atlas = atlasManifest[id] ?? atlasManifest.xiang;
+    this.descriptor = animationManifest[id] ?? animationManifest.xiang;
+    this.atlasImage = makeImage("/duel/art/" + this.atlas.image);
+    this.idle = this.atlasImage; // Backward-compat handle for readiness check
+    this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
+    this.slotStates = new Map();
+  }
+
+  preload() {
+    const imgs = [this.atlasImage];
+    if (this.enemyImage) imgs.push(this.enemyImage);
+    return Promise.all(imgs.map(img => {
+      if (img.complete && img.naturalWidth) return Promise.resolve();
+      if (typeof img.decode === "function") return img.decode().catch(() => {});
+      return new Promise(res => {
+        img.onload = img.onerror = () => res();
+      });
+    }));
+  }
+
+  static async loadExternalDescriptor(id) {
+    if (typeof fetch === "undefined") return null;
+    const [atlasRes, animRes] = await Promise.all([
+      fetch(`/duel/data/atlases/${id}.json`),
+      fetch(`/duel/data/animations/${id}.json`)
+    ]);
+    if (!atlasRes.ok || !animRes.ok) return null;
+    atlasManifest[id] = await atlasRes.json();
+    animationManifest[id] = await animRes.json();
+    return animationManifest[id];
+  }
+
+  stature(f) {
+    return (f.visualScale ?? 1) * (STATURE[this.id] ?? 1);
+  }
+
+  slotState(slot = 0) {
+    let st = this.slotStates.get(slot);
+    if (!st) {
+      st = {
+        lastState: "Idle",
+        fromPose: emptyPose(),
+        currentPose: emptyPose(),
+        targetPose: emptyPose(),
+        blendElapsed: 1,
+        blendDuration: 0.08,
+        lastClipInfo: null
+      };
+      this.slotStates.set(slot, st);
+    }
+    return st;
+  }
+
+  evaluateTargetSkeletalPose(out, state, f, tick) {
+    const sp = STYLE_POSTURE[this.id] ?? STYLE_POSTURE.xiang;
+    const phase = (f.walkPhase ?? 0) * Math.PI * 0.5;
+    const breath = Math.sin(tick * sp.breathRate + (f.slot ?? 0) * 1.3);
+
+    out.pelvisX = 0;
+    switch (state) {
+      case "Idle":
+        out.upper_body = sp.lean + breath * 1.8;
+        out.head = -sp.lean * 0.35 + Math.cos(tick * sp.breathRate + (f.slot ?? 0)) * 1.4;
+        out.front_leg = -2.5;
+        out.back_leg = 2.5;
+        out.pelvisY = breath * sp.bobAmp;
+        break;
+      case "Walk": {
+        const s = Math.sin(phase);
+        out.upper_body = sp.lean + 4.5 + Math.cos(phase * 2) * 1.6;
+        out.head = -2.0;
+        out.front_leg = s * sp.strideAmp * 0.72;
+        out.back_leg = -s * sp.strideAmp * 0.72;
+        out.pelvisY = -Math.abs(Math.cos(phase)) * 2.6 + 1.4;
+        break;
+      }
+      case "RunStart":
+        out.upper_body = sp.runLean + 3;
+        out.head = -6;
+        out.front_leg = -20;
+        out.back_leg = 22;
+        out.pelvisY = 5.5;
+        break;
+      case "RunLoop": {
+        const s = Math.sin(phase * 1.25);
+        out.upper_body = sp.runLean + Math.cos(phase * 2.5) * 2.2;
+        out.head = -sp.runLean * 0.42;
+        out.front_leg = s * sp.strideAmp;
+        out.back_leg = -s * sp.strideAmp;
+        out.pelvisY = -Math.abs(Math.cos(phase * 1.25)) * 3.8 + 3.2;
+        break;
+      }
+      case "RunStop":
+        out.upper_body = -8.5;
+        out.head = 4.5;
+        out.front_leg = -18;
+        out.back_leg = 14;
+        out.pelvisY = 4.5;
+        break;
+      case "Turn":
+        out.upper_body = -6.0;
+        out.head = 5.0;
+        out.front_leg = 12;
+        out.back_leg = -12;
+        out.pelvisY = 3.5;
+        break;
+      case "JumpStart":
+        out.upper_body = 11;
+        out.head = -5;
+        out.front_leg = 16;
+        out.back_leg = -14;
+        out.pelvisY = 7.0;
+        break;
+      case "JumpRise":
+        out.upper_body = 5.5;
+        out.head = -4;
+        out.front_leg = -16;
+        out.back_leg = 12;
+        out.pelvisY = -2.0;
+        break;
+      case "JumpApex":
+        out.upper_body = 1.5;
+        out.head = 0;
+        out.front_leg = -10;
+        out.back_leg = 8;
+        out.pelvisY = 0;
+        break;
+      case "JumpFall":
+        out.upper_body = -4.5;
+        out.head = 4.5;
+        out.front_leg = 10;
+        out.back_leg = -8;
+        out.pelvisY = 1.5;
+        break;
+      case "Landing":
+        out.upper_body = 10.5;
+        out.head = -4.5;
+        out.front_leg = -15;
+        out.back_leg = 15;
+        out.pelvisY = 6.5;
+        break;
+      case "GuardLoop":
+        out.upper_body = this.id === "sheng" ? 7.5 : -5.0 + breath * 1.0;
+        out.head = 3.5;
+        out.front_leg = -11;
+        out.back_leg = 13;
+        out.pelvisY = 3.5;
+        break;
+      default:
+        out.upper_body = 0;
+        out.head = 0;
+        out.front_leg = 0;
+        out.back_leg = 0;
+        out.pelvisY = 0;
+        break;
+    }
+    return out;
+  }
+
+  resolve(f, dtSeconds = 1 / 60, tick = 0) {
+    const info = choosePose(f, false);
+    const st = this.slotState(f.slot ?? 0);
+    if (info.state !== st.lastState) {
+      copyPose(st.fromPose, st.currentPose);
+      st.blendElapsed = 0;
+      st.blendDuration = Math.max(0.05, Math.min(0.12, (info.blendMs || 75) / 1000));
+      st.lastState = info.state;
+    } else {
+      st.blendElapsed = Math.min(st.blendDuration, st.blendElapsed + Math.max(0, dtSeconds));
+    }
+
+    if (info.mode === "skeletal") {
+      this.evaluateTargetSkeletalPose(st.targetPose, info.state, f, tick);
+      const t = st.blendDuration > 0 ? Math.min(1, st.blendElapsed / st.blendDuration) : 1;
+      const smooth = t * t * (3 - 2 * t);
+      lerpPose(st.currentPose, st.fromPose, st.targetPose, smooth);
+      info.blendAlpha = Number(smooth.toFixed(2));
+    } else {
+      info.blendAlpha = 1;
+    }
+    st.lastClipInfo = info;
+    return info;
+  }
+
+  debugInfo(f) {
+    const st = this.slotState(f.slot ?? 0);
+    return st.lastClipInfo ?? choosePose(f, false);
+  }
+
+  weaponWorldAnchor(f, x, y, z) {
+    const info = this.debugInfo(f);
+    const fr = this.atlas.frames[info.pose] ?? this.atlas.frames.idle_0;
+    const stature = this.stature(f);
+    const worldH = (fr?.worldH ?? 166) * stature;
+    const worldW = fr ? (fr.w / Math.max(1, fr.h)) * worldH : 72;
+    const pivX = fr?.pivot?.[0] ?? 0.46;
+    const pivY = fr?.pivot?.[1] ?? 0.99;
+    const tipX = fr?.weaponTip?.[0] ?? 0.88;
+    const tipY = fr?.weaponTip?.[1] ?? 0.42;
+    return {
+      x: x + f.face * ((tipX - pivX) * worldW),
+      y,
+      z: Math.max(8, z + (pivY - tipY) * worldH)
+    };
+  }
+
+  emitCharacterQuads({
+    f, x, y, z, scale, matrix, dtSeconds, tick,
+    flash = 0, opacity = 1, tint = [1, 1, 1], outCommands
+  }) {
+    // Special NTHU fantasy enemy sprite support in Solo Campaign
+    if (this.enemyImage) {
+      if (!this.enemyImage.complete || !this.enemyImage.naturalWidth) return null;
+      const stature = f.visualScale ?? 1;
+      const state = canonicalState(f.state);
+      const stepBob = (state === "Walk" || state === "RunLoop") ? Math.abs(Math.sin((f.walkPhase ?? 0) * 1.4)) * 3.2 : 0;
+      const worldH = (state === "Knockdown" || state === "Defeat" ? 88 : 148) * stature;
+      const worldW = (this.enemyImage.naturalWidth / Math.max(1, this.enemyImage.naturalHeight)) * worldH;
+      const left = x - f.face * worldW * 0.48;
+      const right = left + f.face * worldW;
+      const top = y - z - stepBob - worldH;
+      const bottom = y - z - stepBob;
+      const sx0 = left * scale + matrix.e, sx1 = right * scale + matrix.e;
+      const sy0 = top * scale + matrix.f, sy1 = bottom * scale + matrix.f;
+      outCommands.push({
+        image: this.enemyImage,
+        srcRect: null,
+        quad: [sx0, sy0, sx1, sy0, sx0, sy1, sx1, sy1],
+        opacity,
+        flash,
+        tint
+      });
+      return {pose: "enemy", mode: "frames", frameIndex: 0, frameCount: 1};
+    }
+
+    const img = this.atlasImage;
+    if (!img.complete || !img.naturalWidth) return null;
+
+    const info = this.resolve(f, dtSeconds, tick);
+    const stature = this.stature(f);
+
+    if (info.mode === "skeletal" && this.atlas.parts?.upper_body) {
+      const pose = this.slotState(f.slot ?? 0).currentPose;
+      const parts = this.atlas.parts;
+      const fx = x + f.face * pose.pelvisX * stature;
+      const fy = y - z + pose.pelvisY * stature;
+
+      const torsoRad = (pose.upper_body * Math.PI) / 180;
+      const cosT = Math.cos(torsoRad), sinT = Math.sin(torsoRad);
+      const waistBX = parts.upper_body.bindWorld[0] * stature;
+      const waistBY = parts.upper_body.bindWorld[1] * stature;
+
+      for (const boneName of ["back_leg", "front_leg", "upper_body", "head"]) {
+        const part = parts[boneName];
+        if (!part) continue;
+        let bx = part.bindWorld[0] * stature;
+        let by = part.bindWorld[1] * stature;
+        let deg = pose[boneName] ?? 0;
+        if (boneName === "head") {
+          const rx = bx - waistBX, ry = by - waistBY;
+          bx = waistBX + rx * cosT - ry * sinT;
+          by = waistBY + rx * sinT + ry * cosT;
+          deg += pose.upper_body * 0.55;
+        }
+        const jx = fx + f.face * bx;
+        const jy = fy + by;
+        const pw = part.worldSize[0] * stature;
+        const ph = part.worldSize[1] * stature;
+        const lx0 = -part.jointLocal[0] * pw;
+        const lx1 = lx0 + pw;
+        const ly0 = -part.jointLocal[1] * ph;
+        const ly1 = ly0 + ph;
+
+        const rad = (deg * Math.PI) / 180;
+        const c = Math.cos(rad), s = Math.sin(rad);
+        const corner = (lx, ly) => {
+          const rx = lx * c - ly * s;
+          const ry = lx * s + ly * c;
+          return [
+            (jx + f.face * rx) * scale + matrix.e,
+            (jy + ry) * scale + matrix.f
+          ];
+        };
+        const [x0, y0] = corner(lx0, ly0);
+        const [x1, y1] = corner(lx1, ly0);
+        const [x2, y2] = corner(lx0, ly1);
+        const [x3, y3] = corner(lx1, ly1);
+        outCommands.push({
+          image: img,
+          srcRect: part,
+          quad: [x0, y0, x1, y1, x2, y2, x3, y3],
+          opacity,
+          flash,
+          tint
+        });
+      }
+      return info;
+    }
+
+    // Crisp authored/articulated keypose frame from Texture Atlas
+    const fr = this.atlas.frames[info.pose] ?? this.atlas.frames.idle_0;
+    const worldH = fr.worldH * stature;
+    const worldW = (fr.w / Math.max(1, fr.h)) * worldH;
+    const left = x - f.face * worldW * fr.pivot[0];
+    const right = left + f.face * worldW;
+    const bottom = y - z + worldH * (1 - fr.pivot[1]);
+    const top = bottom - worldH;
+
+    const sx0 = left * scale + matrix.e;
+    const sx1 = right * scale + matrix.e;
+    const sy0 = top * scale + matrix.f;
+    const sy1 = bottom * scale + matrix.f;
+
+    outCommands.push({
+      image: img,
+      srcRect: fr,
+      quad: [sx0, sy0, sx1, sy0, sx0, sy1, sx1, sy1],
+      opacity,
+      flash,
+      tint
+    });
+    return info;
+  }
+}
