@@ -27,9 +27,12 @@ export const profiles = {
       Attack3: strike(8,27,15,[10,162,40,44,191],{lift:390,stop:5,drive:210}),
       HeavyAttack: strike(11,34,23,[7,170,43,40,170],{push:310,stop:7,break:52}),
       AirAttack: strike(5,21,14,[4,161,44,-100,107],{lift:295,stop:4,drive:325}),
-      skill1: strike(7,27,20,[4,167,36,42,171],{drive:635,push:230,stop:5,cost:21,cooldown:165}),
-      skill2: strike(10,29,18,[6,149,52,16,220],{drive:262,lift:460,stop:6,cost:25,cooldown:265}),
-      awaken: strike(13,43,36,[-105,223,66,0,235],{lift:440,drive:380,push:360,stop:9,cost:67,cooldown:510})
+      skill1: strike(8,29,22,[6,158,40,36,171],{drive:630,push:230,stop:5,cost:21,cooldown:165}),
+      skill2: strike(9,25,18,[6,143,55,16,220],{drive:248,lift:420,stop:6,cost:25,cooldown:265}),
+      awaken: strike(11,49,12,[-111,158,94,9,190],{
+        activeEnd:35,windows:[[11,15],[21,25],[30,35]],push:50,stop:4,cost:48,cooldown:420,
+        projectile:{pulse:2,offset:15,height:90,depth:74,radius:48,speed:455,life:21,damage:17}
+      })
     }
   }
 };
