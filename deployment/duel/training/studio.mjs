@@ -61,6 +61,12 @@ addEventListener("keydown",()=>audio.unlock(),{once:true});
 function panel(message,{resume=false,retry=false,exit=false}={}){
   $("match-message").textContent=message;
   $("match-panel").hidden=!message;
+  $("match-stats").hidden=!retry;
+  if(retry){
+    const seconds=Math.floor(game.tick/60);
+    const time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
+    $("match-stats").textContent=`用時 ${time} · 造成傷害 ${stats.damage} · 最大連擊 ${stats.maxCombo}`;
+  }
   $("resume").hidden=!resume;$("retry").hidden=!retry;$("exit-match").hidden=!exit;
 }
 function navigate(next){
@@ -78,6 +84,7 @@ function showProfile(id){
   const list=document.createElement("ul");
   p.labels.forEach((label,i)=>{const li=document.createElement("li");li.textContent=label+" — "+p.skills[i];list.append(li);});
   const passive=document.createElement("li");passive.textContent=p.passive[1]+" — "+p.passive[2];list.append(passive);area.append(list);
+  area.style.setProperty("--accent",p.color);
   if(visuals[id].placeholder){const note=document.createElement("small");note.textContent="部分動作使用原畫暫用格";area.append(note);}
   for(const button of $("alpha-cards").children) button.setAttribute("aria-pressed",String(button.dataset.id===id));
 }
@@ -100,12 +107,18 @@ function begin(){
 }
 if(alphaMode){
   document.title="CEM Fight｜Alpha 對戰";
+  document.body.classList.add("alpha-mode");
+  document.querySelector(".lab-settings summary").textContent="遊戲設定";
+  document.querySelector(".lab-settings section").setAttribute("aria-label","遊戲設定");
   $("character").hidden=true;$("battle").hidden=true;$("alpha-setup").hidden=false;
   $("arena-title").textContent="CEM Fight Alpha";
   for(const id of roster){
     const b=document.createElement("button"),img=new Image();
     b.dataset.id=id;img.src="/duel/art/"+id+"_portrait.png";img.alt="";
-    b.append(img,profiles[id].name);b.onclick=()=>showProfile(id);$("alpha-cards").append(b);
+    const caption=document.createElement("span"),number=document.createElement("small");
+    number.textContent=visuals[id].number;caption.append(number,profiles[id].name);
+    b.style.setProperty("--accent",profiles[id].color);
+    b.append(img,caption);b.onclick=()=>showProfile(id);$("alpha-cards").append(b);
   }
   showProfile(selection);navigate("mode");
   document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;navigate("roster");});
