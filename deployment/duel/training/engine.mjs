@@ -1,4 +1,5 @@
 import {profiles} from './moves.mjs';
+import {combat} from './tuning.mjs';
 export const STEP = 1 / 60;
 export const bounds = {minX:60,maxX:900,minY:292,maxY:454};
 const neutral = Object.freeze({x:0,y:0,held:{}});
@@ -12,7 +13,7 @@ const skillStates={skill1:"Skill1",skill2:"Skill2",awaken:"Skill3"};
 const buffered = ["jump","dash","attack","heavy",...skills];
 
 function enter(f,state) {
-  f.state = state; f.age = 0; f.move = null; f.struck = false;
+  f.state = state; f.age = 0; f.move = null; f.struck = false; f.contacts = new Set(); f.emitted = new Set();
 }
 
 function fighter(id,x,direction) {
@@ -20,7 +21,7 @@ function fighter(id,x,direction) {
     id,x,y:371,z:0,vx:0,vy:0,vz:0,face:direction,hp:100,guard:100,energy:100,
     state:"Idle",age:0,move:null,struck:false,freeze:0,invul:0,queued:new Map(),previous:{},
     heldAttack:0,combo:0,comboTimer:0,stun:0,cooldown:{skill1:0,skill2:0,awaken:0},
-    knock:false,hitsTaken:0,walkPhase:0
+    knock:false,hitsTaken:0,airLaunches:0,walkPhase:0,contacts:new Set(),emitted:new Set()
   };
 }
 
@@ -32,11 +33,29 @@ export function pushbox(f) {
   return [f.x-26,f.x+26,f.y-15,f.y+15,f.z,f.z+98];
 }
 
+export function activePulse(f) {
+  if (!f.move) return -1;
+  if (f.move.windows) return f.move.windows.findIndex(([lo,hi])=>f.age>=lo&&f.age<hi);
+  return f.age>=f.move.start&&f.age<f.move.activeEnd ? 0 : -1;
+}
+
+export function phase(f) {
+  if (!f.move) return "—";
+  return activePulse(f)>=0 ? "Active" : f.age < f.move.start ? "Startup" :
+    f.age < f.move.activeEnd ? "間隔" : "Recovery";
+}
+
 export function hitbox(f) {
-  if (!f.move || f.age < f.move.start || f.age >= f.move.activeEnd) return null;
+  const pulse=activePulse(f);
+  if (pulse<0 || f.move.projectile?.pulse===pulse) return null;
   const [start,end,depth,lo,hi] = f.move.box;
   return [f.x+f.face*(f.face===1?start:end),f.x+f.face*(f.face===1?end:start),
     f.y-depth/2,f.y+depth/2,Math.max(0,f.z+lo),f.z+hi];
+}
+
+export function projectileHitbox(p) {
+  const half=p.move.projectile.depth/2;
+  return [p.x-p.radius,p.x+p.radius,p.y-half,p.y+half,p.z-23,p.z+23];
 }
 
 export function intersects(a,b) {
@@ -145,7 +164,7 @@ function moveFighter(f,input,events) {
     f.z=Math.max(0,f.z+f.vz*STEP);
     f.vz-=1250*STEP;
     if (f.z===0) {
-      f.vz=0;
+      f.vz=0; f.airLaunches=0;
       if (!f.move&&!disabled.has(f.state)) enter(f,"Land");
       events.push({kind:"dust",x:f.x,y:f.y,color:"#d6e7ef"});
     }
@@ -173,13 +192,14 @@ function separate(a,b) {
 function applyHit(a,b,move,point,game) {
   const block=["Guard","GuardHit"].includes(b.state) && b.face*(a.x-b.x)>=0;
   const combo=a.combo+1;
-  const amount=Math.max(1,Math.round(move.damage*Math.max(.55,1-(combo-1)*.12)*(block?.25:1)));
+  const amount=Math.max(1,Math.round(move.damage*Math.max(combat.minimumDamage,1-(combo-1)*combat.decay)*(block?.25:1)));
   const armor=b.move?.armor && b.age < b.move.activeEnd;
   b.hp=Math.max(game.freeHealth?1:0,b.hp-amount);
-  a.freeze=Math.max(a.freeze,move.stop);
-  b.freeze=Math.max(b.freeze,move.stop);
+  const stop=Math.round(move.stop*combat.hitStopScale);
+  a.freeze=Math.max(a.freeze,stop);
+  b.freeze=Math.max(b.freeze,stop);
   if (!block) {
-    a.combo=combo;a.comboTimer=85;b.hitsTaken++;
+    a.combo=combo;a.comboTimer=combat.comboWindow;b.hitsTaken++;
   }
   if (block) b.guard=Math.max(0,b.guard-(move.break??22));
   if (b.hp===0) {
@@ -189,14 +209,16 @@ function applyHit(a,b,move,point,game) {
   } else if (block) {
     enter(b,"GuardHit");
   } else if (!armor) {
-    b.knock=Boolean(move.down||b.hitsTaken>=5);
+    if (move.lift>0 && b.z>0) b.airLaunches++;
+    else if (move.lift>0) b.airLaunches=1;
+    b.knock=Boolean(move.down||b.hitsTaken>=combat.maximumChain||b.airLaunches>combat.maximumAirLaunches);
     b.stun=b.knock?20:move.stun;
     enter(b,b.knock?"Knockback":move.lift?"Airborne":"HitStun");
-    b.vx=a.face*move.push;
-    b.vz=move.lift|| (b.knock?260:0);
+    b.vx=a.face*move.push*combat.knockbackScale;
+    b.vz=b.knock?Math.min(move.lift||260,260):move.lift;
     if (b.knock) b.invul=58;
   }
-  game.events.push({kind:block?"block":"hit",x:point[0],y:point[1],z:point[2],amount,
+  game.events.push({kind:block?"block":"hit",x:point[0],y:point[1],z:point[2],amount, source:a.id, move:move.key ?? a.moveKey,
     color:profiles[a.id].color,power:move.stop,face:a.face});
 }
 
@@ -215,7 +237,7 @@ function opponentInput(a,b,tick,mode) {
 export class GameLoop {
   constructor(id="xiang") {
     this.players=[fighter(id,337,1),fighter(id==="fu"?"xiang":"fu",505,-1)];
-    this.tick=0; this.opponent="dummy"; this.freeHealth=true;this.freeEnergy=true;this.events=[];
+    this.tick=0; this.opponent="dummy"; this.freeHealth=true;this.freeEnergy=true;this.events=[];this.projectiles=[];
   }
 
   step(input=neutral,remote) {
@@ -243,16 +265,39 @@ export class GameLoop {
       moveFighter(f,command,this.events);
     }
     separate(a,b);
-    // Capture both hits before resolving, so simultaneous hits trade fairly.
+    // Resolve against the current tick's volumes before applying any reaction.
     const contacts=[];
-    for(const [attacker,target] of [[a,b],[b,a]]) {
-      const box=hitbox(attacker);
+    const contact=(attacker,target,move,box)=>{
       const hurt=hurtbox(target);
-      if(box&&!attacker.struck&&!attacker.freeze&&!target.invul&&target.state!=="Knockdown"&&target.state!=="GetUp"&&target.state!=="Dead"&&target.hp>0&&intersects(box,hurt)) {
-        const point=[0,2,4].map(i=>(Math.max(box[i],hurt[i])+Math.min(box[i+1],hurt[i+1]))/2);
-        contacts.push([attacker,target,attacker.move,point]);attacker.struck=true;
+      if(!box||target.invul||["Knockdown","GetUp","Dead"].includes(target.state)||target.hp<=0||!intersects(box,hurt)) return false;
+      const point=[0,2,4].map(i=>(Math.max(box[i],hurt[i])+Math.min(box[i+1],hurt[i+1]))/2);
+      contacts.push([attacker,target,move,point]);return true;
+    };
+    for(const [attacker,target] of [[a,b],[b,a]]) {
+      const pulse=activePulse(attacker);
+      if (pulse<0||attacker.freeze) continue;
+      const move=attacker.move;
+      const spec=move.projectile;
+      if (spec?.pulse===pulse&&!attacker.emitted.has(pulse)) {
+        attacker.emitted.add(pulse);
+        this.projectiles.push({owner:attacker,target,x:attacker.x+attacker.face*spec.offset,
+          y:attacker.y,z:attacker.z+spec.height,radius:spec.radius,vx:attacker.face*spec.speed,
+          life:spec.life,move:{...move,key:attacker.moveKey,damage:spec.damage}});
+      }
+      if (!attacker.contacts.has(pulse)&&contact(attacker,target,move,hitbox(attacker))) {
+        attacker.contacts.add(pulse);attacker.struck=true;
       }
     }
+    for (const projectile of this.projectiles) {
+      const last=projectile.x;
+      projectile.x+=projectile.vx*STEP;
+      const box=projectileHitbox(projectile);
+      box[0]=Math.min(box[0],last-projectile.radius);
+      box[1]=Math.max(box[1],last+projectile.radius);
+      if(contact(projectile.owner,projectile.target,projectile.move,box)) projectile.life=0;
+      projectile.life--;
+    }
+    this.projectiles=this.projectiles.filter(p=>p.life>0&&p.x>=bounds.minX-50&&p.x<=bounds.maxX+50);
     for(const [attacker,target,move,point] of contacts) applyHit(attacker,target,move,point,this);
     if(a.hp===0&&b.hp>0&&b.state!=="Victory") enter(b,"Victory");
     if(b.hp===0&&a.hp>0&&a.state!=="Victory") enter(a,"Victory");
