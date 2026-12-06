@@ -247,6 +247,7 @@ def application():
         return web.FileResponse(PROJECT / "deployment/duel/training.html")
 
     app.router.add_get("/training/", training)
+    app.router.add_get("/alpha/", training)
     async def characters(_):
         return web.json_response(list(PROFILES.values()))
 

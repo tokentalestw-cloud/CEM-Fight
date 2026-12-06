@@ -10,21 +10,37 @@
 <meta name="apple-mobile-web-app-title" content="CEM Fight">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head><body class="training"><main>
-<header><a href="/">返回首頁</a><h1>離線訓練場</h1>
-<select id="character" aria-label="研究員"><option value="xiang">R03 阿祥</option><option value="fu">R01 福哥</option></select></header>
+<header><a href="/">返回首頁</a><h1 id="arena-title">離線訓練場</h1>
+<select id="character" aria-label="研究員"></select><button id="pause" hidden>暫停</button></header>
 <details class="lab-settings"><summary>訓練設定</summary><section id="settings" aria-label="訓練設定">
 <select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="guard">自動防禦</option><option value="random">隨機防禦</option><option value="attack">自動攻擊</option><option value="counter">受擊後反擊</option><option value="cpu">電腦對手</option></select>
 <label><input id="health" type="checkbox" checked>無限血量</label>
 <label><input id="energy" type="checkbox" checked>無限能量</label>
 <label><input id="debug" type="checkbox">碰撞框</label>
 <button id="reset">重置</button>
+<label><input id="sound" type="checkbox" checked>音效</label><label><input id="haptics" type="checkbox">震動</label>
+<label>畫質<select id="quality"><option value="2">高</option><option value="1.4">中</option><option value="1">低</option></select></label>
+<label>按鈕透明度<input id="opacity" type="range" min="40" max="100" value="100"></label>
 <div id="debug-options" hidden>
 <label><input id="show-hit" type="checkbox" checked>Hitbox</label>
 <label><input id="show-hurt" type="checkbox" checked>Hurtbox</label>
 <label><input id="show-push" type="checkbox" checked>Pushbox</label>
 <label><input id="show-projectile" type="checkbox" checked>Projectile</label>
 </div></section></details>
-<section class="arena-frame">
+<section id="alpha-setup" hidden>
+<header><h2 id="setup-title">選擇對戰模式</h2><button id="setup-back" hidden>上一步</button></header>
+<div id="alpha-modes" class="alpha-options">
+<button data-mode="versus">1v1 人機對戰</button><button data-mode="teams">2v2 組隊</button><button data-mode="free">四人混戰</button>
+<label>AI 難度<select id="difficulty"><option value="easy">簡單</option><option value="normal" selected>普通</option><option value="hard">困難</option></select></label>
+</div>
+<div id="alpha-roster" hidden><div id="alpha-cards" class="alpha-cards"></div><section id="alpha-profile" aria-live="polite"></section><button id="select-map">選擇場地</button></div>
+<div id="alpha-maps" class="alpha-options" hidden>
+<button data-map="rift"><img src="/duel/art/rift-lab.webp" alt="">裂隙實驗室</button>
+<button data-map="corridor"><img src="/duel/art/research-corridor.webp" alt="">巡檢通道</button>
+<button data-map="reactor"><img src="/duel/art/research-reactor.webp" alt="">反應爐核心</button>
+</div>
+</section>
+<section id="battle" class="arena-frame">
 <canvas id="canvas" width="960" height="500" aria-label="訓練場及戰鬥狀態"></canvas>
 <div id="touch">
 <button id="stick" aria-label="虛擬搖桿"><span></span></button>
@@ -34,6 +50,12 @@
 <button data-action="skill2"><span aria-hidden="true">⤒</span><b>技能 2</b><small></small></button>
 <button data-action="awaken"><span aria-hidden="true">✦</span><b>技能 3</b><small></small></button>
 <button data-action="attack" class="primary-attack">攻擊</button>
-</div></div></section>
+</div></div>
+<div id="match-panel" class="match-panel" hidden>
+<h2 id="match-message"></h2>
+<button id="resume" hidden>繼續對戰</button>
+<button id="retry" hidden>再戰一局</button>
+<button id="exit-match" hidden>返回選擇</button>
+</div></section>
 <output id="lab-telemetry" hidden></output><p class="keys">WASD／方向鍵移動 · Shift 奔跑 · 空白鍵跳躍 · J 普攻／長按蓄力 · H 重擊 · K 防禦 · L 閃避 · U/I 技能 · P 覺醒</p>
 </main></body></html>

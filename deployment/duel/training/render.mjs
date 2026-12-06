@@ -246,6 +246,7 @@ export class CameraController {
       bar(ctx,pos,63,f.guard,"#a6f68a",wide*.71);
       if(debug){ctx.font="12px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,pos,92);}
     }
+    if(game.comboNotice){ctx.font="bold 15px system-ui";ctx.fillStyle="#abbcdc";ctx.fillText("連擊中斷",36,135);}
     if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140);}
     if(a.state==="Victory"||a.state==="Dead"){
       ctx.font="bold 35px system-ui";ctx.fillStyle="#f6d2a8";ctx.textAlign="center";

@@ -1,5 +1,6 @@
 import {GameLoop,FixedClock,phase} from './engine.mjs';
 import {profiles} from './moves.mjs';
+import {visuals} from './animation-data.mjs';
 import {InputManager} from './input.mjs';
 import {AudioManager,CameraController,EffectManager} from './render.mjs';
 
@@ -13,28 +14,104 @@ const audio=new AudioManager();
 const camera=new CameraController($("canvas"));
 const clock=new FixedClock();
 const takeSnapshot=game=>game.players.map(({x,y,z})=>({x,y,z}));
-let game,effects,previous,previousTime=0,stats;
+const alphaMode=location.pathname==="/alpha/";
+const roster=Object.keys(profiles).sort((a,b)=>visuals[a].number.localeCompare(visuals[b].number));
+for(const id of roster)$("character").append(new Option(visuals[id].number+" "+profiles[id].name,id));
+$("character").value="xiang";
+let game,effects,previous,previousTime=0,stats,config={},paused=false,loading=false,started=false;
+let selection="xiang",mode="versus",stage="mode",stamp=0;
 function reset(){
-  game=new GameLoop($("character").value);
+  game=new GameLoop($("character").value,config);
+  game.map=config.map??"rift";
   game.opponent=$("opponent").value;
+  camera.damageBars.clear();
   effects=new EffectManager();
-  stats={damage:0,maxCombo:0,move:null,moveDamage:0,skill:0,inputs:[]};
+  stats={damage:0,maxCombo:0,move:null,skill:0,inputs:[],comboEnd:-1000};
   previous=takeSnapshot(game);
 }
-for(const id of ["character","opponent"]) $(id).addEventListener("change",()=>{$(id).blur();reset();});
+for(const id of ["character","opponent"]) $(id).addEventListener("change",()=>{$(id).blur();if(!alphaMode)reset();});
 for(const id of ["health","energy","debug",...debugBoxes.map(key=>"show-"+key)]) $(id).addEventListener("change",()=>$(id).blur());
-$("reset").onclick=()=>{$("reset").blur();reset();};
+$("reset").onclick=()=>{$("reset").blur();if(!alphaMode)reset();};
+$("quality").onchange=()=>camera.setQuality(+ $("quality").value);
+$("opacity").oninput=()=>$("touch").style.setProperty("--touch-opacity",+$("opacity").value/100);
 addEventListener("pointerdown",()=>audio.unlock(),{once:true});
 addEventListener("keydown",()=>audio.unlock(),{once:true});
+
+function panel(message,{resume=false,retry=false,exit=false}={}){
+  $("match-message").textContent=message;
+  $("match-panel").hidden=!message;
+  $("resume").hidden=!resume;$("retry").hidden=!retry;$("exit-match").hidden=!exit;
+}
+function navigate(next){
+  stage=next;
+  $("setup-title").textContent={mode:"選擇對戰模式",roster:"選擇研究員",map:"選擇場地"}[next];
+  $("alpha-modes").hidden=next!=="mode";$("alpha-roster").hidden=next!=="roster";$("alpha-maps").hidden=next!=="map";
+  $("setup-back").hidden=next==="mode";
+}
+function showProfile(id){
+  selection=id;const p=profiles[id],area=$("alpha-profile");
+  const difficulty={fu:"中",sheng:"易",xiang:"中",qi:"難",xuan:"中",chi:"難",min:"難",wei:"中",yun:"難"}[id];
+  area.replaceChildren();
+  const title=document.createElement("h3");title.textContent=p.name+" · "+p.role;area.append(title);
+  const stats=document.createElement("p");stats.textContent=`難度 ${difficulty} · HP ${p.hp} · EN ${p.mp} · 速度 ${p.speed} · 重量 ${p.mass}`;area.append(stats);
+  const list=document.createElement("ul");
+  p.labels.forEach((label,i)=>{const li=document.createElement("li");li.textContent=label+" — "+p.skills[i];list.append(li);});
+  const passive=document.createElement("li");passive.textContent=p.passive[1]+" — "+p.passive[2];list.append(passive);area.append(list);
+  if(visuals[id].placeholder){const note=document.createElement("small");note.textContent="部分動作使用原畫暫用格";area.append(note);}
+  for(const button of $("alpha-cards").children) button.setAttribute("aria-pressed",String(button.dataset.id===id));
+}
+function begin(){
+  const others=roster.filter(id=>id!==selection);
+  config={mode,level:$("difficulty").value,map:config.map??"rift",
+    lineup:[selection,...others.slice(0,mode==="versus"?1:3)]};
+  $("character").value=selection;
+  started=true;paused=false;loading=true;
+  $("alpha-setup").hidden=true;$("battle").hidden=false;
+  $("pause").hidden=false;$("arena-title").textContent="Alpha 對戰";
+  document.body.classList.add("alpha-live");
+  reset();
+  panel("正在準備戰鬥…");
+  const ticket=++stamp;
+  Promise.all(game.players.map(f=>camera.animations[f.id].idle.decode().catch(()=>{}))).then(()=>{
+    if(ticket!==stamp)return;
+    loading=false;panel("");
+  });
+}
+if(alphaMode){
+  $("character").hidden=true;$("battle").hidden=true;$("alpha-setup").hidden=false;
+  $("arena-title").textContent="CEM Fight Alpha";
+  for(const id of roster){
+    const b=document.createElement("button"),img=new Image();
+    b.dataset.id=id;img.src="/duel/art/"+id+"_portrait.png";img.alt="";
+    b.append(img,profiles[id].name);b.onclick=()=>showProfile(id);$("alpha-cards").append(b);
+  }
+  showProfile(selection);navigate("mode");
+  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;navigate("roster");});
+  document.querySelectorAll("[data-map]").forEach(b=>b.onclick=()=>{config.map=b.dataset.map;begin();});
+  $("select-map").onclick=()=>navigate("map");
+  $("setup-back").onclick=()=>navigate(stage==="map"?"roster":"mode");
+  $("pause").onclick=()=>{
+    if(!started||loading||game.result!==null)return;
+    paused=true;$("pause").blur();document.querySelector(".lab-settings").open=true;
+    panel("已暫停",{resume:true,exit:true});
+  };
+  $("resume").onclick=()=>{paused=false;document.querySelector(".lab-settings").open=false;panel("");};
+  $("retry").onclick=begin;
+  $("exit-match").onclick=()=>{
+    stamp++;started=false;paused=false;$("battle").hidden=true;$("pause").hidden=true;
+    document.querySelector(".lab-settings").open=false;
+    document.body.classList.remove("alpha-live");$("alpha-setup").hidden=false;navigate("mode");
+  };
+}
 reset();
 
 function render(now){
-  const active=!document.body.classList.contains("portrait-blocked")&&!document.hidden;
+  const active=!document.body.classList.contains("portrait-blocked")&&!document.hidden&&(!alphaMode||started);
   const alpha=clock.advance(now,()=>{
-    if(!active)return;
+    if(!active||paused||loading||(alphaMode&&game.result!==null))return;
     previous=takeSnapshot(game);
-    game.freeHealth=$("health").checked;
-    game.freeEnergy=$("energy").checked;
+    game.freeHealth=!alphaMode&&$("health").checked;
+    game.freeEnergy=!alphaMode&&$("energy").checked;
     const command=input.read();
     if (command.pressed.size) {
       stats.inputs.push(...command.pressed);
@@ -47,17 +124,21 @@ function render(now){
     stats.move=move;
     stats.maxCombo=Math.max(stats.maxCombo,f.combo);
     for(const event of events) {
-      if(event.source!==f.id||!event.amount) continue;
+      if(event.kind==="combo-end"&&event.sourceSlot===0)stats.comboEnd=game.tick;
+      if(event.sourceSlot!==f.slot||!event.amount) continue;
       stats.damage+=event.amount;
       if(["skill1","skill2","awaken"].includes(event.move)) stats.skill+=event.amount;
     }
-    effects.add(events);audio.play(events);
+    effects.add(events);audio.muted=!$("sound").checked;audio.play(events);
+    if($("haptics").checked&&events.some(e=>e.kind==="hit"&&e.sourceSlot===0))navigator.vibrate?.(18);
+    if(alphaMode&&game.result!==null)panel(game.result===-1?"平手":game.result===f.team?"作戰勝利":"作戰失敗",{retry:true,exit:true});
   });
   const f=game.players[0];
   const label=profiles[f.id].labels;
   for(let i=0;i<skills.length;i++){
     const button=skills[i], id=button.dataset.action;
     const remaining=f.cooldown[id], seconds=remaining?(remaining/60).toFixed(1):"";
+    button.classList.toggle("unavailable",f.energy<profiles[f.id].moves[id].cost);
     if (button.querySelector("b").textContent!==label[i]) button.querySelector("b").textContent=label[i];
     if (button.querySelector("small").textContent!==seconds){
       button.querySelector("small").textContent=seconds;
@@ -79,6 +160,7 @@ function render(now){
         `｜輸入 ${stats.inputs.join(" · ")}`;
     }
   }
+  game.comboNotice=game.tick-stats.comboEnd<45;
   if(active) camera.draw(game,previous,alpha,Math.min(.05,(now-previousTime)/1000),options,effects);
   previousTime=now;
   requestAnimationFrame(render);
