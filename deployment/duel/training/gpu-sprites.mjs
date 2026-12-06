@@ -23,8 +23,8 @@ void main(){
 }`;
 
 export class SpriteBatch {
-  constructor(canvas){
-    this.canvas=canvas;
+  constructor(canvas,{force=false}={}){
+    this.canvas=canvas;this.force=force;
     canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();this.ready=false;});
     canvas.addEventListener("webglcontextrestored",()=>this.initialize());
     this.initialize();
@@ -33,6 +33,8 @@ export class SpriteBatch {
     this.ready=false;
     const gl=this.canvas.getContext("webgl",{alpha:true,antialias:false,premultipliedAlpha:true});
     if(!gl)return;
+    const driver=gl.getExtension("WEBGL_debug_renderer_info");
+    if(!this.force&&driver&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL)))return;
     this.gl=gl;
     const compile=(type,source)=>{
       const shader=gl.createShader(type);

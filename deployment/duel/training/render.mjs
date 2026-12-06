@@ -117,14 +117,17 @@ export class CameraController {
     this.overlay.className="world-layer";
     for(const layer of [this.gpuCanvas,this.overlay])layer.setAttribute("aria-hidden","true");
     canvas.after(this.gpuCanvas,this.overlay);
-    this.gpu=new SpriteBatch(this.gpuCanvas);
+    const renderer=new URLSearchParams(location.search).get("renderer");
+    this.gpu=renderer==="canvas2d"?null:new SpriteBatch(this.gpuCanvas,{force:renderer==="webgl"});
+    this.resolutionScale=1;this.frameBudget=0;this.samples=0;this.goodWindows=0;
     this.foreground=this.overlay.getContext("2d");
   }
   resize(){
     const {width,height}=this.viewport;
-    const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(1_500_000/Math.max(1,width*height)));
-    this.canvas.width=Math.max(1,Math.round(width*density));
-    this.canvas.height=Math.max(1,Math.round(height*density));
+    const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(1_500_000/Math.max(1,width*height)))*this.resolutionScale;
+    const pixelWidth=Math.max(1,Math.round(width*density)),pixelHeight=Math.max(1,Math.round(height*density));
+    if(pixelWidth===this.canvas.width&&pixelHeight===this.canvas.height&&this.overlay.width===pixelWidth)return;
+    this.canvas.width=pixelWidth;this.canvas.height=pixelHeight;
     for(const layer of [this.gpuCanvas,this.overlay]){
       layer.width=this.canvas.width;layer.height=this.canvas.height;
     }
@@ -132,10 +135,28 @@ export class CameraController {
   animation(id){return this.animations[id]??=new AnimationController(id);}
   prepare(players){
     const ids=players.map(p=>p.id).sort().join(",");
-    if(ids!==this.lineup){this.gpu.clearAtlas();this.lineup=ids;}
+    if(ids!==this.lineup){
+      this.gpu?.clearAtlas();this.lineup=ids;
+      for(const key of Object.keys(this.animations))if(!players.some(f=>f.id===key))delete this.animations[key];
+    }
     return players.map(f=>this.animation(f.id).idle);
   }
-  setQuality(value){if(this.quality!==value){this.quality=value;this.resize();}}
+  setQuality(value){
+    if(this.quality===value)return;
+    this.quality=value;this.resolutionScale=1;this.frameBudget=0;this.samples=0;this.goodWindows=0;
+    this.resize();
+  }
+  observeFrame(seconds){
+    if(seconds<=0||seconds>.25)return;
+    this.frameBudget+=seconds;this.samples++;
+    if(this.samples<120)return;
+    const average=this.frameBudget/this.samples;
+    this.frameBudget=0;this.samples=0;
+    this.goodWindows=average<.0175?this.goodWindows+1:0;
+    const next=average>.022?Math.max(.7,this.resolutionScale-.12):
+      this.goodWindows>=3?Math.min(1,this.resolutionScale+.08):this.resolutionScale;
+    if(next!==this.resolutionScale){this.resolutionScale=next;this.resize();}
+  }
   draw(game,previous,alpha,delta,debug,effects){
     let ctx=this.ctx;
     const [a]=game.players;
@@ -207,7 +228,7 @@ export class CameraController {
       details.push({f,x,y,z});
     }
     ctx.restore();
-    const accelerated=this.gpu.draw(commands);
+    const accelerated=this.gpu?.draw(commands)??false;
     this.gpuCanvas.hidden=!accelerated;
     if(this.canvas.dataset.renderer!==(accelerated?"webgl":"canvas2d"))this.canvas.dataset.renderer=accelerated?"webgl":"canvas2d";
     const batches=String(accelerated?this.gpu.batches:0);

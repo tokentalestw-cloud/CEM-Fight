@@ -197,7 +197,7 @@ function render(now){
       if(["skill1","skill2","awaken"].includes(event.move)) stats.skill+=event.amount;
     }
     effects.add(events);audio.muted=!$("sound").checked;audio.play(events);
-    if($("haptics").checked&&events.some(e=>e.kind==="hit"&&e.sourceSlot===0))navigator.vibrate?.(18);
+    if($("haptics").checked&&events.some(e=>e.kind==="hit"&&e.sourceSlot===0))navigator.vibrate?.(Math.max(...events.filter(e=>e.kind==="hit"&&e.sourceSlot===0).map(e=>Math.min(32,7+e.power*2))));
     if(alphaMode&&game.result!==null)panel(game.result===-1?"平手":game.result===f.team?"作戰勝利":"作戰失敗",{retry:true,exit:true});
   });
   const f=game.players[0];
@@ -232,7 +232,11 @@ function render(now){
   }
   game.displayDamage=stats.damage;
   game.comboNotice=game.tick-stats.comboEnd<45;
-  if(active) camera.draw(game,previous,alpha,Math.min(.05,(now-previousTime)/1000),options,effects);
+  if(active){
+    const elapsed=(now-previousTime)/1000;
+    if(!loading&&!paused)camera.observeFrame(elapsed);
+    camera.draw(game,previous,alpha,Math.min(.05,elapsed),options,effects);
+  }
   previousTime=now;
   requestAnimationFrame(render);
 }
