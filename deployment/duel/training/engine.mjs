@@ -1,5 +1,7 @@
 import {profiles} from './moves.mjs';
 import {combat} from './tuning.mjs';
+import {react} from './reactions.mjs';
+import {aiCommand} from './ai.mjs';
 export const STEP = 1 / 60;
 export const bounds = {minX:60,maxX:900,minY:292,maxY:454};
 const neutral = Object.freeze({x:0,y:0,held:{}});
@@ -16,9 +18,11 @@ function enter(f,state) {
   f.state = state; f.age = 0; f.move = null; f.struck = false; f.contacts = new Set(); f.emitted = new Set();
 }
 
-function fighter(id,x,direction) {
+function fighter(id,x,direction,slot=0,team=slot,y=371) {
+  const profile=profiles[id];
   return {
-    id,x,y:371,z:0,vx:0,vy:0,vz:0,face:direction,hp:100,guard:100,energy:100,
+    id,slot,team,x,y,z:0,vx:0,vy:0,vz:0,face:direction,hp:profile.hp,maxHp:profile.hp,guard:100,energy:profile.mp,maxEnergy:profile.mp,
+    aura:"",auraUntil:0,reactionReady:0,slowUntil:0,shieldUntil:0,aiGuardUntil:0,
     state:"Idle",age:0,move:null,struck:false,freeze:0,invul:0,queued:new Map(),previous:{},
     heldAttack:0,combo:0,comboTimer:0,stun:0,cooldown:{skill1:0,skill2:0,awaken:0},
     knock:false,counterStrike:0,hitsTaken:0,airLaunches:0,walkPhase:0,contacts:new Set(),emitted:new Set()
@@ -86,7 +90,7 @@ function start(f,key,game) {
     if (!game.freeEnergy || f!==game.players[0]) f.energy -= move.cost;
   }
   enter(f,skillStates[key] ?? key);
-  f.move = move; f.moveKey = key; f.vx *= .27; f.vy *= .27;
+  f.move = move; f.moveKey = key; if(move.evade) f.invul=Math.max(f.invul,move.evade); f.vx *= .27; f.vy *= .27;
   game.events.push({kind:"swing",x:f.x,y:f.y,z:f.z,color:profiles[f.id].color,power:move.stop,face:f.face});
   return true;
 }
@@ -99,7 +103,7 @@ function transition(f,input,game) {
   if (f.move) {
     const {move,moveKey,age} = f;
     const index = light.indexOf(moveKey);
-    if (age>=move.activeEnd && f.struck && skill(f,game)) return;
+    if (age>=move.activeEnd-(f.id==="xiang"&&moveKey==="Attack3"?2:0) && f.struck && skill(f,game)) return;
     if (index>=0&&index<2&&age>=move.activeEnd&&age<=move.end&&take(f,"attack")) {
       start(f,light[index+1],game); return;
     }
@@ -129,7 +133,7 @@ function transition(f,input,game) {
   if (input.held.guard && f.z===0) {if (f.state!=="Guard") enter(f,"Guard");return;}
   if (f.z===0&&take(f,"dash")) {
     if(input.x) f.face = Math.sign(input.x);
-    enter(f,input.held.run?"Dash":"Dodge"); f.invul=input.held.run?0:9;return;
+    enter(f,input.held.run?"Dash":"Dodge"); f.invul=input.held.run?0:f.id==="wei"?13:9;return;
   }
   if (f.z===0&&take(f,"jump")) {
     enter(f,"JumpStart");return;
@@ -143,10 +147,10 @@ function transition(f,input,game) {
   if (f.state!==next) enter(f,next);
 }
 
-function moveFighter(f,input,events) {
+function moveFighter(f,input,events,tick) {
   if (f.freeze) return;
   const length = Math.max(1, Math.hypot(input.x,input.y));
-  const pace = profiles[f.id].speed*(f.state==="Run"?1.47:1);
+  const pace = profiles[f.id].speed*(tick<f.slowUntil?.62:1)*(f.state==="Run"?1.47:1);
   if (f.state==="Dash"||f.state==="Dodge") {f.vx=f.face*(f.state==="Dash"?570:455); f.vy=clamp(input.y,-1,1)*95;}
   else if (f.move) {
     f.vx = f.age <= f.move.activeEnd ? f.face*f.move.drive : approach(f.vx,0,35);
@@ -192,7 +196,9 @@ function separate(a,b) {
 function applyHit(a,b,move,point,game) {
   const block=["Guard","GuardHit"].includes(b.state) && b.face*(a.x-b.x)>=0;
   const combo=a.combo+1;
-  const amount=Math.max(1,Math.round(move.damage*Math.max(combat.minimumDamage,1-(combo-1)*combat.decay)*(block?.25:1)));
+  const bonus=a.id==="qi"&&move.tag==="crystal"&&b.aura==="crystal"&&b.auraUntil>=game.tick?1.22:1;
+  const amount=Math.max(1,Math.round(move.damage*bonus*Math.max(combat.minimumDamage,1-(combo-1)*combat.decay)*
+    (block?(b.id==="sheng"?.14:.25):1)*(b.shieldUntil>game.tick?.58:1)));
   const armor=b.move?.armor && b.age < b.move.activeEnd;
   b.hp=Math.max(game.freeHealth?1:0,b.hp-amount);
   const stop=Math.round(move.stop*combat.hitStopScale);
@@ -200,7 +206,7 @@ function applyHit(a,b,move,point,game) {
   b.freeze=Math.max(b.freeze,stop);
   if (!block) {
     b.counterStrike=90;
-    a.combo=combo;a.comboTimer=combat.comboWindow;b.hitsTaken++;
+    a.combo=combo;a.comboTimer=combat.comboWindow;b.hitsTaken++;b.lastHit=game.tick;
   }
   if (block) b.guard=Math.max(0,b.guard-(move.break??22));
   if (b.hp===0) {
@@ -215,11 +221,21 @@ function applyHit(a,b,move,point,game) {
     b.knock=Boolean(move.down||b.hitsTaken>=combat.maximumChain||b.airLaunches>combat.maximumAirLaunches);
     b.stun=b.knock?20:move.stun;
     enter(b,b.knock?"Knockback":move.lift?"Airborne":"HitStun");
-    b.vx=a.face*move.push*combat.knockbackScale;
+    const attraction=a.id==="chi"&&move.push<0&&b.aura==="metal"&&b.auraUntil>=game.tick?1.35:1;
+    b.vx=a.face*move.push*combat.knockbackScale*attraction/profiles[b.id].mass;
     b.vz=b.knock?Math.min(move.lift||260,260):move.lift;
     if (b.knock) b.invul=58;
   }
-  game.events.push({kind:block?"block":"hit",x:point[0],y:point[1],z:point[2],amount, source:a.id, move:move.key ?? a.moveKey,
+  if (!block) {
+    if(move.slow) b.slowUntil=game.tick+move.slow;
+    if(a.id==="fu"&&a.moveKey==="HeavyAttack") a.energy=Math.min(a.maxEnergy,a.energy+8);
+    const reaction=react(a,b,move.tag,game.tick);
+    if(reaction) {
+      if(a.id==="yun") a.energy=Math.min(a.maxEnergy,a.energy+9);
+      game.pending.push({...reaction,at:game.tick+reaction.delay,source:a,target:b});
+    }
+  }
+  game.events.push({kind:block?"block":"hit",x:point[0],y:point[1],z:point[2],amount, source:a.id, sourceSlot:a.slot, move:move.key ?? a.moveKey,
     color:profiles[a.id].color,power:move.stop,face:a.face});
 }
 
@@ -241,19 +257,28 @@ function opponentInput(a,b,tick,mode) {
 }
 
 export class GameLoop {
-  constructor(id="xiang") {
-    this.players=[fighter(id,337,1),fighter(id==="fu"?"xiang":"fu",505,-1)];
-    this.tick=0; this.opponent="dummy"; this.freeHealth=true;this.freeEnergy=true;this.events=[];this.projectiles=[];
+  constructor(id="xiang",config={}) {
+    const lineup=config.lineup??[id,id==="fu"?"xiang":"fu"];
+    const mode=config.mode??"training";
+    const positions=lineup.length===4?[[290,360],[670,360],[205,415],[755,415]]:[[337,371],[505,371]];
+    this.players=lineup.map((name,i)=>fighter(name,positions[i][0],i%2?-1:1,i,
+      mode==="teams"?i%2:i,positions[i][1]));
+    this.mode=mode;this.level=config.level??"normal";this.tick=0;this.opponent="dummy";
+    this.freeHealth=mode==="training";this.freeEnergy=mode==="training";
+    this.events=[];this.projectiles=[];this.pending=[];this.result=null;
   }
 
   step(input=neutral,remote) {
     this.tick++;
     this.events=[];
-    const [a,b]=this.players;
-    const commands=[input,remote??opponentInput(a,b,this.tick,this.opponent)];
-    if (!b.move && !disabled.has(b.state)) b.face=Math.sign(a.x-b.x)||b.face;
-    for (let i=0;i<2;i++) {
-      const f=this.players[i], command=commands[i];
+    if(this.mode!=="training"&&this.result!==null)return this.events;
+    const [a]=this.players;
+    const opponents=f=>this.players.filter(other=>other.team!==f.team&&other.hp>0);
+    for (const f of this.players) {
+      const target=opponents(f).sort((u,v)=>Math.hypot(u.x-f.x,u.y-f.y)-Math.hypot(v.x-f.x,v.y-f.y))[0];
+      const command=f===a?input:!target?neutral:this.mode==="training"?
+        (remote??opponentInput(target,f,this.tick,this.opponent)):aiCommand(f,target,this.tick,this.level);
+      if (f!==a&&target&&!f.move&&!disabled.has(f.state)) f.face=Math.sign(target.x-f.x)||f.face;
       receive(f,command);
       if (f.freeze) {f.freeze--;continue;}
       for (const [key,time] of f.queued) {
@@ -263,15 +288,17 @@ export class GameLoop {
       f.invul=Math.max(0,f.invul-1);
       f.counterStrike=Math.max(0,f.counterStrike-1);
       if (f.comboTimer>0) f.comboTimer--;
-      else {f.combo=0; this.players[1-i].hitsTaken=0;}
-      const resources=f.state!=="Guard"&&!disabled.has(f.state);
-      if(resources) f.guard=Math.min(100,f.guard+.39);
-      f.energy=this.freeEnergy&&i===0?100:Math.min(100,f.energy+.12);
+      else if(f.combo>0) {f.combo=0;this.events.push({kind:"combo-end",sourceSlot:f.slot});}
+      if (this.tick>f.lastHit+85) f.hitsTaken=0;
+      if(f.state!=="Guard"&&!disabled.has(f.state)) f.guard=Math.min(100,f.guard+.39);
+      f.energy=this.freeEnergy&&f===a?f.maxEnergy:Math.min(f.maxEnergy,f.energy+(f.id==="xuan"&&f.state==="Idle"?.33:.12));
       f.age++;
       transition(f,command,this);
-      moveFighter(f,command,this.events);
+      moveFighter(f,command,this.events,this.tick);
     }
-    separate(a,b);
+    for(let i=0;i<this.players.length;i++) for(let j=i+1;j<this.players.length;j++){
+      if(this.players[i].hp>0&&this.players[j].hp>0)separate(this.players[i],this.players[j]);
+    }
     // Resolve against the current tick's volumes before applying any reaction.
     const contacts=[];
     const contact=(attacker,target,move,box)=>{
@@ -280,19 +307,31 @@ export class GameLoop {
       const point=[0,2,4].map(i=>(Math.max(box[i],hurt[i])+Math.min(box[i+1],hurt[i+1]))/2);
       contacts.push([attacker,target,move,point]);return true;
     };
-    for(const [attacker,target] of [[a,b],[b,a]]) {
+    for(const attacker of this.players) {
       const pulse=activePulse(attacker);
       if (pulse<0||attacker.freeze) continue;
+      if (attacker.move.self) {
+        if(attacker.emitted.has(pulse))continue;
+        attacker.emitted.add(pulse);
+        const m=attacker.move;
+        if(m.self==="heal") attacker.hp=Math.min(attacker.maxHp,attacker.hp+m.power);
+        if(m.self==="shield"){attacker.shieldUntil=this.tick+m.hold;attacker.guard=Math.min(100,attacker.guard+m.power);}
+        this.events.push({kind:"support",x:attacker.x,y:attacker.y,z:80,color:profiles[attacker.id].color,power:3});
+        continue;
+      }
       const move=attacker.move;
       const spec=move.projectile;
       if (spec?.pulse===pulse&&!attacker.emitted.has(pulse)) {
         attacker.emitted.add(pulse);
-        this.projectiles.push({owner:attacker,target,x:attacker.x+attacker.face*spec.offset,
+        this.projectiles.push({owner:attacker,x:attacker.x+attacker.face*spec.offset,
           y:attacker.y,z:attacker.z+spec.height,radius:spec.radius,vx:attacker.face*spec.speed,
           life:spec.life,move:{...move,key:attacker.moveKey,damage:spec.damage}});
       }
-      if (!attacker.contacts.has(pulse)&&contact(attacker,target,move,hitbox(attacker))) {
-        attacker.contacts.add(pulse);attacker.struck=true;
+      for(const target of opponents(attacker)){
+        const key=pulse*10+target.slot;
+        if(!attacker.contacts.has(key)&&contact(attacker,target,move,hitbox(attacker))) {
+          attacker.contacts.add(key);attacker.struck=true;
+        }
       }
     }
     for (const projectile of this.projectiles) {
@@ -301,13 +340,28 @@ export class GameLoop {
       const box=projectileHitbox(projectile);
       box[0]=Math.min(box[0],last-projectile.radius);
       box[1]=Math.max(box[1],last+projectile.radius);
-      if(contact(projectile.owner,projectile.target,projectile.move,box)) projectile.life=0;
+      if(opponents(projectile.owner).some(target=>contact(projectile.owner,target,projectile.move,box))) projectile.life=0;
       projectile.life--;
     }
     this.projectiles=this.projectiles.filter(p=>p.life>0&&p.x>=bounds.minX-50&&p.x<=bounds.maxX+50);
     for(const [attacker,target,move,point] of contacts) applyHit(attacker,target,move,point,this);
-    if(a.hp===0&&b.hp>0&&b.state!=="Victory") enter(b,"Victory");
-    if(b.hp===0&&a.hp>0&&a.state!=="Victory") enter(a,"Victory");
+    this.pending=this.pending.filter(event=>{
+      if(event.at>this.tick)return true;
+      const t=event.target;
+      if(t.hp>0){
+        t.hp=Math.max(this.freeHealth?1:0,t.hp-event.amount);
+        if(!t.hp)enter(t,"Dead");
+        this.events.push({kind:"reaction",sourceSlot:event.source.slot,x:t.x,y:t.y,z:t.z+92,
+          amount:event.amount,name:event.name,power:5,color:profiles[event.source.id].color});
+      }
+      return false;
+    });
+    const living=this.players.filter(f=>f.hp>0);
+    const teams=new Set(living.map(f=>f.team));
+    if (teams.size<=1){
+      this.result=teams.size?living[0].team:-1;
+      for(const f of living)if(f.state!=="Victory")enter(f,"Victory");
+    }
     return this.events;
   }
 }
