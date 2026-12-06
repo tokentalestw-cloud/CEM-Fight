@@ -88,6 +88,13 @@ export class EffectManager {
     }
     ctx.restore();
   }
+  projectile(ctx,p){
+    const art=sheet(p.owner.id);
+    ctx.save();ctx.globalCompositeOperation="lighter";ctx.translate(p.x,p.y-p.z);
+    ctx.scale(Math.sign(p.vx)||1,1);ctx.globalAlpha=.84;
+    ctx.drawImage(art.ribbon,-p.radius,-p.radius,p.radius*2,p.radius*2);
+    ctx.restore();
+  }
   draw(ctx,delta){
     this.quality??=2;
     if(this.focal)this.focal.life=Math.max(0,this.focal.life-delta);

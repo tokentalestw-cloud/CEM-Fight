@@ -1,3 +1,4 @@
+import {StageLight} from "./stage-light.mjs";
 import {choosePose} from "./clips.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from './moves.mjs';
@@ -101,7 +102,7 @@ export class CameraController {
     this.portraits=Object.fromEntries(Object.keys(profiles).map(id=>[id,sprite(id+"_portrait.png")]));
     this.maps={rift:this.back,corridor:sprite("research-corridor.webp"),reactor:sprite("research-reactor.webp")};
     this.quality=2;this.viewport={width:960,height:500};
-    this.damageBars=new Map();
+    this.damageBars=new Map();this.stageLight=new StageLight();
     this.x=480;this.y=297;this.zoom=1;this.characterHeight=.35;
     new ResizeObserver(([entry])=>{this.viewport=entry.contentRect;this.resize();}).observe(canvas);
     this.animations={};
@@ -161,9 +162,7 @@ export class CameraController {
       ctx.drawImage(back,(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,back.naturalWidth*cover,back.naturalHeight*cover);
       ctx.restore();
     }
-    ctx.fillStyle=`rgba(80,178,240,${.06+.04*Math.sin(game.tick/42)})`;
-    ctx.beginPath();ctx.ellipse(480,134,96,73,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#09152152";ctx.fillRect(0,0,960,500);
+    this.stageLight.ambient(ctx,game.tick,this.quality);
     effects.drawFloor(ctx);
     const matrix=ctx.getTransform(),commands=[],details=[];
     for(const f of [...game.players,...game.props].sort((x,y)=>x.y-y.y)){
@@ -181,7 +180,7 @@ export class CameraController {
       const x=old.x+(f.x-old.x)*alpha,y=old.y+(f.y-old.y)*alpha,z=old.z+(f.z-old.z)*alpha;
       const anim=this.animation(f.id);
       const image=anim.frame(f);
-      ctx.fillStyle="#020509a8";ctx.beginPath();ctx.ellipse(x,y,34,8,0,0,Math.PI*2);ctx.fill();
+      this.stageLight.contact(ctx,x,y,z,f.slot===0);
       if(image.complete&&image.naturalWidth){
         const original=anim.idle.naturalHeight||840;
         const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale;
@@ -230,8 +229,7 @@ export class CameraController {
       }
     }
     for(const p of game.projectiles){
-      ctx.save();ctx.strokeStyle=profiles[p.owner.id].color;ctx.shadowBlur=15;ctx.shadowColor=ctx.strokeStyle;
-      ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(p.x,p.y-p.z,p.radius*.8,14,0,-1.25,1.25);ctx.stroke();ctx.restore();
+      effects.projectile(ctx,p);
       if(debug?.projectile) debugBox(ctx,projectileHitbox(p),"#e597ff");
     }
     effects.draw(ctx,delta); ctx.restore();
