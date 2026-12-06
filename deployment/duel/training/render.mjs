@@ -1,3 +1,4 @@
+import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from './moves.mjs';
 import {visuals} from './animation-data.mjs';
 import {combat} from './tuning.mjs';
@@ -177,17 +178,34 @@ export class CameraController {
     this.damageBars=new Map();
     this.x=480;this.y=297;this.zoom=1;this.characterHeight=.35;
     new ResizeObserver(([entry])=>{this.viewport=entry.contentRect;this.resize();}).observe(canvas);
-    this.animations=Object.fromEntries(Object.keys(profiles).map(id=>[id,new AnimationController(id)]));
+    this.animations={};
+    this.gpuCanvas=document.createElement("canvas");
+    this.overlay=document.createElement("canvas");
+    this.gpuCanvas.className="world-layer";
+    this.overlay.className="world-layer";
+    for(const layer of [this.gpuCanvas,this.overlay])layer.setAttribute("aria-hidden","true");
+    canvas.after(this.gpuCanvas,this.overlay);
+    this.gpu=new SpriteBatch(this.gpuCanvas);
+    this.foreground=this.overlay.getContext("2d");
   }
   resize(){
     const {width,height}=this.viewport;
     const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(1_500_000/Math.max(1,width*height)));
     this.canvas.width=Math.max(1,Math.round(width*density));
     this.canvas.height=Math.max(1,Math.round(height*density));
+    for(const layer of [this.gpuCanvas,this.overlay]){
+      layer.width=this.canvas.width;layer.height=this.canvas.height;
+    }
+  }
+  animation(id){return this.animations[id]??=new AnimationController(id);}
+  prepare(players){
+    const ids=players.map(p=>p.id).sort().join(",");
+    if(ids!==this.lineup){this.gpu.clearAtlas();this.lineup=ids;}
+    return players.map(f=>this.animation(f.id).idle);
   }
   setQuality(value){if(this.quality!==value){this.quality=value;this.resize();}}
   draw(game,previous,alpha,delta,debug,effects){
-    const ctx=this.ctx;
+    let ctx=this.ctx;
     const [a]=game.players;
     const actors=game.players.filter(f=>f.hp>0);
     const frame=actors.length?actors:game.players;
@@ -197,22 +215,28 @@ export class CameraController {
     const {width:w,height:h}=this.canvas;
     ctx.fillStyle="#132637";ctx.fillRect(0,0,w,h);
     ctx.save();
-    const base=Math.max(w/960,h/500);
+    const base=Math.min(w/960,h/500);
     const damping=1-Math.exp(-9*delta);
     const targetZoom=1+Math.max(0,1-spread/470)*.11;
     this.zoom+=(targetZoom-this.zoom)*damping;
     const scale=base*this.zoom;
-    const center=(v,min,max)=>Math.max(min,Math.min(max,v));
+    const center=(v,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,v));
     this.x=center(this.x+(followX-this.x)*damping,w/2/scale,960-w/2/scale);
     this.y=center(this.y+(followY-60-this.y)*damping,h/2/scale,500-h/2/scale);
     const characterScale=this.characterHeight*h/base/166;
     ctx.translate(w/2,h/2);ctx.scale(scale,scale);
     ctx.translate(-this.x+Math.cos(game.tick*1.6)*effects.shake,-this.y+Math.sin(game.tick)*effects.shake*.42);
     const back=this.maps[game.map??"rift"];
-    if(back?.complete&&back.naturalWidth)ctx.drawImage(back,-8,-6,976,512);
+    if(back?.complete&&back.naturalWidth){
+      const cover=Math.max(w/back.naturalWidth,h/back.naturalHeight);
+      ctx.save();ctx.resetTransform();
+      ctx.drawImage(back,(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,back.naturalWidth*cover,back.naturalHeight*cover);
+      ctx.restore();
+    }
     ctx.fillStyle=`rgba(80,178,240,${.06+.04*Math.sin(game.tick/42)})`;
     ctx.beginPath();ctx.ellipse(480,134,96,73,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#09152152";ctx.fillRect(0,0,960,500);
+    const matrix=ctx.getTransform(),commands=[],details=[];
     for(const f of [...game.players,...game.props].sort((x,y)=>x.y-y.y)){
       if(f.slot===undefined){
         if(f.hp>0){
@@ -226,7 +250,7 @@ export class CameraController {
       }
       const old=previous[f.slot]??f;
       const x=old.x+(f.x-old.x)*alpha,y=old.y+(f.y-old.y)*alpha,z=old.z+(f.z-old.z)*alpha;
-      const anim=this.animations[f.id];
+      const anim=this.animation(f.id);
       const image=anim.frame(f);
       ctx.fillStyle="#020509a8";ctx.beginPath();ctx.ellipse(x,y,34,8,0,0,Math.PI*2);ctx.fill();
       if(image.complete&&image.naturalWidth){
@@ -237,15 +261,36 @@ export class CameraController {
           (image===anim.attack?anim.authored.attackFoot:anim.authored.idleFoot)/image.naturalWidth:
           (anim.anchors.get(image)??.5);
         const origin=-width*anchor;
-        ctx.save();ctx.translate(x,y-z);ctx.scale(f.face,1);
-        if(f.state==="Dash"||f.move?.drive>450){
-          ctx.globalAlpha=.2;ctx.drawImage(image,origin-18,-height,width,height);ctx.globalAlpha=1;
-        }
-        if(f.freeze&&disabledVisual(f.state))ctx.filter="brightness(1.45)";
-        if(f.hp===0&&anim.authored.placeholder)ctx.globalAlpha=.42;
-        ctx.drawImage(image,origin,-height,width,height);
-        ctx.restore();
+        const flash=f.freeze&&disabledVisual(f.state)?.32:0;
+        const opacity=f.hp===0&&anim.authored.placeholder?.42:1;
+        const enqueue=(ghost,shift)=>{
+          const left=x+f.face*(origin+shift);
+          commands.push({image,x:left*scale+matrix.e,right:(left+f.face*width)*scale+matrix.e,
+            y:(y-z-height)*scale+matrix.f,bottom:(y-z)*scale+matrix.f,opacity:ghost? .19:opacity,flash:ghost?0:flash});
+        };
+        if(f.state==="Dash"||f.move?.drive>450)enqueue(true,-18);
+        enqueue(false,0);
       }
+      details.push({f,x,y,z});
+    }
+    ctx.restore();
+    const accelerated=this.gpu.draw(commands);
+    this.gpuCanvas.hidden=!accelerated;
+    if(this.canvas.dataset.renderer!==(accelerated?"webgl":"canvas2d"))this.canvas.dataset.renderer=accelerated?"webgl":"canvas2d";
+    const batches=String(accelerated?this.gpu.batches:0);
+    if(this.canvas.dataset.batches!==batches)this.canvas.dataset.batches=batches;
+    ctx=this.foreground;
+    ctx.clearRect(0,0,w,h);
+    if(!accelerated){
+      for(const c of commands){
+        ctx.save();ctx.globalAlpha=c.opacity;
+        if(c.flash)ctx.filter="brightness(1.4)";
+        ctx.translate(c.x,c.y);ctx.scale(c.right<c.x?-1:1,1);
+        ctx.drawImage(c.image,0,0,Math.abs(c.right-c.x),c.bottom-c.y);ctx.restore();
+      }
+    }
+    ctx.save();ctx.setTransform(matrix);
+    for(const {f,x,y,z} of details){
       if(["Guard","GuardHit"].includes(f.state)){ctx.strokeStyle="#72d6f1";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+f.face*13,y-z-63,36,61,0,-1.2,1.2);ctx.stroke();}
       if(debug){
         if(debug.hurt) debugBox(ctx,hurtbox(f),"#6de8ff");

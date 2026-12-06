@@ -68,3 +68,5 @@
 #alpha-profile h3{font-size:clamp(.87rem,2.2vw,1.3rem);color:var(--accent)}
 #match-stats{margin:.2rem 0;color:#a5cddf}
 .alpha-mode #opponent,.alpha-mode label:has(#health),.alpha-mode label:has(#energy),.alpha-mode #reset{display:none}
+.arena-frame canvas.world-layer{position:absolute;inset:0;pointer-events:none}
+#touch{z-index:2}

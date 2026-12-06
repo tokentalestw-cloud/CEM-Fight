@@ -28,6 +28,7 @@ let selection="xiang",mode="versus",stage="mode",stamp=0;
 function reset(){
   game=new GameLoop($("character").value,config);
   game.map=config.map??"rift";
+  camera.prepare(game.players);
   game.opponent=$("opponent").value;
   camera.damageBars.clear();
   effects=new EffectManager();
@@ -100,7 +101,7 @@ function begin(){
   reset();
   panel("正在準備戰鬥…");
   const ticket=++stamp;
-  Promise.all(game.players.map(f=>camera.animations[f.id].idle.decode().catch(()=>{}))).then(()=>{
+  Promise.all(camera.prepare(game.players).map(image=>image.decode().catch(()=>{}))).then(()=>{
     if(ticket!==stamp)return;
     loading=false;panel("");
   });
