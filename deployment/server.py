@@ -240,6 +240,11 @@ def application():
 
     app.router.add_get("/", landing)
     app.router.add_get("/characters/", roster)
+
+    async def training(_):
+        return web.FileResponse(PROJECT / "deployment/duel/training.html")
+
+    app.router.add_get("/training/", training)
     async def characters(_):
         return web.json_response(list(PROFILES.values()))
 

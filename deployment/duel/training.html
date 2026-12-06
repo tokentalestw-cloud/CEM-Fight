@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CEM FIGHT｜離線訓練場</title>
+<link rel="stylesheet" href="/duel/ui/style.css">
+<link rel="stylesheet" href="/duel/ui/training/training.css">
+<script type="module" src="/duel/ui/orientation.js"></script>
+<script type="module" src="/duel/ui/training/studio.mjs"></script>
+</head><body class="training"><main>
+<header><a href="/">返回首頁</a><h1>離線訓練場</h1>
+<select id="character" aria-label="研究員"><option value="fu">R01 福哥</option><option value="xiang">R03 阿祥</option></select></header>
+<section id="settings" aria-label="訓練設定">
+<select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="cpu">電腦對手</option></select>
+<label><input id="health" type="checkbox" checked>無限血量</label>
+<label><input id="energy" type="checkbox" checked>無限能量</label>
+<label><input id="debug" type="checkbox">碰撞框</label>
+<button id="reset">重置</button></section>
+<section class="arena-frame">
+<canvas id="canvas" width="960" height="500" aria-label="訓練場及戰鬥狀態"></canvas>
+<div id="touch">
+<button id="stick" aria-label="虛擬搖桿"><span></span></button>
+<div class="actions">
+<button data-action="dash">閃避</button><button data-action="guard">防禦</button><button data-action="jump">跳躍</button>
+<button data-action="skill1">技能 1</button><button data-action="skill2">技能 2</button><button data-action="awaken">覺醒</button>
+<button data-action="attack" class="primary-attack">攻擊</button>
+</div></div></section>
+<p class="keys">WASD／方向鍵移動 · Shift 奔跑 · 空白鍵跳躍 · J 普攻／長按蓄力 · H 重擊 · K 防禦 · L 閃避 · U/I 技能 · P 覺醒</p>
+</main></body></html>
