@@ -197,7 +197,7 @@ def application():
             candidate /= "index.html"
         if candidate.is_file():
             return web.FileResponse(candidate)
-        if candidate == static / "index.html":
+        if not request.match_info["path"] or candidate == static / "index.html":
             raise web.HTTPFound("/duel/")
         raise web.HTTPNotFound()
 
