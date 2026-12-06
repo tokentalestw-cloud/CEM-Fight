@@ -2,7 +2,6 @@ import {choosePose} from "./clips.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from './moves.mjs';
 import {visuals} from './animation-data.mjs';
-import {combat} from './tuning.mjs';
 import {hitbox,hurtbox,pushbox,projectileHitbox} from './engine.mjs';
 
 function sprite(url) {
@@ -41,69 +40,7 @@ export class AnimationController {
   }
 }
 
-export class EffectManager {
-  constructor(){this.items=Array.from({length:30},()=>({life:0}));this.cursor=0;this.shake=0;}
-  add(events){
-    for(const event of events) {
-      if(!Number.isFinite(event.x)||!Number.isFinite(event.y))continue;
-      const span=event.amount?.55:.24;
-      Object.assign(this.items[this.cursor],{amount:0,z:0,tag:null,name:null},event,{life:span,max:span});
-      this.cursor=(this.cursor+1)%this.items.length;
-      if(event.kind==="hit") this.shake=Math.max(this.shake,event.power*combat.shakeScale);
-    }
-  }
-  draw(ctx,delta){
-    for(const e of this.items) {
-      e.life-=delta;if(e.life<=0) continue;
-      const progress=1-e.life/e.max;
-      const y=e.y-(e.z??0);
-      ctx.globalAlpha=1-progress;ctx.strokeStyle=e.color;ctx.fillStyle=e.color;
-      ctx.lineWidth=e.kind==="dust"?2:4;
-      if(e.kind==="debris"){
-        for(let i=0;i<7;i++){
-          ctx.save();ctx.translate(e.x+(i-3)*progress*28,y-38*Math.sin(progress*Math.PI)+i*3);
-          ctx.rotate(progress*(i-3));ctx.fillRect(-4,-3,8,6);ctx.restore();
-        }
-      } else if(e.amount) {
-        if(progress<.32){
-          ctx.globalAlpha=(.32-progress)*1.5;ctx.fillStyle=e.kind==="block"?"#93e2ff":"#fff3d8";
-          ctx.beginPath();ctx.ellipse(e.x,y,10+progress*44,9+progress*24,0,0,Math.PI*2);ctx.fill();
-          ctx.globalAlpha=1-progress;ctx.fillStyle=e.color;
-        }
-        for(let i=0;i<9;i++){
-          const angle=i*2.4;
-          const length=(22+progress*78)*(1+(i%3)*.2);
-          ctx.beginPath();
-          ctx.moveTo(e.x+Math.cos(angle)*length*.5,y+Math.sin(angle)*length*.5);
-          const px=e.x+Math.cos(angle)*length,py=y+Math.sin(angle)*length;
-          if(e.tag==="crystal"||e.tag==="metal"||e.tag==="magnet"){
-            ctx.lineTo(px+3,py);ctx.lineTo(px,py-8);ctx.closePath();ctx.fill();
-          }else if(e.tag==="molecule"||e.tag==="memory"){
-            ctx.strokeRect(px-3,py-3,6+progress*5,6+progress*5);
-          }else {
-            if(e.tag==="electric")ctx.lineTo(px-10,py+5);
-            ctx.lineTo(px,py);ctx.stroke();
-          }
-        }
-        ctx.font="bold 25px system-ui";ctx.fillText(e.amount,e.x+22,y-39-progress*32);
-        if(e.name){ctx.font="bold 15px system-ui";ctx.fillText(e.name,e.x-29,y-62-progress*32);}
-        if(e.power>=7){ctx.beginPath();ctx.ellipse(e.x,e.y,17+progress*94,6+progress*20,0,0,Math.PI*2);ctx.stroke();}
-      } else {
-        if(e.kind==="swing"){
-          const grad=ctx.createLinearGradient(e.x,e.y-135,e.x+e.face*95,e.y-48);
-          grad.addColorStop(0,"#ffffff00");grad.addColorStop(.55,e.color);grad.addColorStop(1,"#ffffffb0");
-          ctx.strokeStyle=grad;ctx.lineWidth=e.power>=7?8:4;
-        }
-        ctx.beginPath();
-        ctx.ellipse(e.kind==="swing"?e.x+60*e.face:e.x,y-(e.kind==="swing"?87:0),
-          16+progress*44,e.kind==="dust"?6+progress*8:28+progress*22,0,-1.3,4.5);
-        ctx.stroke();
-      }
-    }
-    ctx.globalAlpha=1;
-    this.shake=Math.max(0,this.shake-delta*42);
-  }
-}
+export {EffectManager} from "./vfx.mjs";
 
 export class AudioManager {
   unlock(){
@@ -137,8 +74,8 @@ export class AudioManager {
     for(const e of events) {
       if(!Number.isFinite(e.x))continue;
       const tone=this.context.createOscillator(),gain=this.context.createGain(),now=this.context.currentTime;
-      tone.type=e.kind==="hit"?"triangle":"sine";
-      tone.frequency.setValueAtTime(e.kind==="block"?310:e.kind==="swing"?212:90+(e.power??0)*12,now);
+      tone.type=e.kind==="hit"||(e.power??0)>=6?"triangle":"sine";
+      tone.frequency.setValueAtTime(e.kind==="block"?310:e.kind==="slash"?243:e.kind==="swing"?212:90+(e.power??0)*12,now);
       tone.frequency.exponentialRampToValueAtTime(e.kind==="block"?160:48,now+.12);
       gain.gain.setValueAtTime(e.kind==="swing"?.05:.14,now);
       gain.gain.exponentialRampToValueAtTime(.001,now+.15);
@@ -206,7 +143,9 @@ export class CameraController {
     ctx.save();
     const base=Math.min(w/960,h/500);
     const damping=1-Math.exp(-9*delta);
-    const targetZoom=1+Math.max(0,1-spread/470)*.11;
+    effects.quality=this.quality;
+    const highlight=effects.focal?.life??0;
+    const targetZoom=Math.min(1.13,1+Math.max(0,1-spread/470)*.11+highlight*.24);
     this.zoom+=(targetZoom-this.zoom)*damping;
     const scale=base*this.zoom;
     const center=(v,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,v));
@@ -225,6 +164,7 @@ export class CameraController {
     ctx.fillStyle=`rgba(80,178,240,${.06+.04*Math.sin(game.tick/42)})`;
     ctx.beginPath();ctx.ellipse(480,134,96,73,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#09152152";ctx.fillRect(0,0,960,500);
+    effects.drawFloor(ctx);
     const matrix=ctx.getTransform(),commands=[],details=[];
     for(const f of [...game.players,...game.props].sort((x,y)=>x.y-y.y)){
       if(f.slot===undefined){
