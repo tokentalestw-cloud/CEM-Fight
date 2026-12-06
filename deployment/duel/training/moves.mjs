@@ -1,4 +1,5 @@
 // Frame counts and world-space box offsets, relative to the attacker's feet.
+import {additions} from "./roster-data.mjs";
 const strike = (active, end, damage, box, extra = {}) => ({
   start: active, activeEnd: active + 4, end, damage, box,
   stun: 18, push: 170, lift: 0, stop: 4, cost: 0, cooldown: 0, drive: 0, ...extra
@@ -36,3 +37,36 @@ export const profiles = {
     }
   }
 };
+
+const standard = ["skill1","skill2","awaken"];
+const known = {
+  fu:{role:"蓄能拳師",hp:100,mp:100,mass:1.12,passive:["kinetic","蓄能回饋","重擊命中回復 8 點能量。"],
+    skills:["崩拳以霸體突進。","震地使對手浮空。","超載引發廣域爆發。"],tags:["fire","impact","fire"]},
+  xiang:{role:"金屬刃師",hp:100,mp:100,mass:1,passive:["edge","刃勢","第三段普攻可提早銜接技能。"],
+    skills:["穿斬快速前進。","浮空刃將對手挑起。","刃域放出兩段斬擊及刃波。"],tags:["metal","metal","metal"]}
+};
+for (const [id,p] of Object.entries(known)){
+  Object.assign(profiles[id],p);
+  standard.forEach((key,i)=>profiles[id].moves[key].tag=p.tags[i]);
+  profiles[id].moves.HeavyAttack.tag="impact";
+}
+for (const [id,p] of Object.entries(additions)){
+  const [start,end,base,reach]=p.basic;
+  const moves={
+    Attack1:strike(start,end,base,[14,reach,39,35,153],{push:125}),
+    Attack2:strike(start+1,end+1,base+2,[16,reach+11,45,32,169],{push:155}),
+    Attack3:strike(start+3,end+7,base+5,[10,reach+26,48,34,180],{lift:235,push:185}),
+    HeavyAttack:strike(start+5,end+17,base+12,[8,reach+34,55,27,173],{tag:"impact",down:true,break:56,push:330,stop:7}),
+    AirAttack:strike(start,end,base+3,[4,reach+24,43,-90,98],{lift:195})
+  };
+  p.skills.forEach(([, , timing, design],i)=>{
+    const [warm,stop,damage,distance]=timing;
+    const {projectile,depth=54,back=0,...spec}=design;
+    moves[standard[i]]=strike(warm,stop,damage,[-back,distance,depth,9,182],{
+      activeEnd:spec.windows?.at(-1)[1]??warm+5,cost:[22,27,42][i],
+      cooldown:[190,270,430][i],...spec,
+      ...(projectile?{projectile:{pulse:0,offset:24,height:76,depth,radius:27,speed:425,life:37,damage}}:{})
+    });
+  });
+  profiles[id]={...p,labels:p.skills.map(s=>s[0]),skills:p.skills.map(s=>s[1]),moves};
+}
