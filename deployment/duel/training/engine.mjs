@@ -4,10 +4,11 @@ export const bounds = {minX:60,maxX:900,minY:292,maxY:454};
 const neutral = Object.freeze({x:0,y:0,held:{}});
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const approach = (v,target,max) => v < target ? Math.min(target,v+max) : Math.max(target,v-max);
-const disabled = new Set(["GuardBreak","HitStun","Knockback","Knockdown","GetUp","Defeat","Victory"]);
-const locked = new Set(["Land","Dash", ...disabled]);
+const disabled = new Set(["GuardBreak","GuardHit","HitStun","Knockback","Airborne","Knockdown","GetUp","Dead","Victory"]);
+const locked = new Set(["Land","Dash","Dodge", ...disabled]);
 const light = ["Attack1","Attack2","Attack3"];
 const skills = ["skill1","skill2","awaken"];
+const skillStates={skill1:"Skill1",skill2:"Skill2",awaken:"Skill3"};
 const buffered = ["jump","dash","attack","heavy",...skills];
 
 function enter(f,state) {
@@ -65,7 +66,7 @@ function start(f,key,game) {
     f.cooldown[key] = move.cooldown;
     if (!game.freeEnergy || f!==game.players[0]) f.energy -= move.cost;
   }
-  enter(f,skills.includes(key) ? "Skill" : key);
+  enter(f,skillStates[key] ?? key);
   f.move = move; f.moveKey = key; f.vx *= .27; f.vy *= .27;
   game.events.push({kind:"swing",x:f.x,y:f.y,z:f.z,color:profiles[f.id].color,power:move.stop,face:f.face});
   return true;
@@ -84,15 +85,21 @@ function transition(f,input,game) {
       start(f,light[index+1],game); return;
     }
     if (age < move.end) return;
-    enter(f,f.z>0 ? (f.vz>0?"Jump":"Fall") : "Idle");
+    enter(f,f.z>0 ? (f.vz>0?"JumpRise":"JumpFall") : "Idle");
   }
   switch (f.state) {
-    case "Victory": case "Defeat": return;
+    case "Victory": case "Dead": return;
     case "Land": if (f.age<5) return; break;
     case "Dash": if (f.age<13) return; break;
+    case "Dodge": if (f.age<15) return; break;
+    case "GuardHit": if (f.age<9) return; break;
+    case "JumpStart":
+      if (f.age<3) return;
+      f.vz=480;f.z=.01;enter(f,"JumpRise");
+      break;
     case "GuardBreak": if (f.age<48) return; f.guard=45;break;
     case "HitStun": if (f.age<f.stun) return; break;
-    case "Knockback":
+    case "Airborne": case "Knockback":
       if (f.z>0 || f.age<f.stun) return;
       if (f.knock) {enter(f,"Knockdown");return;}
       break;
@@ -103,16 +110,16 @@ function transition(f,input,game) {
   if (input.held.guard && f.z===0) {if (f.state!=="Guard") enter(f,"Guard");return;}
   if (f.z===0&&take(f,"dash")) {
     if(input.x) f.face = Math.sign(input.x);
-    enter(f,"Dash"); f.invul=8;return;
+    enter(f,input.held.run?"Dash":"Dodge"); f.invul=input.held.run?0:9;return;
   }
   if (f.z===0&&take(f,"jump")) {
-    f.vz=480;f.z=.01;enter(f,"Jump");
+    enter(f,"JumpStart");return;
   }
   if (input.x) f.face=Math.sign(input.x);
   if (skill(f,game)) return;
   if (take(f,"heavy")) {start(f, f.z>0?"AirAttack":"HeavyAttack",game); return;}
   if (take(f,"attack")) {start(f,f.z>0?"AirAttack":input.y>.75?"HeavyAttack":"Attack1",game);return;}
-  const next = f.z>0 ? (f.vz>=0?"Jump":"Fall")
+  const next = f.z>0 ? (f.vz>=0?"JumpRise":"JumpFall")
     : (Math.hypot(input.x,input.y)>.1 ? (input.held.run?"Run":"Walk") : "Idle");
   if (f.state!==next) enter(f,next);
 }
@@ -121,7 +128,7 @@ function moveFighter(f,input,events) {
   if (f.freeze) return;
   const length = Math.max(1, Math.hypot(input.x,input.y));
   const pace = profiles[f.id].speed*(f.state==="Run"?1.47:1);
-  if (f.state==="Dash") {f.vx=f.face*570; f.vy=clamp(input.y,-1,1)*95;}
+  if (f.state==="Dash"||f.state==="Dodge") {f.vx=f.face*(f.state==="Dash"?570:455); f.vy=clamp(input.y,-1,1)*95;}
   else if (f.move) {
     f.vx = f.age <= f.move.activeEnd ? f.face*f.move.drive : approach(f.vx,0,35);
     f.vy=approach(f.vy,0,20);
@@ -129,8 +136,8 @@ function moveFighter(f,input,events) {
     f.vx=approach(f.vx,0,12); f.vy=approach(f.vy,0,12);
   } else {
     const speed = locked.has(f.state)?0:f.state==="Guard"?.28:f.z>0?.85:1;
-    f.vx=approach(f.vx,input.x/length*pace*speed,45);
-    f.vy=approach(f.vy,input.y/length*pace*speed*.68,36);
+    f.vx=approach(f.vx,input.x/length*pace*speed,input.x?44:32);
+    f.vy=approach(f.vy,input.y/length*pace*speed*.68,input.y?33:25);
   }
   f.x=clamp(f.x+f.vx*STEP,bounds.minX,bounds.maxX);
   f.y=clamp(f.y+f.vy*STEP,bounds.minY,bounds.maxY);
@@ -164,7 +171,7 @@ function separate(a,b) {
 }
 
 function applyHit(a,b,move,point,game) {
-  const block=b.state==="Guard" && b.face*(a.x-b.x)>=0;
+  const block=["Guard","GuardHit"].includes(b.state) && b.face*(a.x-b.x)>=0;
   const combo=a.combo+1;
   const amount=Math.max(1,Math.round(move.damage*Math.max(.55,1-(combo-1)*.12)*(block?.25:1)));
   const armor=b.move?.armor && b.age < b.move.activeEnd;
@@ -176,13 +183,15 @@ function applyHit(a,b,move,point,game) {
   }
   if (block) b.guard=Math.max(0,b.guard-(move.break??22));
   if (b.hp===0) {
-    enter(b,"Defeat");
+    enter(b,"Dead");
   } else if (block && b.guard===0) {
     enter(b,"GuardBreak");
-  } else if (!block && !armor) {
+  } else if (block) {
+    enter(b,"GuardHit");
+  } else if (!armor) {
     b.knock=Boolean(move.down||b.hitsTaken>=5);
     b.stun=b.knock?20:move.stun;
-    enter(b,move.lift||b.knock?"Knockback":"HitStun");
+    enter(b,b.knock?"Knockback":move.lift?"Airborne":"HitStun");
     b.vx=a.face*move.push;
     b.vz=move.lift|| (b.knock?260:0);
     if (b.knock) b.invul=58;
@@ -204,7 +213,7 @@ function opponentInput(a,b,tick,mode) {
 }
 
 export class GameLoop {
-  constructor(id="fu") {
+  constructor(id="xiang") {
     this.players=[fighter(id,337,1),fighter(id==="fu"?"xiang":"fu",505,-1)];
     this.tick=0; this.opponent="dummy"; this.freeHealth=true;this.freeEnergy=true;this.events=[];
   }
@@ -239,7 +248,7 @@ export class GameLoop {
     for(const [attacker,target] of [[a,b],[b,a]]) {
       const box=hitbox(attacker);
       const hurt=hurtbox(target);
-      if(box&&!attacker.struck&&!attacker.freeze&&!target.invul&&target.state!=="Knockdown"&&target.state!=="GetUp"&&target.hp>0&&intersects(box,hurt)) {
+      if(box&&!attacker.struck&&!attacker.freeze&&!target.invul&&target.state!=="Knockdown"&&target.state!=="GetUp"&&target.state!=="Dead"&&target.hp>0&&intersects(box,hurt)) {
         const point=[0,2,4].map(i=>(Math.max(box[i],hurt[i])+Math.min(box[i+1],hurt[i+1]))/2);
         contacts.push([attacker,target,attacker.move,point]);attacker.struck=true;
       }

@@ -28,7 +28,7 @@ test("eight directions, normalized diagonal, dash, airborne movement and landing
   g.step(input(1,0,{jump:true}));
   tick(g,12,input(1));assert.ok(p.z>40&&p.x>337);
   tick(g,58);assert.equal(p.z,0);assert.equal(p.state,"Idle");
-  g.step(input(1,0,{dash:true}));assert.equal(p.state,"Dash");assert.ok(p.invul>0);
+  g.step(input(1,0,{dash:true}));assert.equal(p.state,"Dodge");assert.ok(p.invul>0);
   tick(g,22,input(1,0,{run:true}));assert.equal(p.state,"Run");
 });
 
@@ -105,7 +105,7 @@ test("long hold releases heavy; rapid switching does not stall timers or escape 
     const box=hitbox(a);if(box)assert.ok(box[0]<box[1]);
     assert.ok(hurtbox(a)[4]<hurtbox(a)[5]);
   }
-  tick(g,140);assert.ok(["Idle","Victory","Defeat"].includes(a.state));
+  tick(g,140);assert.ok(["Idle","Victory","Dead"].includes(a.state));
 });
 
 test("mirrored attacks trade in the same tick and emit their intersection point",()=>{
@@ -125,8 +125,8 @@ test("AI fights independently; disabling infinite HP allows defeat and victory",
   const g=at(),[a,b]=g.players;
   g.opponent="cpu";g.freeHealth=false;a.hp=4;
   tick(g,200);
-  assert.equal(a.state,"Defeat");assert.equal(b.state,"Victory");
+  assert.equal(a.state,"Dead");assert.equal(b.state,"Victory");
   const h=at(),[p,q]=h.players;h.freeHealth=false;q.hp=6;
   h.step(input(0,0,{attack:true}));tick(h,70);
-  assert.equal(p.state,"Victory");assert.equal(q.state,"Defeat");
+  assert.equal(p.state,"Victory");assert.equal(q.state,"Dead");
 });

@@ -19,10 +19,10 @@ export class AnimationController {
   }
   frame(f) {
     let image=this.idle;
-    if(f.state==="Run"||f.state==="Walk"||f.state==="Dash") image=this.walk[Math.floor(f.walkPhase)%4];
-    if(["HitStun","Knockback","GuardBreak"].includes(f.state)) image=this.hurt;
-    if(["Guard","Land"].includes(f.state)) image=this.guard;
-    if(["Knockdown","Defeat"].includes(f.state)) image=this.down;
+    if(f.state==="Run"||f.state==="Walk"||["Dash","Dodge"].includes(f.state)) image=this.walk[Math.floor(f.walkPhase)%4];
+    if(["HitStun","Knockback","Airborne","GuardBreak"].includes(f.state)) image=this.hurt;
+    if(["Guard","GuardHit","Land","JumpStart"].includes(f.state)) image=this.guard;
+    if(["Knockdown","Dead"].includes(f.state)) image=this.down;
     if(f.state==="GetUp") image=f.age<8?this.down:this.guard;
     if(f.state==="Victory") image=this.upper;
     if(f.move&&f.age>=Math.max(0,f.move.start-2)) {
@@ -134,7 +134,7 @@ export class CameraController {
         ctx.drawImage(image,origin,-height,width,height);
         ctx.restore();
       }
-      if(f.state==="Guard"){ctx.strokeStyle="#72d6f1";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+f.face*13,y-z-63,36,61,0,-1.2,1.2);ctx.stroke();}
+      if(["Guard","GuardHit"].includes(f.state)){ctx.strokeStyle="#72d6f1";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+f.face*13,y-z-63,36,61,0,-1.2,1.2);ctx.stroke();}
       if(debug){
         debugBox(ctx,hurtbox(f),"#6de8ff");debugBox(ctx,pushbox(f),"#a4ff95");debugBox(ctx,hitbox(f),"#ff9967");
         ctx.font="13px monospace";ctx.fillStyle="#fff";
@@ -151,7 +151,7 @@ export class CameraController {
       if(debug){ctx.font="14px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,x,95);}
     }
     if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140);}
-    if(a.state==="Victory"||a.state==="Defeat"){
+    if(a.state==="Victory"||a.state==="Dead"){
       ctx.font="bold 35px system-ui";ctx.fillStyle="#f6d2a8";ctx.textAlign="center";
       ctx.fillText(a.state==="Victory"?"勝利":"敗北",480,155);ctx.textAlign="start";
     }
