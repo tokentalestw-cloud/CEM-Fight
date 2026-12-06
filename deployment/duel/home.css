@@ -14,7 +14,7 @@ a{color:inherit;text-decoration:none}
 /* ---------- background layers ---------- */
 .bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .bg>*{position:absolute;inset:0}
-.bg-art{background:url('/duel/art/rift-lab.webp') 68% 46%/cover no-repeat;filter:saturate(.9) brightness(.78);transform:scale(1.05);animation:drift 28s ease-in-out infinite alternate}
+.bg-art{background:url('/duel/art/nthu-library.jpg') 62% 46%/cover no-repeat;filter:saturate(.95) brightness(.8);transform:scale(1.05);animation:drift 28s ease-in-out infinite alternate}
 .bg-shade{background:
   radial-gradient(55% 70% at 74% 58%,#ff8a4a26,transparent 62%),
   radial-gradient(45% 55% at 8% 12%,#3fb8ff1c,transparent 60%),

@@ -32,7 +32,7 @@ let game,effects,previous,previousTime=0,stats,config={},paused=false,loading=fa
 let selection="xiang",mode="versus",stage="mode",stamp=0,previewToken=0;
 function reset(){
   game=new GameLoop($("character").value,config);
-  game.map=config.map??"rift";
+  game.map=alphaMode?(config.map??"lawn"):($("map-select")?.value??"lawn");
   camera.prepare(game.players);
   game.opponent=$("opponent").value;
   camera.damageBars.clear();
@@ -41,6 +41,7 @@ function reset(){
   previous=takeSnapshot(game);
 }
 for(const id of ["character","opponent"]) $(id).addEventListener("change",()=>{$(id).blur();if(!alphaMode)reset();});
+$("map-select")?.addEventListener("change",()=>{$("map-select").blur();if(game&&!alphaMode)game.map=$("map-select").value;});
 for(const id of ["health","energy","debug",...debugBoxes.map(key=>"show-"+key)]) $(id).addEventListener("change",()=>$(id).blur());
 $("reset").onclick=()=>{$("reset").blur();if(!alphaMode)reset();};
 const preferences=["quality","opacity","sound","haptics","music","joystick"];
@@ -92,7 +93,7 @@ function showProfile(id){
   caption.textContent=visuals[id].number+"  /  "+p.role;
   preview.append(art,caption);preview.className="alpha-figure";area.append(preview);
   const bars=document.createElement("div");bars.className="alpha-stats";
-  for(const [label,value,max] of [["生命",p.hp,150],["能量",p.mp,150],["移速",p.speed,320]]){
+  for(const [label,value,max] of [["生命",p.hp,320],["能量",p.mp,150],["移速",p.speed,320]]){
     const row=document.createElement("label"),meter=document.createElement("meter");
     meter.max=max;meter.value=value;row.append(label+" "+value,meter);bars.append(row);
   }
@@ -126,7 +127,7 @@ function showProfile(id){
 }
 function begin(){
   const others=roster.filter(id=>id!==selection);
-  config={mode,level:$("difficulty").value,map:config.map??"rift",
+  config={mode,level:$("difficulty").value,map:config.map??"lawn",
     lineup:[selection,...others.slice(0,mode==="versus"?1:3)]};
   $("character").value=selection;
   started=true;paused=false;loading=true;

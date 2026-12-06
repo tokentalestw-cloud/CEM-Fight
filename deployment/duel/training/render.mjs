@@ -103,9 +103,11 @@ function debugBox(ctx,box,color){
 export class CameraController {
   constructor(canvas){
     this.canvas=canvas;
-    this.ctx=canvas.getContext("2d");this.back=sprite("rift-lab.webp");
+    this.ctx=canvas.getContext("2d");this.back=sprite("nthu-lawn.jpg");
     this.portraits=Object.fromEntries(Object.keys(profiles).map(id=>[id,sprite(id+"_portrait.png")]));
-    this.maps={rift:this.back,corridor:sprite("research-corridor.webp"),reactor:sprite("research-reactor.webp")};
+    const lawn=this.back,cafeteria=sprite("nthu-cafeteria.jpg"),library=sprite("nthu-library.jpg"),
+      plum=sprite("nthu-plum.jpg"),materials=sprite("nthu-materials.jpg"),delta=sprite("nthu-delta.jpg");
+    this.maps={lawn,cafeteria,library,plum,materials,delta,rift:lawn,corridor:materials,reactor:delta};
     this.quality=2;this.viewport={width:960,height:500};
     this.damageBars=new Map();this.stageLight=new StageLight();
     this.x=480;this.y=297;this.zoom=1;this.characterHeight=.35;
@@ -124,7 +126,7 @@ export class CameraController {
   }
   resize(){
     const {width,height}=this.viewport;
-    const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(1_500_000/Math.max(1,width*height)))*this.resolutionScale;
+    const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(2_600_000/Math.max(1,width*height)))*this.resolutionScale;
     const pixelWidth=Math.max(1,Math.round(width*density)),pixelHeight=Math.max(1,Math.round(height*density));
     if(pixelWidth===this.canvas.width&&pixelHeight===this.canvas.height&&this.overlay.width===pixelWidth)return;
     this.canvas.width=pixelWidth;this.canvas.height=pixelHeight;
@@ -166,6 +168,8 @@ export class CameraController {
     const followX=frame.reduce((sum,f)=>sum+f.x,0)/frame.length;
     const followY=frame.reduce((sum,f)=>sum+f.y,0)/frame.length;
     const {width:w,height:h}=this.canvas;
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    this.foreground.imageSmoothingEnabled=true;this.foreground.imageSmoothingQuality="high";
     ctx.fillStyle="#132637";ctx.fillRect(0,0,w,h);
     ctx.save();
     const base=Math.min(w/960,h/500);
@@ -182,7 +186,7 @@ export class CameraController {
     const characterScale=this.characterHeight*h/base/166;
     ctx.translate(w/2,h/2);ctx.scale(scale,scale);
     ctx.translate(-this.x+Math.cos(game.tick*1.6)*effects.shake,-this.y+Math.sin(game.tick)*effects.shake*.42);
-    const back=this.maps[game.map??"rift"];
+    const back=this.maps[game.map??"lawn"]??this.back;
     if(back?.complete&&back.naturalWidth){
       const cover=Math.max(w/back.naturalWidth,h/back.naturalHeight);
       ctx.save();ctx.resetTransform();
@@ -204,8 +208,13 @@ export class CameraController {
       this.stageLight.contact(ctx,x,y,z,f.slot===0);
       if(image.complete&&image.naturalWidth){
         const original=anim.idle.naturalHeight||840;
-        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale;
-        const width=image.naturalWidth/image.naturalHeight*height;
+        const moving=f.state==="Walk"||f.state==="Run";
+        const breathe=f.state==="Idle"?Math.sin(game.tick*.08+f.slot)*.018:0;
+        const airStretch=z>8?.05:0;
+        const strideBob=moving&&z<=1?Math.abs(Math.sin(f.walkPhase*Math.PI*.5))*4.5:0;
+        const lunge=f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?7:0;
+        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*(1+breathe+airStretch);
+        const width=image.naturalWidth/image.naturalHeight*height*(1-breathe*.5-airStretch*.6);
         const anchor=anim.authored.placeholder?
           (image===anim.attack?anim.authored.attackFoot:anim.authored.idleFoot)/image.naturalWidth:
           (anim.anchors.get(image)??.5);
@@ -213,9 +222,9 @@ export class CameraController {
         const flash=f.freeze&&disabledVisual(f.state)?.32:0;
         const opacity=f.hp===0&&anim.authored.placeholder?.42:1;
         const enqueue=(ghost,shift)=>{
-          const left=x+f.face*(origin+shift);
+          const left=x+f.face*(origin+shift+lunge);
           commands.push({image,x:left*scale+matrix.e,right:(left+f.face*width)*scale+matrix.e,
-            y:(y-z-height)*scale+matrix.f,bottom:(y-z)*scale+matrix.f,opacity:ghost? .19:opacity,flash:ghost?0:flash});
+            y:(y-z-strideBob-height)*scale+matrix.f,bottom:(y-z-strideBob)*scale+matrix.f,opacity:ghost? .19:opacity,flash:ghost?0:flash});
         };
         if(f.state==="Dash"||f.move?.drive>450)enqueue(true,-18);
         enqueue(false,0);

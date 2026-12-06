@@ -40,9 +40,9 @@ export const profiles = {
 
 const standard = ["skill1","skill2","awaken"];
 const known = {
-  fu:{role:"蓄能拳師",hp:100,mp:100,mass:1.12,passive:["kinetic","蓄能回饋","重擊命中回復 8 點能量。"],
+  fu:{role:"蓄能拳師",hp:220,mp:100,mass:1.12,passive:["kinetic","蓄能回饋","重擊命中回復 8 點能量。"],
     skills:["崩拳以霸體突進。","震地使對手浮空。","超載引發廣域爆發。"],tags:["fire","impact","fire"]},
-  xiang:{role:"金屬刃師",hp:100,mp:100,mass:1,passive:["edge","刃勢","第三段普攻可提早銜接技能。"],
+  xiang:{role:"金屬刃師",hp:220,mp:100,mass:1,passive:["edge","刃勢","第三段普攻可提早銜接技能。"],
     skills:["穿斬快速前進。","浮空刃將對手挑起。","刃域放出兩段斬擊及刃波。"],tags:["metal","metal","metal"]}
 };
 for (const [id,p] of Object.entries(known)){

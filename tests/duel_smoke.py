@@ -38,8 +38,8 @@ async def run():
             guard = asyncio.create_task(hold(second, guard=True))
             attack = asyncio.create_task(hold(first, x=1, attack=True))
             try:
-                block = await receive(first, lambda e: e["type"] == "state" and e["fighters"][1]["hp"] < 100)
-                assert block["fighters"][1]["hp"] == 96
+                block = await receive(first, lambda e: e["type"] == "state" and e["fighters"][1]["hp"] < 230)
+                assert block["fighters"][1]["hp"] == 226
                 attack.cancel()
                 attack = asyncio.create_task(hold(first, attack=True))
                 guard.cancel()

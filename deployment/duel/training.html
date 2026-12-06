@@ -14,6 +14,7 @@
 <select id="character" aria-label="研究員"></select><button id="pause" aria-label="暫停" hidden>Ⅱ</button></header>
 <details class="lab-settings"><summary>訓練設定</summary><section id="settings" aria-label="訓練設定">
 <select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="guard">自動防禦</option><option value="random">隨機防禦</option><option value="attack">自動攻擊</option><option value="counter">受擊後反擊</option><option value="cpu">電腦對手</option></select>
+<label>場地<select id="map-select" aria-label="訓練場地"><option value="lawn">清華大草坪</option><option value="cafeteria">清華小吃部</option><option value="library">清華圖書館</option><option value="plum">清大梅園</option><option value="materials">清大材料館前</option><option value="delta">台達館前面</option></select></label>
 <label><input id="health" type="checkbox" checked>無限血量</label>
 <label><input id="energy" type="checkbox" checked>無限能量</label>
 <label><input id="debug" type="checkbox">碰撞框</label>
@@ -36,9 +37,12 @@
 </div>
 <div id="alpha-roster" hidden><div id="alpha-cards" class="alpha-cards"></div><section id="alpha-profile" aria-live="polite"></section><button id="select-map">確認研究員　→</button></div>
 <div id="alpha-maps" class="alpha-options" hidden>
-<button data-map="rift"><img src="/duel/art/rift-lab.webp" alt="">裂隙實驗室</button>
-<button data-map="corridor"><img src="/duel/art/research-corridor.webp" alt="">巡檢通道</button>
-<button data-map="reactor"><img src="/duel/art/research-reactor.webp" alt="">反應爐核心</button>
+<button data-map="lawn"><img src="/duel/art/nthu-lawn.jpg" alt="">清華大草坪</button>
+<button data-map="cafeteria"><img src="/duel/art/nthu-cafeteria.jpg" alt="">清華小吃部</button>
+<button data-map="library"><img src="/duel/art/nthu-library.jpg" alt="">清華圖書館</button>
+<button data-map="plum"><img src="/duel/art/nthu-plum.jpg" alt="">清大梅園</button>
+<button data-map="materials"><img src="/duel/art/nthu-materials.jpg" alt="">清大材料館前</button>
+<button data-map="delta"><img src="/duel/art/nthu-delta.jpg" alt="">台達館前面</button>
 </div>
 </section>
 <section id="battle" class="arena-frame">
