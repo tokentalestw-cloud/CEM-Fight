@@ -122,6 +122,26 @@ export class AudioManager {
     this.context??=new Audio();
     this.context.resume().catch(()=>{});
   }
+  music(active){
+    const context=this.context;
+    if(!active||context?.state!=="running"){
+      this.musicAt=undefined;
+      return;
+    }
+    const now=context.currentTime;
+    if(this.musicAt!==undefined&&now<this.musicAt)return;
+    const note=[49,49,58.27,55,49,73.42,65.41,55][(this.beat??0)%8];
+    this.musicAt=now+.29;
+    this.beat=(this.beat??0)+1;
+    const voice=context.createOscillator(),gain=context.createGain();
+    voice.type=this.beat%4===1?"triangle":"sine";
+    voice.frequency.value=note*(this.beat%4===1?1:2);
+    gain.gain.setValueAtTime(.001,now);
+    gain.gain.exponentialRampToValueAtTime(.035,now+.025);
+    gain.gain.exponentialRampToValueAtTime(.001,now+.25);
+    voice.connect(gain).connect(context.destination);
+    voice.start(now);voice.stop(now+.26);
+  }
   play(events){
     if(this.muted||this.context?.state!=="running")return;
     for(const e of events) {

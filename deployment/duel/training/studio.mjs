@@ -7,6 +7,11 @@ import {AudioManager,CameraController,EffectManager} from './render.mjs';
 const $=id=>document.getElementById(id);
 const buttons=[...document.querySelectorAll("[data-action]")];
 const skills = buttons.filter(button=>["skill1","skill2","awaken"].includes(button.dataset.action));
+const skillIcons={
+  fire:["◉","∿","✹"],impact:["◆","⌄","✹"],metal:["➤","⟰","⟡"],crystal:["◇","⬡","❖"],
+  plant:["❧","✿","♧"],magnet:["⟜","⊕","⟲"],memory:["▣","◫","⟳"],
+  electric:["ϟ","↯","⟐"],molecule:["⟗","⊙","⬢"]
+};
 const debugBoxes = ["hit","hurt","push","projectile"];
 const telemetry=$("lab-telemetry");
 const input=new InputManager($("stick"),buttons);
@@ -14,7 +19,7 @@ const audio=new AudioManager();
 const camera=new CameraController($("canvas"));
 const clock=new FixedClock();
 const takeSnapshot=game=>game.players.map(({x,y,z})=>({x,y,z}));
-const alphaMode=location.pathname==="/alpha/";
+const alphaMode=location.pathname.replace(/\/$/, "")==="/alpha";
 const roster=Object.keys(profiles).sort((a,b)=>visuals[a].number.localeCompare(visuals[b].number));
 for(const id of roster)$("character").append(new Option(visuals[id].number+" "+profiles[id].name,id));
 $("character").value="xiang";
@@ -32,8 +37,24 @@ function reset(){
 for(const id of ["character","opponent"]) $(id).addEventListener("change",()=>{$(id).blur();if(!alphaMode)reset();});
 for(const id of ["health","energy","debug",...debugBoxes.map(key=>"show-"+key)]) $(id).addEventListener("change",()=>$(id).blur());
 $("reset").onclick=()=>{$("reset").blur();if(!alphaMode)reset();};
-$("quality").onchange=()=>camera.setQuality(+ $("quality").value);
-$("opacity").oninput=()=>$("touch").style.setProperty("--touch-opacity",+$("opacity").value/100);
+const preferences=["quality","opacity","sound","haptics","music"];
+for(const id of preferences){
+  const control=$(id),checkbox=control.type==="checkbox";
+  try{
+    const saved=localStorage.getItem("cem.alpha."+id);
+    if(saved!==null){
+      if(checkbox)control.checked=saved==="true";
+      else control.value=saved;
+    }
+  }catch{}
+  control.addEventListener("change",()=>{
+    try{localStorage.setItem("cem.alpha."+id,checkbox?control.checked:control.value);}catch{}
+  });
+}
+const quality=()=>camera.setQuality(+$("quality").value);
+const opacity=()=>$("touch").style.setProperty("--touch-opacity",+$("opacity").value/100);
+$("quality").addEventListener("change",quality);quality();
+$("opacity").addEventListener("input",opacity);opacity();
 addEventListener("pointerdown",()=>audio.unlock(),{once:true});
 addEventListener("keydown",()=>audio.unlock(),{once:true});
 
@@ -78,6 +99,7 @@ function begin(){
   });
 }
 if(alphaMode){
+  document.title="CEM Fight｜Alpha 對戰";
   $("character").hidden=true;$("battle").hidden=true;$("alpha-setup").hidden=false;
   $("arena-title").textContent="CEM Fight Alpha";
   for(const id of roster){
@@ -95,7 +117,7 @@ if(alphaMode){
     paused=true;$("pause").blur();document.querySelector(".lab-settings").open=true;
     panel("已暫停",{resume:true,exit:true});
   };
-  $("resume").onclick=()=>{paused=false;document.querySelector(".lab-settings").open=false;panel("");};
+  $("resume").onclick=()=>{$("resume").blur();paused=false;document.querySelector(".lab-settings").open=false;panel("");};
   $("retry").onclick=begin;
   $("exit-match").onclick=()=>{
     stamp++;started=false;paused=false;$("battle").hidden=true;$("pause").hidden=true;
@@ -107,6 +129,7 @@ reset();
 
 function render(now){
   const active=!document.body.classList.contains("portrait-blocked")&&!document.hidden&&(!alphaMode||started);
+  audio.music(active&&alphaMode&&!paused&&!loading&&game.result===null&&$("music").checked);
   const alpha=clock.advance(now,()=>{
     if(!active||paused||loading||(alphaMode&&game.result!==null))return;
     previous=takeSnapshot(game);
@@ -140,6 +163,9 @@ function render(now){
     const remaining=f.cooldown[id], seconds=remaining?(remaining/60).toFixed(1):"";
     button.classList.toggle("unavailable",f.energy<profiles[f.id].moves[id].cost);
     if (button.querySelector("b").textContent!==label[i]) button.querySelector("b").textContent=label[i];
+    const icon=button.querySelector("span");
+    const glyph=skillIcons[profiles[f.id].moves[id].tag]?.[i]??["➤","⤒","✦"][i];
+    if(icon.textContent!==glyph)icon.textContent=glyph;
     if (button.querySelector("small").textContent!==seconds){
       button.querySelector("small").textContent=seconds;
       button.classList.toggle("cooling",Boolean(remaining));

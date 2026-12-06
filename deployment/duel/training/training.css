@@ -58,3 +58,4 @@
 .actions button:disabled{opacity:.58}
 #opacity{width:70px}
 .actions button.unavailable{filter:saturate(.35);color:#aab7c6}
+.training:has(#alpha-setup:not([hidden])){touch-action:pan-y}
