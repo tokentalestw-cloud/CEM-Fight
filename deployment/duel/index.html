@@ -7,6 +7,10 @@
 <link rel="stylesheet" href="/duel/ui/style.css">
 <script type="module" src="/duel/ui/orientation.js"></script>
 <script type="module" src="/duel/ui/game.js"></script>
+<link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
+<link rel="manifest" href="/duel/ui/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="CEM Fight">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body class="interior fight">
 <main>
@@ -17,7 +21,7 @@
 <p id="solo-summary" hidden>巡檢通道 → 裂隙實驗室 → 反應爐核心</p>
 <div id="join-row">
 <label for="code">朋友的房號</label>
-<div class="row"><input id="code" maxlength="6" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
+<div class="row"><input id="code" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
 </div>
 </section>
 <section id="room" hidden>
@@ -30,7 +34,7 @@
 </div>
 <p id="keys" hidden>方向鍵／WASD 移動　J 攻擊　K 防禦</p>
 </section>
-<p id="status" role="status">兩位玩家共用同一房號。</p>
+<p id="status" role="status">兩位玩家共用同一個四位數房號。</p>
 </main>
 </body>
 </html>

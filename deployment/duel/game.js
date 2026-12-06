@@ -20,7 +20,7 @@ const stages = ["research-corridor.webp","rift-lab.webp","research-reactor.webp"
 const ctx = $("arena").getContext("2d");
 let socket, state, slot, roomCode;
 const invitation = new URL(location.href).searchParams.get("code");
-if (invitation) $("code").value = invitation.slice(0,6);
+if (invitation) $("code").value = invitation.replace(/[^0-9]/g, "").slice(0,4);
 
 try {
   const response = await fetch("/duel/characters");
@@ -46,9 +46,9 @@ try {
 
 function connect(type) {
   if (!profiles.size || socket?.readyState < WebSocket.CLOSING) return;
-  const code = $("code").value.trim().toUpperCase();
-  if (type === "join" && !/^[A-Z2-9]{6}$/.test(code)) {
-    $("status").textContent = "請輸入六碼房號。";
+  const code = $("code").value.trim();
+  if (type === "join" && !/^[0-9]{4}$/.test(code)) {
+    $("status").textContent = "請輸入四位數房號。";
     return;
   }
   socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/duel/ws");

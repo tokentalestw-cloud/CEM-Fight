@@ -12,7 +12,7 @@ from aiohttp import WSMsgType, web
 PROJECT = Path(__file__).resolve().parents[1]
 PROFILES = {p["id"]: p for p in json.loads((PROJECT / "data/characters.json").read_text())}
 ROOMS = {}
-ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+ROOM_CODE_DIGITS = 4
 STEP = 1 / 30
 STAGES = (
     ("巡檢通道", 34, 8, 125),
@@ -170,12 +170,14 @@ async def socket_handler(request):
                     if kind in ("create", "solo"):
                         if len(ROOMS) >= 64:
                             raise ValueError("房間已滿，請稍後再試")
-                        code = "".join(secrets.choice(ALPHABET) for _ in range(6))
+                        code = f"{secrets.randbelow(10**ROOM_CODE_DIGITS):0{ROOM_CODE_DIGITS}d}"
                         while code in ROOMS:
-                            code = "".join(secrets.choice(ALPHABET) for _ in range(6))
+                            code = f"{secrets.randbelow(10**ROOM_CODE_DIGITS):0{ROOM_CODE_DIGITS}d}"
                         room = ROOMS[code] = Room(code, solo=kind == "solo")
                     elif kind == "join":
-                        code = str(data.get("code", "")).upper().strip()
+                        code = str(data.get("code", "")).strip()
+                        if len(code) != ROOM_CODE_DIGITS or not code.isascii() or not code.isdecimal():
+                            raise ValueError("請輸入四位數房號")
                         room = ROOMS.get(code)
                         if room is None or room.started:
                             room = None

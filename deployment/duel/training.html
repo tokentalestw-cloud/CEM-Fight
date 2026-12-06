@@ -5,23 +5,35 @@
 <link rel="stylesheet" href="/duel/ui/training/training.css">
 <script type="module" src="/duel/ui/orientation.js"></script>
 <script type="module" src="/duel/ui/training/studio.mjs"></script>
+<link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
+<link rel="manifest" href="/duel/ui/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="CEM Fight">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head><body class="training"><main>
 <header><a href="/">返回首頁</a><h1>離線訓練場</h1>
 <select id="character" aria-label="研究員"><option value="xiang">R03 阿祥</option><option value="fu">R01 福哥</option></select></header>
-<section id="settings" aria-label="訓練設定">
-<select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="cpu">電腦對手</option></select>
+<details class="lab-settings"><summary>訓練設定</summary><section id="settings" aria-label="訓練設定">
+<select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="guard">自動防禦</option><option value="random">隨機防禦</option><option value="attack">自動攻擊</option><option value="counter">受擊後反擊</option><option value="cpu">電腦對手</option></select>
 <label><input id="health" type="checkbox" checked>無限血量</label>
 <label><input id="energy" type="checkbox" checked>無限能量</label>
 <label><input id="debug" type="checkbox">碰撞框</label>
-<button id="reset">重置</button></section>
+<button id="reset">重置</button>
+<div id="debug-options" hidden>
+<label><input id="show-hit" type="checkbox" checked>Hitbox</label>
+<label><input id="show-hurt" type="checkbox" checked>Hurtbox</label>
+<label><input id="show-push" type="checkbox" checked>Pushbox</label>
+<label><input id="show-projectile" type="checkbox" checked>Projectile</label>
+</div></section></details>
 <section class="arena-frame">
 <canvas id="canvas" width="960" height="500" aria-label="訓練場及戰鬥狀態"></canvas>
 <div id="touch">
 <button id="stick" aria-label="虛擬搖桿"><span></span></button>
 <div class="actions">
 <button data-action="dash">閃避</button><button data-action="guard">防禦</button><button data-action="jump">跳躍</button>
-<button data-action="skill1">技能 1</button><button data-action="skill2">技能 2</button><button data-action="awaken">覺醒</button>
+<button data-action="skill1"><span aria-hidden="true">➤</span><b>技能 1</b><small></small></button>
+<button data-action="skill2"><span aria-hidden="true">⤒</span><b>技能 2</b><small></small></button>
+<button data-action="awaken"><span aria-hidden="true">✦</span><b>技能 3</b><small></small></button>
 <button data-action="attack" class="primary-attack">攻擊</button>
 </div></div></section>
-<p class="keys">WASD／方向鍵移動 · Shift 奔跑 · 空白鍵跳躍 · J 普攻／長按蓄力 · H 重擊 · K 防禦 · L 閃避 · U/I 技能 · P 覺醒</p>
+<output id="lab-telemetry" hidden></output><p class="keys">WASD／方向鍵移動 · Shift 奔跑 · 空白鍵跳躍 · J 普攻／長按蓄力 · H 重擊 · K 防禦 · L 閃避 · U/I 技能 · P 覺醒</p>
 </main></body></html>

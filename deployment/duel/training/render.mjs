@@ -1,5 +1,6 @@
 import {profiles} from './moves.mjs';
-import {hitbox,hurtbox,pushbox} from './engine.mjs';
+import {combat} from './tuning.mjs';
+import {hitbox,hurtbox,pushbox,projectileHitbox} from './engine.mjs';
 
 function sprite(url) {
   const image=new Image();image.src="/duel/art/"+url;return image;
@@ -14,10 +15,21 @@ export class AnimationController {
     this.guard=sprite("train-"+id+"-guard.webp");this.down=sprite("train-"+id+"-down.webp");
     this.heights=new Map([[this.hurt,142],[this.upper,157],[this.cross,146],
       [this.guard,id==="xiang"?179:156],[this.down,47],[this.attack,id==="xiang"?116:122]]);
+    this.skills = id==="xiang" ? [1,2,3].map((n,i)=>{
+      const wind=sprite("train-xiang-skill"+n+"-wind.webp"), strike=sprite("train-xiang-skill"+n+"-strike.webp");
+      this.heights.set(wind,[111,143,157][i]);
+      this.heights.set(strike,[126,168,139][i]);
+      return {wind,strike};
+    }) : [];
     this.anchors=new Map([[this.idle,id==="xiang"?143/358:144/279],
       [this.attack,id==="xiang"?253/785:262/587],[this.cross,id==="xiang"?.36:.5]]);
   }
   frame(f) {
+    const special=this.skills[["skill1","skill2","awaken"].indexOf(f.moveKey)];
+    if(special&&f.move) {
+      const image=f.age<f.move.start||f.age>f.move.activeEnd+3?special.wind:special.strike;
+      if(image.complete&&image.naturalWidth) return image;
+    }
     let image=this.idle;
     if(f.state==="Run"||f.state==="Walk"||["Dash","Dodge"].includes(f.state)) image=this.walk[Math.floor(f.walkPhase)%4];
     if(["HitStun","Knockback","Airborne","GuardBreak"].includes(f.state)) image=this.hurt;
@@ -33,12 +45,13 @@ export class AnimationController {
 }
 
 export class EffectManager {
-  constructor(){this.items=[];this.shake=0;}
+  constructor(){this.items=Array.from({length:30},()=>({life:0}));this.cursor=0;this.shake=0;}
   add(events){
     for(const event of events) {
-      if(this.items.length>=24) this.items.shift();
-      this.items.push({...event,life:event.amount?.55:.24,max:event.amount?.55:.24});
-      if(event.kind==="hit") this.shake=Math.max(this.shake,event.power*.85);
+      const span=event.amount?.55:.24;
+      Object.assign(this.items[this.cursor],{amount:0,z:0},event,{life:span,max:span});
+      this.cursor=(this.cursor+1)%this.items.length;
+      if(event.kind==="hit") this.shake=Math.max(this.shake,event.power*combat.shakeScale);
     }
   }
   draw(ctx,delta){
@@ -49,6 +62,11 @@ export class EffectManager {
       ctx.globalAlpha=1-progress;ctx.strokeStyle=e.color;ctx.fillStyle=e.color;
       ctx.lineWidth=e.kind==="dust"?2:4;
       if(e.amount) {
+        if(progress<.32){
+          ctx.globalAlpha=(.32-progress)*1.5;ctx.fillStyle=e.kind==="block"?"#93e2ff":"#fff3d8";
+          ctx.beginPath();ctx.ellipse(e.x,y,10+progress*44,9+progress*24,0,0,Math.PI*2);ctx.fill();
+          ctx.globalAlpha=1-progress;ctx.fillStyle=e.color;
+        }
         for(let i=0;i<9;i++){
           const angle=i*2.4;
           const length=(22+progress*78)*(1+(i%3)*.2);
@@ -66,7 +84,6 @@ export class EffectManager {
       }
     }
     ctx.globalAlpha=1;
-    this.items=this.items.filter(e=>e.life>0);
     this.shake=Math.max(0,this.shake-delta*42);
   }
 }
@@ -104,15 +121,35 @@ function debugBox(ctx,box,color){
 
 export class CameraController {
   constructor(canvas){
+    this.canvas=canvas;
     this.ctx=canvas.getContext("2d");this.back=sprite("rift-lab.webp");
+    this.portraits={fu:sprite("fu_portrait.png"),xiang:sprite("xiang_portrait.png")};
+    this.x=480;this.y=297;this.zoom=1;this.characterHeight=.35;
+    new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect;
+      const density=Math.min(devicePixelRatio||1,2,Math.sqrt(1_500_000/Math.max(1,width*height)));
+      canvas.width=Math.max(1,Math.round(width*density));
+      canvas.height=Math.max(1,Math.round(height*density));
+    }).observe(canvas);
     this.animations={fu:new AnimationController("fu"),xiang:new AnimationController("xiang")};
   }
   draw(game,previous,alpha,delta,debug,effects){
     const ctx=this.ctx;
     const [a,b]=game.players;
-    ctx.fillStyle="#132637";ctx.fillRect(0,0,960,500);
+    const {width:w,height:h}=this.canvas;
+    ctx.fillStyle="#132637";ctx.fillRect(0,0,w,h);
     ctx.save();
-    ctx.translate(Math.cos(game.tick*1.6)*effects.shake,Math.sin(game.tick)*effects.shake*.42);
+    const base=Math.max(w/960,h/500);
+    const damping=1-Math.exp(-9*delta);
+    const targetZoom=1+Math.max(0,1-Math.abs(a.x-b.x)/470)*.11;
+    this.zoom+=(targetZoom-this.zoom)*damping;
+    const scale=base*this.zoom;
+    const center=(v,min,max)=>Math.max(min,Math.min(max,v));
+    this.x=center(this.x+((a.x+b.x)/2-this.x)*damping,w/2/scale,960-w/2/scale);
+    this.y=center(this.y+((a.y+b.y)/2-60-this.y)*damping,h/2/scale,500-h/2/scale);
+    const characterScale=this.characterHeight*h/base/166;
+    ctx.translate(w/2,h/2);ctx.scale(scale,scale);
+    ctx.translate(-this.x+Math.cos(game.tick*1.6)*effects.shake,-this.y+Math.sin(game.tick)*effects.shake*.42);
     if(this.back.complete&&this.back.naturalWidth)ctx.drawImage(this.back,-8,-6,976,512);
     ctx.fillStyle="#09152152";ctx.fillRect(0,0,960,500);
     for(const f of [...game.players].sort((x,y)=>x.y-y.y)){
@@ -123,7 +160,7 @@ export class CameraController {
       ctx.fillStyle="#020509a8";ctx.beginPath();ctx.ellipse(x,y,34,8,0,0,Math.PI*2);ctx.fill();
       if(image.complete&&image.naturalWidth){
         const original=anim.idle.naturalHeight||840;
-        const height=anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166);
+        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale;
         const width=image.naturalWidth/image.naturalHeight*height;
         const origin=-width*(anim.anchors.get(image)??.5);
         ctx.save();ctx.translate(x,y-z);ctx.scale(f.face,1);
@@ -136,18 +173,31 @@ export class CameraController {
       }
       if(["Guard","GuardHit"].includes(f.state)){ctx.strokeStyle="#72d6f1";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+f.face*13,y-z-63,36,61,0,-1.2,1.2);ctx.stroke();}
       if(debug){
-        debugBox(ctx,hurtbox(f),"#6de8ff");debugBox(ctx,pushbox(f),"#a4ff95");debugBox(ctx,hitbox(f),"#ff9967");
+        if(debug.hurt) debugBox(ctx,hurtbox(f),"#6de8ff");
+        if(debug.push) debugBox(ctx,pushbox(f),"#a4ff95");
+        if(debug.hit) debugBox(ctx,hitbox(f),"#ff9967");
         ctx.font="13px monospace";ctx.fillStyle="#fff";
         ctx.fillText(`${f.state} ${Math.round(f.x)} / ${Math.round(f.y)} / Z ${Math.round(f.z)}`,x-62,y-z-175);
       }
     }
+    for(const p of game.projectiles){
+      ctx.save();ctx.strokeStyle=profiles[p.owner.id].color;ctx.shadowBlur=15;ctx.shadowColor=ctx.strokeStyle;
+      ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(p.x,p.y-p.z,p.radius*.8,14,0,-1.25,1.25);ctx.stroke();ctx.restore();
+      if(debug?.projectile) debugBox(ctx,projectileHitbox(p),"#e597ff");
+    }
     effects.draw(ctx,delta); ctx.restore();
+    ctx.save();ctx.scale(w/960,w/960);
     for(const [index,f] of game.players.entries()){
       const x=index?665:35;
+      const portrait=this.portraits[f.id];
+      if (portrait.complete&&portrait.naturalWidth) {
+        ctx.save();ctx.beginPath();ctx.roundRect(index?910:9,14,38,51,6);ctx.clip();
+        ctx.fillStyle="#182b45";ctx.fill();ctx.drawImage(portrait,index?907:6,7,43,57);ctx.restore();
+      }
       ctx.fillStyle="#eaf3ff";ctx.font="bold 20px system-ui";
-      ctx.fillText(index===1&&game.opponent==="dummy"?"靜止木樁":profiles[f.id].name,x,27);
-      bar(ctx,x,38,f.hp,profiles[f.id].color,260);bar(ctx,x,53,f.energy,"#68c4ff",220);
-      bar(ctx,x,68,f.guard,"#a6f68a",152);
+      ctx.fillText(index===1&&game.opponent==="dummy"?"靜止木樁":profiles[f.id].name,index?x:x+24,27);
+      bar(ctx,index?x:x+24,38,f.hp,profiles[f.id].color,228);bar(ctx,index?x:x+24,53,f.energy,"#68c4ff",190);
+      bar(ctx,index?x:x+24,68,f.guard,"#a6f68a",152);
       if(debug){ctx.font="14px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,x,95);}
     }
     if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140);}
@@ -155,6 +205,7 @@ export class CameraController {
       ctx.font="bold 35px system-ui";ctx.fillStyle="#f6d2a8";ctx.textAlign="center";
       ctx.fillText(a.state==="Victory"?"勝利":"敗北",480,155);ctx.textAlign="start";
     }
+    ctx.restore();
   }
 }
 const disabledVisual=state=>["HitStun","Knockback","Knockdown","GuardBreak"].includes(state);

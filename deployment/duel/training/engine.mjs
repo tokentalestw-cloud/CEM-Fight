@@ -21,7 +21,7 @@ function fighter(id,x,direction) {
     id,x,y:371,z:0,vx:0,vy:0,vz:0,face:direction,hp:100,guard:100,energy:100,
     state:"Idle",age:0,move:null,struck:false,freeze:0,invul:0,queued:new Map(),previous:{},
     heldAttack:0,combo:0,comboTimer:0,stun:0,cooldown:{skill1:0,skill2:0,awaken:0},
-    knock:false,hitsTaken:0,airLaunches:0,walkPhase:0,contacts:new Set(),emitted:new Set()
+    knock:false,counterStrike:0,hitsTaken:0,airLaunches:0,walkPhase:0,contacts:new Set(),emitted:new Set()
   };
 }
 
@@ -199,6 +199,7 @@ function applyHit(a,b,move,point,game) {
   a.freeze=Math.max(a.freeze,stop);
   b.freeze=Math.max(b.freeze,stop);
   if (!block) {
+    b.counterStrike=90;
     a.combo=combo;a.comboTimer=combat.comboWindow;b.hitsTaken++;
   }
   if (block) b.guard=Math.max(0,b.guard-(move.break??22));
@@ -226,11 +227,16 @@ function opponentInput(a,b,tick,mode) {
   if (mode==="dummy") return {x:0,y:0,held:{trainingDummy:true}};
   const dx=a.x-b.x,dy=a.y-b.y;
   const inRange=Math.abs(dx)<115&&Math.abs(dy)<24;
-  const guarding = inRange && Boolean(a.move) && tick%150<36;
+  const guarding = mode==="guard" || mode==="random" && ((Math.imul((tick/40)|0,2654435761)>>>0)%11)<5 ||
+    mode==="cpu" && inRange && Boolean(a.move) && tick%150<36;
+  const attack = mode==="attack" || mode==="cpu" || mode==="counter"&&b.counterStrike>0;
+  if(mode==="guard"||mode==="random"||mode==="counter") {
+    return {x:0,y:0,held:{guard:guarding,attack:attack&&inRange&&tick%21<4}};
+  }
   return {
     x:Math.abs(dx)>92?Math.sign(dx):0,
     y:Math.abs(dy)>13?Math.sign(dy):0,
-    held:{attack:inRange && !guarding && tick%33<5,guard:guarding,run:Math.abs(dx)>230}
+    held:{attack:attack && inRange && !guarding && tick%33<5,guard:guarding,run:Math.abs(dx)>230}
   };
 }
 
@@ -255,6 +261,7 @@ export class GameLoop {
       }
       for (const key of skills) f.cooldown[key]=Math.max(0,f.cooldown[key]-1);
       f.invul=Math.max(0,f.invul-1);
+      f.counterStrike=Math.max(0,f.counterStrike-1);
       if (f.comboTimer>0) f.comboTimer--;
       else {f.combo=0; this.players[1-i].hitsTaken=0;}
       const resources=f.state!=="Guard"&&!disabled.has(f.state);
