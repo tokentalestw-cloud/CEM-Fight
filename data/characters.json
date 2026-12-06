@@ -1,0 +1,218 @@
+[
+  {
+    "id": "fu",
+    "number": "R01",
+    "name": "福哥",
+    "role": "蓄能拳師",
+    "color": "#ffa059",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/fu_idle.png",
+        "foot": [
+          144,
+          839
+        ]
+      },
+      "action": {
+        "texture": "res://assets/fu_action.png",
+        "foot": [
+          262,
+          426
+        ]
+      }
+    },
+    "portrait": "res://assets/fu_portrait.png"
+  },
+  {
+    "id": "sheng",
+    "number": "R02",
+    "name": "阿盛",
+    "role": "重裝戰士",
+    "color": "#bec77c",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/sheng_idle.png",
+        "foot": [
+          144,
+          836
+        ]
+      },
+      "action": {
+        "texture": "res://assets/sheng_action.png",
+        "foot": [
+          243,
+          407
+        ]
+      }
+    },
+    "portrait": "res://assets/sheng_portrait.png"
+  },
+  {
+    "id": "xiang",
+    "number": "R03",
+    "name": "阿祥",
+    "role": "金屬刃師",
+    "color": "#63b5fd",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/xiang_idle.png",
+        "foot": [
+          143,
+          840
+        ]
+      },
+      "action": {
+        "texture": "res://assets/xiang_action.png",
+        "foot": [
+          253,
+          430
+        ]
+      }
+    },
+    "portrait": "res://assets/xiang_portrait.png"
+  },
+  {
+    "id": "qi",
+    "number": "R04",
+    "name": "阿棋",
+    "role": "結晶陣法師",
+    "color": "#c58dfa",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/qi_idle.png",
+        "foot": [
+          148,
+          836
+        ]
+      },
+      "action": {
+        "texture": "res://assets/qi_action.png",
+        "foot": [
+          277,
+          437
+        ]
+      }
+    },
+    "portrait": "res://assets/qi_portrait.png"
+  },
+  {
+    "id": "xuan",
+    "number": "R05",
+    "name": "小萱",
+    "role": "植物術師",
+    "color": "#a7dd6a",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/xuan_idle.png",
+        "foot": [
+          117,
+          836
+        ]
+      },
+      "action": {
+        "texture": "res://assets/xuan_action.png",
+        "foot": [
+          160,
+          607
+        ]
+      }
+    },
+    "portrait": "res://assets/xuan_portrait.png"
+  },
+  {
+    "id": "chi",
+    "number": "R06",
+    "name": "小綺",
+    "role": "金屬操縱師",
+    "color": "#efbc64",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/chi_idle.png",
+        "foot": [
+          116,
+          829
+        ]
+      },
+      "action": {
+        "texture": "res://assets/chi_action.png",
+        "foot": [
+          162,
+          614
+        ]
+      }
+    },
+    "portrait": "res://assets/chi_portrait.png"
+  },
+  {
+    "id": "min",
+    "number": "R07",
+    "name": "阿民",
+    "role": "記憶術士",
+    "color": "#58d8e2",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/min_idle.png",
+        "foot": [
+          131,
+          840
+        ]
+      },
+      "action": {
+        "texture": "res://assets/min_action.png",
+        "foot": [
+          135,
+          631
+        ]
+      }
+    },
+    "portrait": "res://assets/min_portrait.png"
+  },
+  {
+    "id": "wei",
+    "number": "R08",
+    "name": "薇薇",
+    "role": "閃電刺客",
+    "color": "#f8dc5c",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/wei_idle.png",
+        "foot": [
+          128,
+          830
+        ]
+      },
+      "action": {
+        "texture": "res://assets/wei_action.png",
+        "foot": [
+          220,
+          564
+        ]
+      }
+    },
+    "portrait": "res://assets/wei_portrait.png"
+  },
+  {
+    "id": "yun",
+    "number": "R09",
+    "name": "小雲",
+    "role": "分子調和師",
+    "color": "#f398ad",
+    "poses": {
+      "idle": {
+        "texture": "res://assets/yun_idle.png",
+        "foot": [
+          115,
+          825
+        ]
+      },
+      "action": {
+        "texture": "res://assets/yun_action.png",
+        "foot": [
+          140,
+          616
+        ]
+      }
+    },
+    "portrait": "res://assets/yun_portrait.png"
+  }
+]

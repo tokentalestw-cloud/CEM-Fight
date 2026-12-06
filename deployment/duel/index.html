@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CEM Lab 線上對戰</title>
+<link rel="stylesheet" href="/duel/ui/style.css">
+<script type="module" src="/duel/ui/game.js"></script>
+</head>
+<body>
+<main>
+<header><div><small>CEM LAB</small><h1>線上對戰</h1></div><a href="/character-template-r09/">角色模板</a></header>
+<section id="lobby">
+<label for="fighter">選擇研究員</label><select id="fighter"></select>
+<button id="create">建立房間</button>
+<label for="code">朋友的房號</label>
+<div class="row"><input id="code" maxlength="6" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
+</section>
+<section id="room" hidden>
+<div class="row"><strong id="roomCode"></strong><button id="copy">複製邀請連結</button><button id="leave">離開</button></div>
+<canvas id="arena" width="960" height="500" aria-label="兩人即時對戰場地"></canvas>
+<div id="controls" hidden>
+<div class="pad">
+<button data-key="up" aria-label="上">↑</button><button data-key="left" aria-label="左">←</button><button data-key="down" aria-label="下">↓</button><button data-key="right" aria-label="右">→</button>
+</div><div class="row"><button data-key="guard">防禦</button><button data-key="attack">攻擊</button></div>
+</div>
+<p id="keys" hidden>方向鍵／WASD 移動　J 攻擊　K 防禦</p>
+</section>
+<p id="status" role="status">兩位玩家共用同一房號。</p>
+</main>
+</body>
+</html>
