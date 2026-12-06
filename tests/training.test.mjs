@@ -130,3 +130,37 @@ test("AI fights independently; disabling infinite HP allows defeat and victory",
   h.step(input(0,0,{attack:true}));tick(h,70);
   assert.equal(p.state,"Victory");assert.equal(q.state,"Dead");
 });
+
+test("all three Xiang skills consume energy, honor depth, cool down and hit with their authored timing",()=>{
+  for(const key of ["skill1","skill2","awaken"]){
+    for(const hit of [true,false]){
+      const g=at("xiang",85),[a,b]=g.players;
+      g.freeEnergy=false;
+      if(!hit)b.y=450,a.y=300;
+      g.step(input(0,0,{},[key]));
+      const cost=100-a.energy;assert.ok(cost>0);assert.ok(a.cooldown[key]>0);
+      const move=a.move;
+      assert.equal(tick(g,move.start-1).filter(e=>e.kind==="hit").length,0);
+      const impacts=tick(g,90).filter(e=>e.kind==="hit");
+      if(hit) assert.equal(impacts.length,key==="awaken"?3:1, key);
+      else assert.equal(impacts.length,0,key);
+    }
+  }
+});
+
+test("five simulated minutes: CPU, input churn, movement and resources stay finite",()=>{
+  const g=at("xiang",100);g.opponent="cpu";
+  const states=new Set(), keys=["attack","jump","skill1","dash","skill2","awaken","heavy"];
+  let hits=0;
+  for(let n=0;n<18000;n++){
+    const events=g.step(input(Math.sin(n/47),Math.cos(n/113),{guard:n%99<9,run:n%80<27},
+      n%17===0?[keys[(n/17)%keys.length]]:[]));
+    hits+=events.filter(e=>e.kind==="hit").length;
+    for(const f of g.players) {
+      states.add(f.state);
+      assert.ok(f.x>=bounds.minX&&f.x<=bounds.maxX&&f.y>=bounds.minY&&f.y<=bounds.maxY);
+      assert.ok(Number.isFinite(f.z)&&f.z>=0&&f.hp>=1&&f.hp<=100);
+    }
+  }
+  assert.equal(g.tick,18000);assert.ok(hits>4);assert.ok(states.size>=12);
+});

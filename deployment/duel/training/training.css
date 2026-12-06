@@ -22,8 +22,8 @@
 .training{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}
 .training canvas{object-fit:fill}
 .arena-frame{height:calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:14px;isolation:isolate}
-.lab-settings{position:absolute;right:max(9px,env(safe-area-inset-right));top:47px;z-index:3;background:#091525df;border:1px solid #527792;border-radius:10px;padding:5px 9px}
-.lab-settings summary{cursor:pointer;font-size:.78rem;color:#c0e6ff}
+.lab-settings{position:absolute;left:max(94px,calc(env(safe-area-inset-left) + 82px));top:max(8px,env(safe-area-inset-top));z-index:3;background:#091525df;border:1px solid #527792;border-radius:10px;padding:5px 9px}
+.lab-settings[open]{z-index:5}.lab-settings summary{cursor:pointer;font-size:.78rem;color:#c0e6ff}
 .training #settings{max-width:70vw;margin-top:8px}
 #debug-options{display:flex;flex-wrap:wrap;gap:7px}
 #lab-telemetry{position:absolute;top:55px;left:max(13px,env(safe-area-inset-left));max-width:70%;font:11px monospace;background:#081324d9;color:#b8f0fb;padding:.35rem .6rem;pointer-events:none}

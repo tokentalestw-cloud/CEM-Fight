@@ -73,7 +73,7 @@ function render(now){
     Object.assign(canvas.dataset,{state:f.state,x:Math.round(f.x),z:Math.round(f.z),combo:f.combo,tick:game.tick});
     if(game.tick%8===0) {
       const m=f.move;
-      telemetry.textContent=`累積傷害 ${stats.damage}｜最大連擊 ${stats.maxCombo}｜單次技能傷害 ${stats.skill}｜${f.state} #${f.age} ${phase(f)}`+
+      telemetry.textContent=`累積傷害 ${stats.damage}｜最大連擊 ${stats.maxCombo}｜單次技能傷害 ${stats.skill}｜${f.state} #${f.age} · 步態 ${Math.floor(f.walkPhase)%4+1}/4 ${phase(f)}`+
         (m?`｜S ${m.start} / A ${m.activeEnd-m.start} / R ${m.end-m.activeEnd}`:"")+
         `｜輸入 ${stats.inputs.join(" · ")}`;
     }
