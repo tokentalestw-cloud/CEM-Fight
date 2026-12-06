@@ -91,7 +91,7 @@ function start(f,key,game) {
   }
   enter(f,skillStates[key] ?? key);
   f.move = move; f.moveKey = key; if(move.evade) f.invul=Math.max(f.invul,move.evade); f.vx *= .27; f.vy *= .27;
-  game.events.push({kind:"swing",x:f.x,y:f.y,z:f.z,color:profiles[f.id].color,power:move.stop,face:f.face});
+  game.events.push({kind:"swing",x:f.x,y:f.y,z:f.z,color:profiles[f.id].color,power:move.stop,tag:move.tag,face:f.face});
   return true;
 }
 
@@ -236,7 +236,7 @@ function applyHit(a,b,move,point,game) {
     }
   }
   game.events.push({kind:block?"block":"hit",x:point[0],y:point[1],z:point[2],amount, source:a.id, sourceSlot:a.slot, move:move.key ?? a.moveKey,
-    color:profiles[a.id].color,power:move.stop,face:a.face});
+    color:profiles[a.id].color,power:move.stop,tag:move.tag,face:a.face});
 }
 
 function opponentInput(a,b,tick,mode) {

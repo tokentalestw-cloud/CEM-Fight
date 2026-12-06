@@ -1,4 +1,5 @@
 import {profiles} from './moves.mjs';
+import {visuals} from './animation-data.mjs';
 import {combat} from './tuning.mjs';
 import {hitbox,hurtbox,pushbox,projectileHitbox} from './engine.mjs';
 
@@ -9,6 +10,11 @@ function sprite(url) {
 export class AnimationController {
   constructor(id) {
     this.idle=sprite(id+"_idle.png");this.attack=sprite(id+"_action.png");
+    this.authored=visuals[id];
+    if(this.authored.placeholder){
+      this.walk=[];this.heights=new Map([[this.attack,138]]);this.anchors=new Map();this.skills=[];
+      return;
+    }
     this.walk=Array.from({length:4},(_,i)=>sprite("train-"+id+"-walk"+i+".webp"));
     this.hurt=sprite("train-"+id+"-hurt.webp");this.upper=sprite("train-"+id+"-upper.webp");
     this.cross=sprite("train-"+id+"-cross.webp");
@@ -25,6 +31,7 @@ export class AnimationController {
       [this.attack,id==="xiang"?253/785:262/587],[this.cross,id==="xiang"?.36:.5]]);
   }
   frame(f) {
+    if(this.authored.placeholder) return f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?this.attack:this.idle;
     const special=this.skills[["skill1","skill2","awaken"].indexOf(f.moveKey)];
     if(special&&f.move) {
       const image=f.age<f.move.start||f.age>f.move.activeEnd+3?special.wind:special.strike;
@@ -48,8 +55,9 @@ export class EffectManager {
   constructor(){this.items=Array.from({length:30},()=>({life:0}));this.cursor=0;this.shake=0;}
   add(events){
     for(const event of events) {
+      if(!Number.isFinite(event.x)||!Number.isFinite(event.y))continue;
       const span=event.amount?.55:.24;
-      Object.assign(this.items[this.cursor],{amount:0,z:0},event,{life:span,max:span});
+      Object.assign(this.items[this.cursor],{amount:0,z:0,tag:null,name:null},event,{life:span,max:span});
       this.cursor=(this.cursor+1)%this.items.length;
       if(event.kind==="hit") this.shake=Math.max(this.shake,event.power*combat.shakeScale);
     }
@@ -72,11 +80,25 @@ export class EffectManager {
           const length=(22+progress*78)*(1+(i%3)*.2);
           ctx.beginPath();
           ctx.moveTo(e.x+Math.cos(angle)*length*.5,y+Math.sin(angle)*length*.5);
-          ctx.lineTo(e.x+Math.cos(angle)*length,y+Math.sin(angle)*length);
-          ctx.stroke();
+          const px=e.x+Math.cos(angle)*length,py=y+Math.sin(angle)*length;
+          if(e.tag==="crystal"||e.tag==="metal"||e.tag==="magnet"){
+            ctx.lineTo(px+3,py);ctx.lineTo(px,py-8);ctx.closePath();ctx.fill();
+          }else if(e.tag==="molecule"||e.tag==="memory"){
+            ctx.strokeRect(px-3,py-3,6+progress*5,6+progress*5);
+          }else {
+            if(e.tag==="electric")ctx.lineTo(px-10,py+5);
+            ctx.lineTo(px,py);ctx.stroke();
+          }
         }
         ctx.font="bold 25px system-ui";ctx.fillText(e.amount,e.x+22,y-39-progress*32);
+        if(e.name){ctx.font="bold 15px system-ui";ctx.fillText(e.name,e.x-29,y-62-progress*32);}
+        if(e.power>=7){ctx.beginPath();ctx.ellipse(e.x,e.y,17+progress*94,6+progress*20,0,0,Math.PI*2);ctx.stroke();}
       } else {
+        if(e.kind==="swing"){
+          const grad=ctx.createLinearGradient(e.x,e.y-135,e.x+e.face*95,e.y-48);
+          grad.addColorStop(0,"#ffffff00");grad.addColorStop(.55,e.color);grad.addColorStop(1,"#ffffffb0");
+          ctx.strokeStyle=grad;ctx.lineWidth=e.power>=7?8:4;
+        }
         ctx.beginPath();
         ctx.ellipse(e.kind==="swing"?e.x+60*e.face:e.x,y-(e.kind==="swing"?87:0),
           16+progress*44,e.kind==="dust"?6+progress*8:28+progress*22,0,-1.3,4.5);
@@ -96,8 +118,9 @@ export class AudioManager {
     this.context.resume().catch(()=>{});
   }
   play(events){
-    if(this.context?.state!=="running")return;
+    if(this.muted||this.context?.state!=="running")return;
     for(const e of events) {
+      if(!Number.isFinite(e.x))continue;
       const tone=this.context.createOscillator(),gain=this.context.createGain(),now=this.context.currentTime;
       tone.type=e.kind==="hit"?"triangle":"sine";
       tone.frequency.setValueAtTime(e.kind==="block"?310:e.kind==="swing"?212:90+(e.power??0)*12,now);
@@ -123,37 +146,50 @@ export class CameraController {
   constructor(canvas){
     this.canvas=canvas;
     this.ctx=canvas.getContext("2d");this.back=sprite("rift-lab.webp");
-    this.portraits={fu:sprite("fu_portrait.png"),xiang:sprite("xiang_portrait.png")};
+    this.portraits=Object.fromEntries(Object.keys(profiles).map(id=>[id,sprite(id+"_portrait.png")]));
+    this.maps={rift:this.back,corridor:sprite("research-corridor.webp"),reactor:sprite("research-reactor.webp")};
+    this.quality=2;this.viewport={width:960,height:500};
+    this.damageBars=new Map();
     this.x=480;this.y=297;this.zoom=1;this.characterHeight=.35;
-    new ResizeObserver(([entry])=>{
-      const {width,height}=entry.contentRect;
-      const density=Math.min(devicePixelRatio||1,2,Math.sqrt(1_500_000/Math.max(1,width*height)));
-      canvas.width=Math.max(1,Math.round(width*density));
-      canvas.height=Math.max(1,Math.round(height*density));
-    }).observe(canvas);
-    this.animations={fu:new AnimationController("fu"),xiang:new AnimationController("xiang")};
+    new ResizeObserver(([entry])=>{this.viewport=entry.contentRect;this.resize();}).observe(canvas);
+    this.animations=Object.fromEntries(Object.keys(profiles).map(id=>[id,new AnimationController(id)]));
   }
+  resize(){
+    const {width,height}=this.viewport;
+    const density=Math.min(devicePixelRatio||1,this.quality,Math.sqrt(1_500_000/Math.max(1,width*height)));
+    this.canvas.width=Math.max(1,Math.round(width*density));
+    this.canvas.height=Math.max(1,Math.round(height*density));
+  }
+  setQuality(value){if(this.quality!==value){this.quality=value;this.resize();}}
   draw(game,previous,alpha,delta,debug,effects){
     const ctx=this.ctx;
-    const [a,b]=game.players;
+    const [a]=game.players;
+    const actors=game.players.filter(f=>f.hp>0);
+    const frame=actors.length?actors:game.players;
+    const spread=Math.max(...frame.map(f=>f.x))-Math.min(...frame.map(f=>f.x));
+    const followX=frame.reduce((sum,f)=>sum+f.x,0)/frame.length;
+    const followY=frame.reduce((sum,f)=>sum+f.y,0)/frame.length;
     const {width:w,height:h}=this.canvas;
     ctx.fillStyle="#132637";ctx.fillRect(0,0,w,h);
     ctx.save();
     const base=Math.max(w/960,h/500);
     const damping=1-Math.exp(-9*delta);
-    const targetZoom=1+Math.max(0,1-Math.abs(a.x-b.x)/470)*.11;
+    const targetZoom=1+Math.max(0,1-spread/470)*.11;
     this.zoom+=(targetZoom-this.zoom)*damping;
     const scale=base*this.zoom;
     const center=(v,min,max)=>Math.max(min,Math.min(max,v));
-    this.x=center(this.x+((a.x+b.x)/2-this.x)*damping,w/2/scale,960-w/2/scale);
-    this.y=center(this.y+((a.y+b.y)/2-60-this.y)*damping,h/2/scale,500-h/2/scale);
+    this.x=center(this.x+(followX-this.x)*damping,w/2/scale,960-w/2/scale);
+    this.y=center(this.y+(followY-60-this.y)*damping,h/2/scale,500-h/2/scale);
     const characterScale=this.characterHeight*h/base/166;
     ctx.translate(w/2,h/2);ctx.scale(scale,scale);
     ctx.translate(-this.x+Math.cos(game.tick*1.6)*effects.shake,-this.y+Math.sin(game.tick)*effects.shake*.42);
-    if(this.back.complete&&this.back.naturalWidth)ctx.drawImage(this.back,-8,-6,976,512);
+    const back=this.maps[game.map??"rift"];
+    if(back?.complete&&back.naturalWidth)ctx.drawImage(back,-8,-6,976,512);
+    ctx.fillStyle=`rgba(80,178,240,${.06+.04*Math.sin(game.tick/42)})`;
+    ctx.beginPath();ctx.ellipse(480,134,96,73,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#09152152";ctx.fillRect(0,0,960,500);
     for(const f of [...game.players].sort((x,y)=>x.y-y.y)){
-      const old=previous[f===a?0:1]??f;
+      const old=previous[f.slot]??f;
       const x=old.x+(f.x-old.x)*alpha,y=old.y+(f.y-old.y)*alpha,z=old.z+(f.z-old.z)*alpha;
       const anim=this.animations[f.id];
       const image=anim.frame(f);
@@ -162,12 +198,16 @@ export class CameraController {
         const original=anim.idle.naturalHeight||840;
         const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale;
         const width=image.naturalWidth/image.naturalHeight*height;
-        const origin=-width*(anim.anchors.get(image)??.5);
+        const anchor=anim.authored.placeholder?
+          (image===anim.attack?anim.authored.attackFoot:anim.authored.idleFoot)/image.naturalWidth:
+          (anim.anchors.get(image)??.5);
+        const origin=-width*anchor;
         ctx.save();ctx.translate(x,y-z);ctx.scale(f.face,1);
         if(f.state==="Dash"||f.move?.drive>450){
           ctx.globalAlpha=.2;ctx.drawImage(image,origin-18,-height,width,height);ctx.globalAlpha=1;
         }
         if(f.freeze&&disabledVisual(f.state))ctx.filter="brightness(1.45)";
+        if(f.hp===0&&anim.authored.placeholder)ctx.globalAlpha=.42;
         ctx.drawImage(image,origin,-height,width,height);
         ctx.restore();
       }
@@ -188,17 +228,23 @@ export class CameraController {
     effects.draw(ctx,delta); ctx.restore();
     ctx.save();ctx.scale(w/960,w/960);
     for(const [index,f] of game.players.entries()){
-      const x=index?665:35;
+      const x=game.players.length>2?index*236+10:index?665:35;
+      const wide=game.players.length>2?171:225;
       const portrait=this.portraits[f.id];
-      if (portrait.complete&&portrait.naturalWidth) {
-        ctx.save();ctx.beginPath();ctx.roundRect(index?910:9,14,38,51,6);ctx.clip();
-        ctx.fillStyle="#182b45";ctx.fill();ctx.drawImage(portrait,index?907:6,7,43,57);ctx.restore();
-      }
-      ctx.fillStyle="#eaf3ff";ctx.font="bold 20px system-ui";
-      ctx.fillText(index===1&&game.opponent==="dummy"?"靜止木樁":profiles[f.id].name,index?x:x+24,27);
-      bar(ctx,index?x:x+24,38,f.hp,profiles[f.id].color,228);bar(ctx,index?x:x+24,53,f.energy,"#68c4ff",190);
-      bar(ctx,index?x:x+24,68,f.guard,"#a6f68a",152);
-      if(debug){ctx.font="14px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,x,95);}
+      if(portrait.complete&&portrait.naturalWidth)ctx.drawImage(portrait,x,12,35,47);
+      const pos=x+38;
+      ctx.fillStyle="#eaf3ff";ctx.font="bold 17px system-ui";
+      const side=game.mode==="teams"?` · ${f.team?"B":"A"}`:"";
+      ctx.fillText((index===1&&game.mode==="training"&&game.opponent==="dummy"?"靜止木樁":profiles[f.id].name)+side,pos,26);
+      const hp=100*f.hp/f.maxHp;
+      const previousHp=this.damageBars.get(f)??hp;
+      const trail=Math.max(hp,previousHp-delta*42);
+      this.damageBars.set(f,trail);
+      bar(ctx,pos,34,trail,"#f7bf72",wide);
+      if(hp>0){ctx.fillStyle=profiles[f.id].color;ctx.fillRect(pos,34,wide*hp/100,10);}
+      bar(ctx,pos,49,100*f.energy/f.maxEnergy,"#68c4ff",wide*.86);
+      bar(ctx,pos,63,f.guard,"#a6f68a",wide*.71);
+      if(debug){ctx.font="12px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,pos,92);}
     }
     if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140);}
     if(a.state==="Victory"||a.state==="Dead"){
