@@ -5,16 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CEM Lab 線上對戰</title>
 <link rel="stylesheet" href="/duel/ui/style.css">
+<script type="module" src="/duel/ui/orientation.js"></script>
 <script type="module" src="/duel/ui/game.js"></script>
 </head>
-<body>
+<body class="interior fight">
 <main>
-<header><div><small>CEM LAB</small><h1>線上對戰</h1></div><a href="/character-template-r09/">角色模板</a></header>
+<header class="site-head"><div><small>CEM LAB</small><h1 id="heading">連線對戰</h1></div><a href="/">返回首頁</a></header>
 <section id="lobby">
 <label for="fighter">選擇研究員</label><select id="fighter"></select>
 <button id="create">建立房間</button>
+<p id="solo-summary" hidden>巡檢通道 → 裂隙實驗室 → 反應爐核心</p>
+<div id="join-row">
 <label for="code">朋友的房號</label>
 <div class="row"><input id="code" maxlength="6" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
+</div>
 </section>
 <section id="room" hidden>
 <div class="row"><strong id="roomCode"></strong><button id="copy">複製邀請連結</button><button id="leave">離開</button></div>

@@ -2,6 +2,21 @@ const $ = id => document.getElementById(id);
 const profiles = new Map();
 const inputs = new Map();
 const keys = {ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right",ArrowUp:"up",w:"up",ArrowDown:"down",s:"down",j:"attack",k:"guard"};
+const solo = location.pathname === "/solo/";
+if (solo) {
+  $("heading").textContent = "單人闖關";
+  document.title = "CEM FIGHT｜單人闖關";
+  $("create").textContent = "開始闖關";
+  $("join-row").hidden = true;
+  $("copy").hidden = true;
+  $("solo-summary").hidden = false;
+  $("status").textContent = "每關限時 60 秒，過關回復 25 點生命。";
+}
+const stages = ["research-corridor.webp","rift-lab.webp","research-reactor.webp"].map(file => {
+  const image = new Image();
+  image.src = "/duel/art/" + file;
+  return image;
+});
 const ctx = $("arena").getContext("2d");
 let socket, state, slot, roomCode;
 const invitation = new URL(location.href).searchParams.get("code");
@@ -19,6 +34,12 @@ try {
     }
     profiles.set(profile.id, profile);
   }
+  const pose = file => {
+    const image = new Image();
+    image.src = "/duel/art/drone-" + file + ".webp";
+    return {image};
+  };
+  profiles.set("drone", {name:"巡檢機",color:"#ff7381", poses:{idle:pose("idle"),action:pose("attack")}});
 } catch {
   $("status").textContent = "角色資料載入失敗，請重新整理。";
 }
@@ -38,15 +59,18 @@ function connect(type) {
     if (message.type === "room") {
       slot = message.slot;
       roomCode = message.code;
-      $("roomCode").textContent = "房號 " + roomCode;
+      $("roomCode").textContent = solo ? "單人闖關" : "房號 " + roomCode;
       $("lobby").hidden = true;
       $("room").hidden = false;
-      $("status").textContent = "等待對手加入…";
+      $("status").textContent = solo ? "進入關卡…" : "等待對手加入…";
       draw();
     } else if (message.type === "state") {
       state = message;
       $("controls").hidden = $("keys").hidden = state.winner !== null;
-      $("status").textContent = state.winner === null ? "剩餘 " + state.left + " 秒"
+      if (solo) $("roomCode").textContent = `第 ${state.stage} / 3 關 · ${state.stageName}`;
+      $("status").textContent = state.winner === null
+        ? (state.briefing ? state.stageName + "：準備" : "剩餘 " + state.left + " 秒")
+        : solo ? (state.winner === 0 ? "闖關成功" : "闖關失敗")
         : state.winner < 0 ? "平手" : state.winner === slot ? "你贏了" : "對手獲勝";
       draw();
     } else if (message.type === "error") {
@@ -69,7 +93,7 @@ function connect(type) {
   socket.onerror = () => $("status").textContent = "無法連線，請稍後再試。";
 }
 
-$("create").onclick = () => connect("create");
+$("create").onclick = () => connect(solo ? "solo" : "create");
 $("join").onclick = () => connect("join");
 $("leave").onclick = () => socket?.close();
 $("copy").onclick = async () => {
@@ -90,6 +114,7 @@ addEventListener("keydown", event => {
 });
 addEventListener("keyup", event => inputs.delete(event.code));
 addEventListener("blur", () => inputs.clear());
+addEventListener("cem-portrait", () => inputs.clear());
 document.addEventListener("visibilitychange", () => { if (document.hidden) inputs.clear(); });
 for (const button of document.querySelectorAll("[data-key]")) {
   button.onpointerdown = event => {
@@ -111,7 +136,13 @@ setInterval(() => {
 function draw() {
   ctx.fillStyle = "#0d1e2b";
   ctx.fillRect(0,0,960,500);
-  ctx.fillStyle = "#1b3745";
+  const stage = stages[state?.stage ? state.stage - 1 : 1];
+  if (stage.complete && stage.naturalWidth) {
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(stage,0,0,960,500);
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = "#122c3890";
   ctx.fillRect(0,259,960,241);
   ctx.strokeStyle = "#2e5360";
   for (let y=275; y<500; y+=27) {
@@ -123,6 +154,7 @@ function draw() {
     const idle = profile.poses.idle;
     const pose = fighter.attack ? profile.poses.action : idle;
     const image = pose.image;
+    const foot = pose.foot ?? [image.naturalWidth/2,image.naturalHeight];
     const scale = 187 / (idle.image.naturalHeight || 840);
     ctx.fillStyle = "#09141bb0";
     ctx.beginPath(); ctx.ellipse(fighter.x,fighter.y,31,8,0,0,Math.PI*2); ctx.fill();
@@ -130,7 +162,7 @@ function draw() {
       ctx.save();
       ctx.translate(fighter.x,fighter.y);
       ctx.scale(fighter.facing,1);
-      ctx.drawImage(image,-pose.foot[0]*scale,-pose.foot[1]*scale,image.naturalWidth*scale,image.naturalHeight*scale);
+      ctx.drawImage(image,-foot[0]*scale,-foot[1]*scale,image.naturalWidth*scale,image.naturalHeight*scale);
       ctx.restore();
     }
     if (fighter.guard) {
@@ -145,7 +177,8 @@ function draw() {
     ctx.fillStyle = "#091421";
     ctx.fillRect(x,46,270,13);
     ctx.fillStyle = profile.color;
-    ctx.fillRect(index === 0 ? x : x+270*(1-fighter.hp/100),46,270*fighter.hp/100,13);
+    const ratio = fighter.hp / (fighter.character === "drone" ? state.enemyHp : 100);
+    ctx.fillRect(index === 0 ? x : x+270*(1-ratio),46,270*ratio,13);
     ctx.font = "24px system-ui";
     ctx.fillText(profile.name + (index === slot ? " · 你" : ""),x,36);
   });

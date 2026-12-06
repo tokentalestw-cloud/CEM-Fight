@@ -18,3 +18,63 @@ canvas{display:block;width:100%;height:auto;max-height:56dvh;object-fit:contain;
 #status,#keys{color:#abc1d7;margin:.6rem 0}
 [hidden]{display:none!important}
 @media (pointer:coarse){#keys{display:none!important}}
+:root{--accent:#ff9b56;--edge:#3b516a;letter-spacing:.025em}
+.site-head{padding-bottom:.6rem;border-bottom:1px solid #b9d2f032;margin-bottom:1rem}
+.site-head a{display:inline-block;padding:.45rem .7rem;text-decoration:none;border:1px solid var(--edge);border-radius:6px}
+.brand{font-weight:900;letter-spacing:.22em;color:#eff7ff}
+.home{background:linear-gradient(90deg,#0a111eee 20%,#0b162768 100%),url('/duel/art/rift-lab.webp') center 48%/cover fixed}
+.landing{position:relative;min-height:100svh;isolation:isolate;width:min(100%,1350px);overflow:hidden;padding: max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+.hero{width:min(58%,460px);position:relative;z-index:1}
+.kicker{margin:0;color:#b7c8de;font-size:.75rem;letter-spacing:.2em}
+.hero h1{font-size:clamp(2.4rem,9vw,7rem);white-space:nowrap;line-height:.85;letter-spacing:-.075em;margin:.18em 0 .32em;font-weight:950}
+.hero h1 em{color:var(--accent);font-style:normal}
+.mode-list{display:grid;gap:.45rem}
+.mode{position:relative;display:grid;text-decoration:none;color:#eef5ff;background:#15263aec;border:1px solid #58739270;border-radius:7px;padding:.48rem 2rem .48rem .7rem}
+.mode.primary{background:#ff9b56;color:#20130e;border-color:#ffd2a9}
+.mode span{font-size:clamp(.95rem,2vw,1.35rem);font-weight:800}
+.mode small{color:inherit;opacity:.82;font-size:clamp(.66rem,1.4vw,.82rem)}
+.mode b{position:absolute;right:.72rem;top:.65rem}
+.mode:hover{filter:brightness(1.15)}
+.hero-team{position:absolute;z-index:0;right:-1%;bottom:0;width:61%;height:87%;display:flex;align-items:end;justify-content:center;pointer-events:none;filter:drop-shadow(0 7px 15px #030811)}
+.hero-team img{object-fit:contain;object-position:bottom;height:86%;width:36%;margin-inline:-4%}
+.hero-team img:nth-child(2){height:100%;width:43%;z-index:1}
+.interior{background:radial-gradient(ellipse at 65% 62%,#1d3249,#0b1421 65%);min-height:100svh}
+.interior main{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.roster{display:grid;grid-template-columns:minmax(145px,1.1fr) minmax(120px,1.5fr) minmax(120px,.9fr);align-items:center;gap:clamp(8px,2vw,28px)}
+.roster-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.roster-grid button{padding:2px 0;font-size:clamp(.62rem,1.5vw,.95rem);background:#152434}
+.roster-grid img{width:100%;height:clamp(29px,12svh,82px);object-fit:contain;display:block}
+button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 12px #88a6c52e}
+.portrait-stage{height:clamp(150px,68svh,600px);margin:0;background:radial-gradient(ellipse at 50% 78%,#526b8760,transparent 62%);border-bottom:1px solid #7894b590}
+.portrait-stage img{width:100%;height:100%;object-fit:contain}
+.profile h2{font-size:clamp(1.4rem,4.8vw,3.2rem);margin:.15rem 0}
+.profile small{color:var(--accent)}
+.profile p{margin:.3rem 0 .6rem}
+.rotate-gate{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  main{visibility:hidden}
+  body{overflow:hidden}
+  .rotate-gate{display:grid;position:fixed;inset:0;place-items:center;text-align:center;padding:2rem;background:#0a1524;color:#eaf0f6;z-index:100}
+  .rotate-gate span{font-size:4rem;color:#ff9b56}
+  .rotate-gate p{max-width:25ch;color:#b9cce3;margin:0 auto 1rem}
+}
+@media (max-height:480px) and (orientation:landscape){
+ .site-head{margin-bottom:.45rem}
+ .hero h1{font-size:clamp(2.25rem,8vw,4.2rem);margin-bottom:.2em}
+ .mode{padding-top:.35rem;padding-bottom:.35rem}
+}
+#join-row label{display:block;margin-bottom:.35rem}
+#solo-summary{color:#b7c8de;font-size:.89rem;margin:0}
+.fight #create{background:var(--accent);color:#23160e;font-weight:800;border-color:#ffc89e}
+.fight #room .row button{min-height:38px}
+@media (max-height:480px) and (orientation:landscape){
+ .fight main{padding-top:8px;padding-bottom:8px}
+ .fight .site-head{padding-bottom:4px}
+ .fight canvas{max-height:48dvh;margin:.25rem 0}
+ .fight #status{margin:.25rem 0;font-size:.8rem}
+ .fight #controls button{min-height:38px;padding:.3rem .55rem}
+}
+@media (max-height:380px) and (orientation:landscape){
+ .fight main:has(#room:not([hidden])) .site-head small{display:none}
+ .fight main:has(#room:not([hidden])) .site-head h1{font-size:1rem}
+}

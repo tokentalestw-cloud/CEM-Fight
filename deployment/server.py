@@ -14,6 +14,11 @@ PROFILES = {p["id"]: p for p in json.loads((PROJECT / "data/characters.json").re
 ROOMS = {}
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 STEP = 1 / 30
+STAGES = (
+    ("巡檢通道", 34, 8, 125),
+    ("裂隙實驗室", 51, 11, 150),
+    ("反應爐核心", 68, 14, 175),
+)
 
 
 class Fighter:
@@ -36,21 +41,44 @@ class Fighter:
 
 
 class Room:
-    def __init__(self, code):
+    def __init__(self, code, solo=False):
         self.code = code
+        self.solo = solo
+        self.stage = 0
+        self.resume = 0
         self.players = []
         self.started = False
         self.winner = None
         self.deadline = time.monotonic() + 600
 
+    def start_stage(self, now):
+        self.players[0].x, self.players[0].y = 310, 366
+        self.players[0].next_attack = now + 1
+        self.players[0].action_until = 0
+        drone = Fighter(None, "drone", 1)
+        drone.hp = STAGES[self.stage][1]
+        drone.next_attack = now + 2.2
+        self.players[1:] = [drone]
+        self.deadline = now + 60
+        self.resume = now + 1
+
     def step(self, now):
         if not self.started or self.winner is not None:
             return
+        if now < self.resume:
+            return
+        if self.solo:
+            player, drone = self.players
+            x, y = player.x - drone.x, player.y - drone.y
+            drone.dx = math.copysign(1, x) if abs(x) > 106 else 0
+            drone.dy = math.copysign(1, y) if abs(y) > 22 else 0
+            drone.attack = abs(x) <= 115 and abs(y) <= 41
+            drone.input_until = now + 1
         for fighter in self.players:
             if now >= fighter.input_until:
                 fighter.dx = fighter.dy = 0
                 fighter.guard = fighter.attack = False
-            speed = 100 if fighter.guard else 260
+            speed = STAGES[self.stage][3] if fighter.socket is None else (100 if fighter.guard else 260)
             fighter.x = min(905, max(55, fighter.x + fighter.dx * speed * STEP))
             fighter.y = min(455, max(280, fighter.y + fighter.dy * speed * 0.66 * STEP))
         first, second = self.players
@@ -60,13 +88,25 @@ class Room:
         damage = [0, 0]
         for slot, fighter in enumerate(self.players):
             if fighter.attack and not fighter.guard and now >= fighter.next_attack:
-                fighter.next_attack = now + 0.43
+                fighter.next_attack = now + (1.25 if fighter.socket is None else 0.43)
                 fighter.action_until = now + 0.21
                 opponent = self.players[1 - slot]
                 if abs(fighter.x - opponent.x) <= 130 and abs(fighter.y - opponent.y) <= 43:
-                    damage[1 - slot] = 4 if opponent.guard else 17
+                    base = STAGES[self.stage][2] if fighter.socket is None else 17
+                    damage[1 - slot] = max(1, base // 4) if opponent.guard else base
         for player, amount in zip(self.players, damage):
             player.hp = max(0, player.hp - amount)
+        if self.solo:
+            if first.hp == 0 or now >= self.deadline:
+                self.winner = 1
+            elif second.hp == 0:
+                if self.stage + 1 == len(STAGES):
+                    self.winner = 0
+                else:
+                    self.stage += 1
+                    first.hp = min(100, first.hp + 25)
+                    self.start_stage(now)
+            return
         if min(first.hp, second.hp) == 0 or now >= self.deadline:
             self.winner = -1 if first.hp == second.hp else int(second.hp > first.hp)
 
@@ -74,8 +114,14 @@ class Room:
         if not self.started or len(self.players) != 2:
             return
         state = dict(type="state", fighters=[p.state(now) for p in self.players],
-                     left=max(0, math.ceil(self.deadline - now)), winner=self.winner)
+                     left=max(0, math.ceil(self.deadline - now)), winner=self.winner,
+                     stage=self.stage + 1 if self.solo else None,
+                     briefing=now < self.resume,
+                     stageName=STAGES[self.stage][0] if self.solo else None,
+                     enemyHp=STAGES[self.stage][1] if self.solo else 100)
         for player in tuple(self.players):
+            if player.socket is None:
+                continue
             try:
                 await asyncio.wait_for(player.socket.send_json(state), 0.12)
             except (ConnectionError, TimeoutError):
@@ -89,7 +135,8 @@ async def simulate(app):
             if start > room.deadline + 60:
                 ROOMS.pop(code, None)
                 for player in room.players:
-                    await player.socket.close()
+                    if player.socket is not None:
+                        await player.socket.close()
                 continue
             room.step(start)
         await asyncio.gather(*(room.publish(start) for room in tuple(ROOMS.values())))
@@ -120,13 +167,13 @@ async def socket_handler(request):
                     character = data.get("character")
                     if not isinstance(character, str) or character not in PROFILES:
                         raise ValueError("請先選擇角色")
-                    if kind == "create":
+                    if kind in ("create", "solo"):
                         if len(ROOMS) >= 64:
                             raise ValueError("房間已滿，請稍後再試")
                         code = "".join(secrets.choice(ALPHABET) for _ in range(6))
                         while code in ROOMS:
                             code = "".join(secrets.choice(ALPHABET) for _ in range(6))
-                        room = ROOMS[code] = Room(code)
+                        room = ROOMS[code] = Room(code, solo=kind == "solo")
                     elif kind == "join":
                         code = str(data.get("code", "")).upper().strip()
                         room = ROOMS.get(code)
@@ -138,10 +185,13 @@ async def socket_handler(request):
                     slot = len(room.players)
                     player = Fighter(ws, character, slot)
                     room.players.append(player)
-                    if slot == 1:
+                    if room.solo:
+                        room.started = True
+                        room.start_stage(time.monotonic())
+                    elif slot == 1:
                         room.started = True
                         room.deadline = time.monotonic() + 90
-                    await ws.send_json(dict(type="room", code=room.code, slot=slot))
+                    await ws.send_json(dict(type="room", code=room.code, slot=slot, solo=room.solo))
                 elif data.get("type") == "input":
                     now = time.monotonic()
                     if now - player.last_input < 0.012:
@@ -161,6 +211,8 @@ async def socket_handler(request):
             room.players.remove(player)
             ROOMS.pop(room.code, None)
             for peer in tuple(room.players):
+                if peer.socket is None:
+                    continue
                 await peer.socket.send_json({"type": "left"})
                 await peer.socket.close()
     return ws
@@ -175,12 +227,19 @@ def application():
     app.router.add_get("/health", health)
     app.router.add_get("/duel/ws", socket_handler)
     async def duel_page(_):
-        page = (PROJECT / "deployment/duel/index.html").read_text()
-        if not (static / "character-template-r09/index.html").is_file():
-            page = page.replace('<a href="/character-template-r09/">角色模板</a>', "")
-        return web.Response(text=page, content_type="text/html")
+        return web.FileResponse(PROJECT / "deployment/duel/index.html")
 
     app.router.add_get("/duel/", duel_page)
+    app.router.add_get("/solo/", duel_page)
+
+    async def landing(_):
+        return web.FileResponse(PROJECT / "deployment/duel/home.html")
+
+    async def roster(_):
+        return web.FileResponse(PROJECT / "deployment/duel/roster.html")
+
+    app.router.add_get("/", landing)
+    app.router.add_get("/characters/", roster)
     async def characters(_):
         return web.json_response(list(PROFILES.values()))
 

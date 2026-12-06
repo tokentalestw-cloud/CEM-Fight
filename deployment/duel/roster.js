@@ -1,0 +1,35 @@
+const $ = id => document.getElementById(id);
+const asset = path => "/duel/art/" + path.split("/").pop();
+let selected;
+function pose(id) {
+  if (!selected) return;
+  $("pose").src = asset(selected.poses[id].texture);
+  $("pose").alt = selected.name + (id === "idle" ? "待機" : "招式");
+  for (const key of ["idle","action"]) $(key).setAttribute("aria-pressed", String(key === id));
+}
+for (const id of ["idle","action"]) $(id).onclick = () => pose(id);
+try {
+  const response = await fetch("/duel/characters");
+  if (!response.ok) throw Error();
+  for (const profile of await response.json()) {
+    const button = document.createElement("button");
+    const img = new Image();
+    img.src = asset(profile.portrait);
+    img.alt = "";
+    button.append(img, profile.name);
+    button.title = profile.number + " " + profile.role;
+    button.onclick = () => {
+      selected = profile;
+      $("number").textContent = profile.number;
+      $("name").textContent = profile.name;
+      $("role").textContent = profile.role;
+      document.body.style.setProperty("--accent", profile.color);
+      for (const card of $("roster").children) card.setAttribute("aria-pressed", String(card === button));
+      pose("idle");
+    };
+    $("roster").append(button);
+  }
+  $("roster").firstElementChild?.click();
+} catch {
+  $("status").textContent = "角色資料載入失敗，請重新整理。";
+}
