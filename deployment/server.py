@@ -1,4 +1,6 @@
-"""CEM Lab room-code duel & solo campaign. Server owns movement, combat and match results."""
+"""CEM Lab room-code duel & NTHU solo campaign.
+Server owns movement, 3D knockback physics, diverse enemy AI, projectiles and match results.
+"""
 import asyncio
 import json
 import math
@@ -15,35 +17,42 @@ ROOMS = {}
 ROOM_CODE_DIGITS = 4
 STEP = 1 / 30
 
-# Character max HP (~2.2x boost for fuller, more tactical fights)
+GROUND_MIN_Y = 328.0
+GROUND_MAX_Y = 468.0
+ARENA_MIN_X = 55.0
+ARENA_MAX_X = 905.0
+
+# Character max HP (~2.2x boost)
 CHARACTER_HP = {
-    "fu": 220,
-    "xiang": 220,
-    "sheng": 300,
-    "qi": 210,
-    "xuan": 225,
-    "chi": 220,
-    "min": 200,
-    "wei": 195,
-    "yun": 230,
+    "fu": 220, "xiang": 220, "sheng": 300, "qi": 210, "xuan": 225,
+    "chi": 220, "min": 200, "wei": 195, "yun": 230,
 }
 
-# Six iconic National Tsing Hua University landmarks:
-# (display_name, map_key, enemy_count, enemy_hp, enemy_damage, enemy_speed)
+# Six distinct non-mechanical NTHU campus fantasy enemies & bosses
+ENEMIES = {
+    "squirrel": dict(name="靈尾松鼠精", hp=85, dmg=9, speed=215.0, mass=0.75, color="#5ce8ff"),
+    "chef": dict(name="爆焰麵攤掌廚", hp=135, dmg=14, speed=150.0, mass=1.18, color="#ff8a3d"),
+    "scholar": dict(name="禁書幽靈學者", hp=115, dmg=13, speed=140.0, mass=0.85, color="#7ca8ff"),
+    "swordsman": dict(name="寒梅劍客", hp=145, dmg=15, speed=190.0, mass=0.95, color="#ff7ca3"),
+    "golem": dict(name="晶核巨像", hp=210, dmg=20, speed=112.0, mass=1.85, color="#c47aff"),
+    "phoenix": dict(name="紫電鳳凰", hp=290, dmg=18, speed=175.0, mass=1.25, color="#e39eff"),
+}
+
+# Six iconic NTHU landmarks with themed multi-enemy squads
 STAGES = (
-    ("清華大草坪", "lawn", 2, 75, 8, 122),
-    ("清華小吃部", "cafeteria", 3, 85, 10, 132),
-    ("清華圖書館", "library", 3, 95, 11, 142),
-    ("清大梅園", "plum", 4, 105, 12, 152),
-    ("清大材料館前", "materials", 4, 118, 14, 162),
-    ("台達館前面", "delta", 5, 130, 16, 172),
+    ("清華大草坪", "lawn", ("squirrel", "squirrel")),
+    ("清華小吃部", "cafeteria", ("squirrel", "chef", "squirrel")),
+    ("清華圖書館", "library", ("scholar", "squirrel", "scholar")),
+    ("清大梅園", "plum", ("swordsman", "squirrel", "swordsman", "squirrel")),
+    ("清大材料館前", "materials", ("golem", "scholar", "golem", "scholar")),
+    ("台達館前面", "delta", ("phoenix", "swordsman", "golem", "chef", "squirrel")),
 )
 STAGE_KEYS = {s[1]: s[0] for s in STAGES}
 
 SKILLS = {
-    "skill1": dict(cost=22, cd=3.0, dmg=34, reach=180, yrange=56, lunge=72, duration=0.30, knock=46),
-    "skill2": dict(cost=32, cd=5.0, dmg=48, reach=205, yrange=72, lunge=36, duration=0.36, knock=68),
-    "awaken": dict(cost=50, cd=9.0, dmg=72, reach=255, yrange=95, lunge=24, duration=0.44, knock=96),
+    "skill1": dict(cost=22, cd=2.8, dmg=36, reach=185, yrange=58, lunge=82, duration=0.28, knock=260.0, lift=170.0),
+    "skill2": dict(cost=32, cd=4.6, dmg=50, reach=205, yrange=74, lunge=42, duration=0.34, knock=340.0, lift=360.0),
+    "awaken": dict(cost=50, cd=8.5, dmg=76, reach=265, yrange=98, lunge=28, duration=0.42, knock=460.0, lift=440.0),
 }
 
 
@@ -53,11 +62,15 @@ class Fighter:
         self.character = character
         self.slot = slot
         self.x = 240.0 if slot == 0 else 700.0
-        self.y = 370.0
+        self.y = 398.0
         self.z = 0.0
+        self.vx = 0.0
+        self.vy = 0.0
         self.vz = 0.0
         self.face = 1 if slot == 0 else -1
-        self.max_hp = max_hp if max_hp is not None else CHARACTER_HP.get(character, 220)
+        enemy_cfg = ENEMIES.get(character)
+        self.mass = enemy_cfg["mass"] if enemy_cfg else 1.0
+        self.max_hp = max_hp if max_hp is not None else (enemy_cfg["hp"] if enemy_cfg else CHARACTER_HP.get(character, 220))
         self.hp = self.max_hp
         self.max_energy = 100.0
         self.energy = 100.0
@@ -66,11 +79,15 @@ class Fighter:
         self.skill_req = None
         self.active_skill = None
         self.action_until = self.next_attack = self.input_until = 0.0
-        self.dash_until = self.next_dash = self.hit_until = 0.0
+        self.dash_until = self.next_dash = self.hit_until = self.hitstun_until = 0.0
+        self.special_cd = self.telegraph_until = 0.0
+        self.pending_special = None
         self.dash_dir_x = self.dash_dir_y = 0.0
         self.cooldowns = {"skill1": 0.0, "skill2": 0.0, "awaken": 0.0}
         self.last_input = 0.0
         self.moving = False
+        self.combo = 0
+        self.combo_until = 0.0
 
     def state(self, now):
         return dict(
@@ -78,6 +95,7 @@ class Fighter:
             x=round(self.x, 1),
             y=round(self.y, 1),
             z=round(self.z, 1),
+            vx=round(self.vx, 1),
             facing=self.face,
             hp=self.hp,
             maxHp=self.max_hp,
@@ -88,7 +106,9 @@ class Fighter:
             skill=self.active_skill if self.action_until > now else None,
             dash=self.dash_until > now,
             hit=self.hit_until > now,
+            telegraph=self.telegraph_until > now,
             moving=self.moving,
+            combo=self.combo if now < self.combo_until else 0,
             cooldowns={k: round(max(0.0, v - now), 1) for k, v in self.cooldowns.items()},
         )
 
@@ -100,33 +120,40 @@ class Room:
         self.stage = 0
         self.stage_key = stage_key if stage_key in STAGE_KEYS else "lawn"
         self.resume = 0.0
+        self.hitstop_until = 0.0
         self.players = []
+        self.projectiles = []
+        self.pending_events = []
         self.started = False
         self.winner = None
         self.deadline = time.monotonic() + 600
 
     def start_stage(self, now):
         player = self.players[0]
-        player.x, player.y, player.z, player.vz = 220.0, 370.0, 0.0, 0.0
+        player.x, player.y, player.z = 210.0, 400.0, 0.0
+        player.vx = player.vy = player.vz = 0.0
         player.face = 1
-        player.next_attack = now + 0.9
+        player.next_attack = now + 0.8
         player.action_until = 0.0
         player.active_skill = None
-        _, map_key, count, enemy_hp, _, _ = STAGES[self.stage]
+        player.hitstun_until = 0.0
+        _, map_key, squad = STAGES[self.stage]
         self.stage_key = map_key
-        drones = []
-        for i in range(count):
-            drone = Fighter(None, "drone", i + 1, max_hp=enemy_hp)
-            # Spread enemies across the right side with depth separation
+        self.projectiles.clear()
+        self.pending_events.clear()
+        enemies = []
+        for i, kind in enumerate(squad):
+            enemy = Fighter(None, kind, i + 1)
             col = i % 2
             row = i // 2
-            drone.x = min(890.0, 620.0 + col * 125.0 + row * 40.0)
-            drone.y = min(448.0, max(292.0, 316.0 + (i * 42) % 130))
-            drone.next_attack = now + 1.6 + i * 0.45
-            drones.append(drone)
-        self.players[1:] = drones
-        self.deadline = now + 90
-        self.resume = now + 1.0
+            enemy.x = min(875.0, 610.0 + col * 120.0 + row * 38.0)
+            enemy.y = min(GROUND_MAX_Y - 8, max(GROUND_MIN_Y + 8, 348.0 + (i * 34) % 110))
+            enemy.next_attack = now + 1.4 + i * 0.45
+            enemy.special_cd = now + 2.6 + i * 0.7
+            enemies.append(enemy)
+        self.players[1:] = enemies
+        self.deadline = now + 95
+        self.resume = now + 0.9
 
     def _targets_for(self, slot):
         if self.solo:
@@ -135,32 +162,212 @@ class Room:
             return [self.players[0]] if self.players[0].hp > 0 else []
         return [p for i, p in enumerate(self.players) if i != slot and p.hp > 0]
 
+    def _apply_hit(self, attacker, opp, opp_idx, dmg, knock, lift, heavy, now):
+        if opp.hp <= 0 or opp.dash_until > now:
+            return False
+        guarded = opp.guard and (attacker.x - opp.x) * opp.face >= -20
+        actual = max(2, dmg // 4) if guarded else dmg
+        opp.hp = max(0, opp.hp - actual)
+        opp.hit_until = now + (0.14 if guarded else 0.22)
+        push_dir = 1.0 if opp.x >= attacker.x else -1.0
+        inv_mass = 1.0 / max(0.65, opp.mass)
+        if guarded:
+            opp.vx += push_dir * knock * 0.35 * inv_mass
+        else:
+            opp.vx += push_dir * knock * inv_mass
+            if lift > 0 and opp.mass < 1.65:
+                opp.vz = max(opp.vz, lift * inv_mass)
+            # Hitstun interrupts non-super-armor enemies
+            if opp.character != "golem" or heavy:
+                opp.hitstun_until = max(opp.hitstun_until, now + (0.34 if heavy else 0.20))
+                opp.telegraph_until = 0.0
+                opp.pending_special = None
+        if attacker.socket is not None:
+            attacker.combo = (attacker.combo + 1) if now < attacker.combo_until else 1
+            attacker.combo_until = now + 2.4
+            attacker.energy = min(attacker.max_energy, attacker.energy + (12.0 if heavy else 9.0))
+        if heavy and not guarded:
+            self.hitstop_until = max(self.hitstop_until, now + 0.065)
+        elif not guarded:
+            self.hitstop_until = max(self.hitstop_until, now + 0.032)
+        self.pending_events.append(dict(
+            kind="guard" if guarded else "hit",
+            x=round(opp.x, 1), y=round(opp.y, 1), z=round(opp.z, 1),
+            dmg=actual, heavy=heavy, target=opp_idx,
+            dir=push_dir,
+        ))
+        return True
+
+    def _step_enemy_ai(self, enemy, idx, player, now):
+        kind = enemy.character
+        cfg = ENEMIES[kind]
+        dx = player.x - enemy.x
+        dy = player.y - enemy.y
+        dist = math.hypot(dx, dy)
+        enemy.guard = False
+        enemy.attack = False
+        enemy.input_until = now + 1.0
+
+        # Execute pending telegraphed special when telegraph finishes
+        if enemy.pending_special and now >= enemy.telegraph_until:
+            sp = enemy.pending_special
+            enemy.pending_special = None
+            enemy.action_until = now + 0.32
+            enemy.active_skill = sp
+            if sp == "flame_burst":
+                enemy.vx += enemy.face * 180.0
+                if abs(dx) <= 175 and abs(dy) <= 78 and player.z < 70:
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 8, 360.0, 220.0, True, now)
+            elif sp == "quake":
+                if abs(dx) <= 210 and abs(dy) <= 88 and player.z < 65:
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 10, 320.0, 380.0, True, now)
+            elif sp == "iaido":
+                enemy.dash_until = now + 0.22
+                enemy.dash_dir_x = float(enemy.face)
+                enemy.dash_dir_y = 0.0
+                if abs(dx) <= 215 and abs(dy) <= 56:
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 7, 300.0, 140.0, True, now)
+            elif sp == "thunder_dive":
+                enemy.vx = enemy.face * 360.0
+                enemy.vz = 140.0
+                for ang in (-0.28, 0.0, 0.28):
+                    self.projectiles.append(dict(
+                        owner=idx, x=enemy.x + enemy.face * 24, y=enemy.y, z=54.0,
+                        vx=enemy.face * math.cos(ang) * 440.0, vy=math.sin(ang) * 140.0,
+                        dmg=cfg["dmg"], color="#f5d76e", kind="feather", ttl=2.0,
+                    ))
+                if abs(dx) <= 185 and abs(dy) <= 75:
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 9, 340.0, 260.0, True, now)
+            return
+
+        if enemy.telegraph_until > now:
+            enemy.dx = enemy.dy = 0.0
+            return
+
+        flank = 1 if idx % 2 == 0 else -1
+        flank_y = ((idx // 2) - 0.5) * 32.0
+
+        if kind == "squirrel":
+            # Fast agile skitterer that leaps & pounces
+            tx = player.x + flank * 88.0
+            ty = min(GROUND_MAX_Y - 6, max(GROUND_MIN_Y + 6, player.y + flank_y))
+            enemy.dx = math.copysign(1.0, tx - enemy.x) if abs(tx - enemy.x) > 22 else 0.0
+            enemy.dy = math.copysign(1.0, ty - enemy.y) if abs(ty - enemy.y) > 14 else 0.0
+            if now >= enemy.special_cd and 110 < dist < 290 and enemy.z <= 1:
+                enemy.special_cd = now + 3.2
+                enemy.vz = 420.0
+                enemy.vx = math.copysign(320.0, dx)
+                enemy.action_until = now + 0.28
+                enemy.active_skill = "pounce"
+            enemy.attack = abs(dx) <= 112 and abs(dy) <= 44
+
+        elif kind == "chef":
+            # Aggressive wok brawler + circular Flame Burst
+            tx = player.x + flank * 95.0
+            ty = min(GROUND_MAX_Y - 6, max(GROUND_MIN_Y + 6, player.y + flank_y))
+            enemy.dx = math.copysign(1.0, tx - enemy.x) if abs(tx - enemy.x) > 24 else 0.0
+            enemy.dy = math.copysign(1.0, ty - enemy.y) if abs(ty - enemy.y) > 16 else 0.0
+            if now >= enemy.special_cd and dist < 175:
+                enemy.special_cd = now + 4.4
+                enemy.telegraph_until = now + 0.45
+                enemy.pending_special = "flame_burst"
+                return
+            enemy.attack = abs(dx) <= 120 and abs(dy) <= 48
+
+        elif kind == "scholar":
+            # Ranged kiter: fires Rune Bolts and teleports if cornered
+            if dist < 135 and now >= enemy.special_cd:
+                enemy.special_cd = now + 3.8
+                enemy.x = min(ARENA_MAX_X - 40, max(ARENA_MIN_X + 40, player.x + (-1 if player.x > 480 else 1) * 290.0))
+                enemy.y = min(GROUND_MAX_Y - 12, max(GROUND_MIN_Y + 12, player.y))
+                self.pending_events.append(dict(kind="blink", x=round(enemy.x, 1), y=round(enemy.y, 1), z=40.0, color="#7ca8ff"))
+                return
+            desired = 275.0
+            if abs(dx) < desired - 40:
+                enemy.dx = -math.copysign(1.0, dx)
+            elif abs(dx) > desired + 45:
+                enemy.dx = math.copysign(1.0, dx)
+            else:
+                enemy.dx = 0.0
+            enemy.dy = math.copysign(1.0, dy) if abs(dy) > 20 else 0.0
+            if now >= enemy.next_attack and abs(dy) <= 58:
+                enemy.next_attack = now + 2.1
+                enemy.action_until = now + 0.26
+                enemy.active_skill = "rune_bolt"
+                self.projectiles.append(dict(
+                    owner=idx, x=enemy.x + enemy.face * 26, y=enemy.y, z=56.0,
+                    vx=enemy.face * 370.0, vy=0.0, dmg=cfg["dmg"], color="#7ca8ff", kind="rune", ttl=2.4,
+                ))
+
+        elif kind == "swordsman":
+            # Precision duelist: stalks, occasionally guards, executes Iaido Dash-Slash
+            tx = player.x + flank * 115.0
+            ty = min(GROUND_MAX_Y - 6, max(GROUND_MIN_Y + 6, player.y + flank_y * 0.6))
+            enemy.dx = math.copysign(1.0, tx - enemy.x) if abs(tx - enemy.x) > 26 else 0.0
+            enemy.dy = math.copysign(1.0, ty - enemy.y) if abs(ty - enemy.y) > 16 else 0.0
+            if player.action_until > now and dist < 150 and (idx + int(now * 2)) % 3 == 0:
+                enemy.guard = True
+                enemy.dx = enemy.dy = 0.0
+                return
+            if now >= enemy.special_cd and 90 < abs(dx) < 220 and abs(dy) < 55:
+                enemy.special_cd = now + 4.0
+                enemy.telegraph_until = now + 0.36
+                enemy.pending_special = "iaido"
+                return
+            enemy.attack = abs(dx) <= 128 and abs(dy) <= 46
+
+        elif kind == "golem":
+            # Heavy crystal juggernaut + Crystal Quake AoE
+            tx = player.x + flank * 105.0
+            ty = min(GROUND_MAX_Y - 6, max(GROUND_MIN_Y + 6, player.y))
+            enemy.dx = math.copysign(1.0, tx - enemy.x) if abs(tx - enemy.x) > 28 else 0.0
+            enemy.dy = math.copysign(1.0, ty - enemy.y) if abs(ty - enemy.y) > 20 else 0.0
+            if now >= enemy.special_cd and dist < 195:
+                enemy.special_cd = now + 5.2
+                enemy.telegraph_until = now + 0.58
+                enemy.pending_special = "quake"
+                return
+            enemy.attack = abs(dx) <= 130 and abs(dy) <= 52
+
+        elif kind == "phoenix":
+            # Final boss: swoops, fires 3-way lightning feathers & thunder dive
+            tx = player.x + flank * 175.0
+            ty = min(GROUND_MAX_Y - 10, max(GROUND_MIN_Y + 10, player.y + math.sin(now * 2.2) * 42.0))
+            enemy.dx = math.copysign(1.0, tx - enemy.x) if abs(tx - enemy.x) > 30 else 0.0
+            enemy.dy = math.copysign(1.0, ty - enemy.y) if abs(ty - enemy.y) > 18 else 0.0
+            if now >= enemy.special_cd:
+                enemy.special_cd = now + 4.2
+                enemy.telegraph_until = now + 0.42
+                enemy.pending_special = "thunder_dive"
+                return
+            if now >= enemy.next_attack and dist > 140:
+                enemy.next_attack = now + 2.0
+                enemy.action_until = now + 0.26
+                enemy.active_skill = "feather"
+                self.projectiles.append(dict(
+                    owner=idx, x=enemy.x + enemy.face * 24, y=enemy.y, z=58.0,
+                    vx=enemy.face * 420.0, vy=max(-90.0, min(90.0, dy * 0.7)),
+                    dmg=cfg["dmg"], color="#f5d76e", kind="feather", ttl=2.2,
+                ))
+            enemy.attack = abs(dx) <= 132 and abs(dy) <= 50
+
     def step(self, now):
         if not self.started or self.winner is not None:
             return
-        if now < self.resume:
+        if now < self.resume or now < self.hitstop_until:
             return
 
-        # Solo AI for all living drones
+        # Solo AI for all living enemies
         if self.solo:
             player = self.players[0]
-            living = [p for p in self.players[1:] if p.hp > 0]
-            for idx, drone in enumerate(living):
-                # Give each drone a slight flanking target offset so they surround naturally
-                flank_side = 1 if idx % 2 == 0 else -1
-                flank_y = ((idx // 2) - 0.5) * 38.0
-                target_x = player.x + flank_side * 96.0
-                target_y = min(450.0, max(285.0, player.y + flank_y))
-                dx = target_x - drone.x
-                dy = target_y - drone.y
-                drone.dx = math.copysign(1.0, dx) if abs(dx) > 26 else 0.0
-                drone.dy = math.copysign(1.0, dy) if abs(dy) > 16 else 0.0
-                dist_x = abs(player.x - drone.x)
-                dist_y = abs(player.y - drone.y)
-                drone.attack = dist_x <= 118 and dist_y <= 44
-                drone.input_until = now + 1.0
+            for idx, enemy in enumerate(self.players[1:], start=1):
+                if enemy.hp <= 0 or now < enemy.hitstun_until:
+                    enemy.dx = enemy.dy = 0.0
+                    enemy.attack = enemy.guard = False
+                    continue
+                self._step_enemy_ai(enemy, idx, player, now)
 
-        # Movement, jump, dash, energy regen
+        # Movement, velocity physics, jump, dash, energy regen
         for fighter in self.players:
             if fighter.hp <= 0:
                 fighter.moving = False
@@ -172,43 +379,73 @@ class Room:
                 fighter.skill_req = None
 
             if fighter.socket is not None:
-                fighter.energy = min(fighter.max_energy, fighter.energy + 6.5 * STEP)
+                fighter.energy = min(fighter.max_energy, fighter.energy + 7.0 * STEP)
 
-            # Trigger jump
-            if fighter.jump_req and fighter.z <= 0.01:
-                fighter.vz = 470.0
-                fighter.jump_req = False
-
-            # Trigger dash
-            if fighter.dash_req and now >= fighter.next_dash:
-                fighter.dash_until = now + 0.22
-                fighter.next_dash = now + 0.65
-                fighter.dash_dir_x = fighter.dx if abs(fighter.dx) > 0.1 else float(fighter.face)
-                fighter.dash_dir_y = fighter.dy * 0.55
-                fighter.dash_req = False
+            stunned = now < fighter.hitstun_until
+            if not stunned:
+                if fighter.jump_req and fighter.z <= 0.01:
+                    fighter.vz = 475.0
+                    fighter.jump_req = False
+                if fighter.dash_req and now >= fighter.next_dash:
+                    fighter.dash_until = now + 0.22
+                    fighter.next_dash = now + 0.62
+                    fighter.dash_dir_x = fighter.dx if abs(fighter.dx) > 0.1 else float(fighter.face)
+                    fighter.dash_dir_y = fighter.dy * 0.55
+                    fighter.dash_req = False
 
             if fighter.dash_until > now:
-                fighter.x = min(910.0, max(50.0, fighter.x + fighter.dash_dir_x * 540.0 * STEP))
-                fighter.y = min(455.0, max(280.0, fighter.y + fighter.dash_dir_y * 320.0 * STEP))
+                fighter.x += fighter.dash_dir_x * 540.0 * STEP
+                fighter.y += fighter.dash_dir_y * 300.0 * STEP
                 fighter.moving = True
-            else:
-                speed = STAGES[self.stage][5] if fighter.socket is None else (105.0 if fighter.guard else 275.0)
-                fighter.x = min(910.0, max(50.0, fighter.x + fighter.dx * speed * STEP))
-                fighter.y = min(455.0, max(280.0, fighter.y + fighter.dy * speed * 0.66 * STEP))
+            elif not stunned:
+                enemy_cfg = ENEMIES.get(fighter.character)
+                speed = enemy_cfg["speed"] if enemy_cfg else (110.0 if fighter.guard else 280.0)
+                fighter.x += fighter.dx * speed * STEP
+                fighter.y += fighter.dy * speed * 0.62 * STEP
                 fighter.moving = abs(fighter.dx) > 0.05 or abs(fighter.dy) > 0.05
+            else:
+                fighter.moving = False
 
-            # Vertical physics
+            # Apply knockback velocity & friction
+            if abs(fighter.vx) > 2.0 or abs(fighter.vy) > 2.0:
+                fighter.x += fighter.vx * STEP
+                fighter.y += fighter.vy * STEP
+                damp = math.exp(-9.5 * STEP)
+                fighter.vx *= damp
+                fighter.vy *= damp
+            else:
+                fighter.vx = fighter.vy = 0.0
+
+            # Arena bounds + subtle wall bounce on hard knockback
+            if fighter.x < ARENA_MIN_X:
+                fighter.x = ARENA_MIN_X
+                if fighter.vx < -140:
+                    fighter.vx = -fighter.vx * 0.35
+                else:
+                    fighter.vx = 0.0
+            elif fighter.x > ARENA_MAX_X:
+                fighter.x = ARENA_MAX_X
+                if fighter.vx > 140:
+                    fighter.vx = -fighter.vx * 0.35
+                else:
+                    fighter.vx = 0.0
+            fighter.y = min(GROUND_MAX_Y, max(GROUND_MIN_Y, fighter.y))
+
+            # Vertical physics + subtle ground bounce on heavy fall
             if fighter.z > 0 or fighter.vz != 0:
                 fighter.z += fighter.vz * STEP
-                fighter.vz -= 1380.0 * STEP
+                fighter.vz -= 1420.0 * STEP
                 if fighter.z <= 0:
                     fighter.z = 0.0
-                    fighter.vz = 0.0
+                    if fighter.vz < -380 and stunned:
+                        fighter.vz = -fighter.vz * 0.25
+                    else:
+                        fighter.vz = 0.0
 
         # Facing updates
         if self.solo:
             player = self.players[0]
-            if abs(player.dx) > 0.12:
+            if abs(player.dx) > 0.12 and now >= player.hitstun_until:
                 player.face = 1 if player.dx > 0 else -1
             else:
                 living = [p for p in self.players[1:] if p.hp > 0]
@@ -216,74 +453,78 @@ class Room:
                     nearest = min(living, key=lambda d: math.hypot(d.x - player.x, d.y - player.y))
                     if abs(nearest.x - player.x) > 4:
                         player.face = 1 if nearest.x > player.x else -1
-            for drone in self.players[1:]:
-                if drone.hp > 0 and abs(player.x - drone.x) > 3:
-                    drone.face = 1 if player.x > drone.x else -1
+            for enemy in self.players[1:]:
+                if enemy.hp > 0 and now >= enemy.hitstun_until and abs(player.x - enemy.x) > 3:
+                    enemy.face = 1 if player.x > enemy.x else -1
         elif len(self.players) == 2:
             first, second = self.players
             if abs(first.x - second.x) > 2:
                 first.face = 1 if second.x > first.x else -1
                 second.face = -first.face
 
-        # Combat: skills & normal attacks
-        pending_damage = [0] * len(self.players)
-        pending_knock = [0.0] * len(self.players)
+        # Update projectiles & hit tests
+        next_proj = []
+        for proj in self.projectiles:
+            proj["x"] += proj["vx"] * STEP
+            proj["y"] += proj["vy"] * STEP
+            proj["ttl"] -= STEP
+            if proj["ttl"] <= 0 or not (ARENA_MIN_X - 40 <= proj["x"] <= ARENA_MAX_X + 40):
+                continue
+            hit = False
+            owner = self.players[proj["owner"]] if proj["owner"] < len(self.players) else None
+            if owner:
+                for opp in self._targets_for(proj["owner"]):
+                    if abs(proj["x"] - opp.x) <= 44 and abs(proj["y"] - opp.y) <= 36 and opp.z < 92:
+                        opp_idx = self.players.index(opp)
+                        self._apply_hit(owner, opp, opp_idx, proj["dmg"], 190.0, 90.0, False, now)
+                        hit = True
+                        break
+            if not hit:
+                next_proj.append(proj)
+        self.projectiles = next_proj
 
+        # Combat: player skills & normal attacks
         for slot, fighter in enumerate(self.players):
-            if fighter.hp <= 0 or fighter.guard:
+            if fighter.hp <= 0 or fighter.guard or now < fighter.hitstun_until:
                 continue
             targets = self._targets_for(slot)
 
-            # Skill execution
             if fighter.socket is not None and fighter.skill_req in SKILLS:
                 sk_name = fighter.skill_req
                 sk = SKILLS[sk_name]
-                if now >= fighter.cooldowns[sk_name] and fighter.energy >= sk["cost"] and now >= fighter.next_attack - 0.1:
+                if now >= fighter.cooldowns[sk_name] and fighter.energy >= sk["cost"] and now >= fighter.next_attack - 0.12:
                     fighter.energy -= sk["cost"]
                     fighter.cooldowns[sk_name] = now + sk["cd"]
                     fighter.next_attack = now + sk["duration"]
                     fighter.action_until = now + sk["duration"]
                     fighter.active_skill = sk_name
-                    fighter.x = min(910.0, max(50.0, fighter.x + fighter.face * sk["lunge"]))
+                    fighter.x = min(ARENA_MAX_X, max(ARENA_MIN_X, fighter.x + fighter.face * sk["lunge"]))
                     for opp in targets:
-                        if opp.dash_until > now:
-                            continue
                         dx = opp.x - fighter.x
-                        in_front = (sk_name != "skill1") or (dx * fighter.face >= -45)
+                        in_front = (sk_name != "skill1") or (dx * fighter.face >= -48)
                         if in_front and abs(dx) <= sk["reach"] and abs(opp.y - fighter.y) <= sk["yrange"]:
                             opp_idx = self.players.index(opp)
-                            dmg = max(2, sk["dmg"] // 4) if opp.guard else sk["dmg"]
-                            pending_damage[opp_idx] += dmg
-                            pending_knock[opp_idx] += math.copysign(sk["knock"], dx if abs(dx) > 1 else fighter.face)
+                            self._apply_hit(fighter, opp, opp_idx, sk["dmg"], sk["knock"], sk["lift"], True, now)
                 fighter.skill_req = None
                 continue
 
-            # Normal attack
             if fighter.attack and now >= fighter.next_attack:
-                fighter.next_attack = now + (1.28 if fighter.socket is None else 0.36)
-                fighter.action_until = now + 0.22
+                is_enemy = fighter.socket is None
+                fighter.next_attack = now + (1.22 if is_enemy else 0.34)
+                fighter.action_until = now + 0.21
                 fighter.active_skill = None
-                if fighter.socket is not None:
-                    fighter.x = min(910.0, max(50.0, fighter.x + fighter.face * 6.0))
-                hit_any = False
+                if not is_enemy:
+                    fighter.x = min(ARENA_MAX_X, max(ARENA_MIN_X, fighter.x + fighter.face * 10.0))
                 for opp in targets:
-                    if opp.dash_until > now or (fighter.socket is None and opp.z > 48):
+                    if is_enemy and opp.z > 55:
                         continue
-                    if abs(fighter.x - opp.x) <= 132 and abs(fighter.y - opp.y) <= 46:
+                    if abs(fighter.x - opp.x) <= 134 and abs(fighter.y - opp.y) <= 48:
                         opp_idx = self.players.index(opp)
-                        base = STAGES[self.stage][4] if fighter.socket is None else 18
-                        dmg = max(1, base // 4) if opp.guard else base
-                        pending_damage[opp_idx] += dmg
-                        pending_knock[opp_idx] += fighter.face * (4.0 if opp.guard else 6.0)
-                        hit_any = True
-                if hit_any and fighter.socket is not None:
-                    fighter.energy = min(fighter.max_energy, fighter.energy + 10.0)
-
-        for idx, (fighter, amount) in enumerate(zip(self.players, pending_damage)):
-            if amount > 0:
-                fighter.hp = max(0, fighter.hp - amount)
-                fighter.hit_until = now + 0.16
-                fighter.x = min(910.0, max(50.0, fighter.x + pending_knock[idx]))
+                        base = ENEMIES[fighter.character]["dmg"] if is_enemy else 18
+                        knock = 140.0 if is_enemy else 135.0
+                        lift = 0.0 if is_enemy else (190.0 if (fighter.combo + 1) % 3 == 0 else 0.0)
+                        heavy = not is_enemy and (fighter.combo + 1) % 3 == 0
+                        self._apply_hit(fighter, opp, opp_idx, base, knock, lift, heavy, now)
 
         # Win / stage progression checks
         if self.solo:
@@ -295,8 +536,8 @@ class Room:
                     self.winner = 0
                 else:
                     self.stage += 1
-                    player.hp = min(player.max_hp, player.hp + 60)
-                    player.energy = min(player.max_energy, player.energy + 35)
+                    player.hp = min(player.max_hp, player.hp + 70)
+                    player.energy = min(player.max_energy, player.energy + 45)
                     self.start_stage(now)
             return
 
@@ -308,9 +549,16 @@ class Room:
     async def publish(self, now):
         if not self.started or len(self.players) < 2:
             return
+        events = self.pending_events[:]
+        self.pending_events.clear()
         state = dict(
             type="state",
             fighters=[p.state(now) for p in self.players],
+            projectiles=[
+                dict(x=round(p["x"], 1), y=round(p["y"], 1), z=round(p["z"], 1), color=p["color"], kind=p["kind"])
+                for p in self.projectiles
+            ],
+            events=events,
             left=max(0, math.ceil(self.deadline - now)),
             winner=self.winner,
             stage=self.stage + 1 if self.solo else None,
@@ -318,7 +566,6 @@ class Room:
             stageKey=self.stage_key,
             stageName=STAGES[self.stage][0] if self.solo else STAGE_KEYS.get(self.stage_key, "清華大草坪"),
             briefing=now < self.resume,
-            enemyHp=STAGES[self.stage][3] if self.solo else 220,
             enemiesRemaining=sum(1 for p in self.players[1:] if p.hp > 0) if self.solo else None,
             enemiesTotal=len(self.players) - 1 if self.solo else None,
         )

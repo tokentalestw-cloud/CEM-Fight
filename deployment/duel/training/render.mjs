@@ -110,7 +110,7 @@ export class CameraController {
     this.maps={lawn,cafeteria,library,plum,materials,delta,rift:lawn,corridor:materials,reactor:delta};
     this.quality=2;this.viewport={width:960,height:500};
     this.damageBars=new Map();this.stageLight=new StageLight();
-    this.x=480;this.y=297;this.zoom=1;this.characterHeight=.35;
+    this.x=480;this.y=297;this.zoom=1;this.characterHeight=.30;
     new ResizeObserver(([entry])=>{this.viewport=entry.contentRect;this.resize();}).observe(canvas);
     this.animations={};
     this.gpuCanvas=document.createElement("canvas");
@@ -208,12 +208,13 @@ export class CameraController {
       this.stageLight.contact(ctx,x,y,z,f.slot===0);
       if(image.complete&&image.naturalWidth){
         const original=anim.idle.naturalHeight||840;
+        const depthScale=.88+Math.max(0,Math.min(1,(y-250)/220))*.2;
         const moving=f.state==="Walk"||f.state==="Run";
         const breathe=f.state==="Idle"?Math.sin(game.tick*.08+f.slot)*.018:0;
         const airStretch=z>8?.05:0;
         const strideBob=moving&&z<=1?Math.abs(Math.sin(f.walkPhase*Math.PI*.5))*4.5:0;
         const lunge=f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?7:0;
-        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*(1+breathe+airStretch);
+        const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*depthScale*(1+breathe+airStretch);
         const width=image.naturalWidth/image.naturalHeight*height*(1-breathe*.5-airStretch*.6);
         const anchor=anim.authored.placeholder?
           (image===anim.attack?anim.authored.attackFoot:anim.authored.idleFoot)/image.naturalWidth:
