@@ -69,7 +69,12 @@ export class EffectManager {
       const y=e.y-(e.z??0);
       ctx.globalAlpha=1-progress;ctx.strokeStyle=e.color;ctx.fillStyle=e.color;
       ctx.lineWidth=e.kind==="dust"?2:4;
-      if(e.amount) {
+      if(e.kind==="debris"){
+        for(let i=0;i<7;i++){
+          ctx.save();ctx.translate(e.x+(i-3)*progress*28,y-38*Math.sin(progress*Math.PI)+i*3);
+          ctx.rotate(progress*(i-3));ctx.fillRect(-4,-3,8,6);ctx.restore();
+        }
+      } else if(e.amount) {
         if(progress<.32){
           ctx.globalAlpha=(.32-progress)*1.5;ctx.fillStyle=e.kind==="block"?"#93e2ff":"#fff3d8";
           ctx.beginPath();ctx.ellipse(e.x,y,10+progress*44,9+progress*24,0,0,Math.PI*2);ctx.fill();
@@ -188,7 +193,17 @@ export class CameraController {
     ctx.fillStyle=`rgba(80,178,240,${.06+.04*Math.sin(game.tick/42)})`;
     ctx.beginPath();ctx.ellipse(480,134,96,73,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#09152152";ctx.fillRect(0,0,960,500);
-    for(const f of [...game.players].sort((x,y)=>x.y-y.y)){
+    for(const f of [...game.players,...game.props].sort((x,y)=>x.y-y.y)){
+      if(f.slot===undefined){
+        if(f.hp>0){
+          ctx.fillStyle="#070e16bb";ctx.fillRect(f.x-24,f.y-4,48,8);
+          ctx.fillStyle="#1e3445";ctx.fillRect(f.x-18,f.y-43,36,43);
+          ctx.strokeStyle=f.hp===28?"#598ca3":"#ed9265";ctx.lineWidth=2;
+          ctx.strokeRect(f.x-18,f.y-43,36,43);
+          ctx.fillStyle="#83d8ef";ctx.fillRect(f.x-11,f.y-33,22,3);
+        }
+        continue;
+      }
       const old=previous[f.slot]??f;
       const x=old.x+(f.x-old.x)*alpha,y=old.y+(f.y-old.y)*alpha,z=old.z+(f.z-old.z)*alpha;
       const anim=this.animations[f.id];

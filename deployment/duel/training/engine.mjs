@@ -266,6 +266,21 @@ export class GameLoop {
     this.mode=mode;this.level=config.level??"normal";this.tick=0;this.opponent="dummy";
     this.freeHealth=mode==="training";this.freeEnergy=mode==="training";
     this.events=[];this.projectiles=[];this.pending=[];this.result=null;
+    this.props=mode==="training"?[]:[{x:478,y:320,hp:28},{x:687,y:432,hp:28}];
+  }
+
+  // Plain tick state for replay comparison and future transport adapters.
+  snapshot() {
+    const fighters=this.players.map(f=>({
+      id:f.id,slot:f.slot,team:f.team,x:f.x,y:f.y,z:f.z,vx:f.vx,vy:f.vy,vz:f.vz,
+      face:f.face,state:f.state,age:f.age,hp:f.hp,energy:f.energy,guard:f.guard,
+      cooldown:{...f.cooldown},move:f.move?f.moveKey:null,combo:f.combo,
+      aura:f.aura,auraUntil:f.auraUntil,invul:f.invul,freeze:f.freeze
+    }));
+    const projectiles=this.projectiles.map(p=>({
+      owner:p.owner.slot,x:p.x,y:p.y,z:p.z,life:p.life,move:p.move.key
+    }));
+    return {tick:this.tick,mode:this.mode,fighters,projectiles,result:this.result};
   }
 
   step(input=neutral,remote) {
@@ -327,9 +342,18 @@ export class GameLoop {
           y:attacker.y,z:attacker.z+spec.height,radius:spec.radius,vx:attacker.face*spec.speed,
           life:spec.life,move:{...move,key:attacker.moveKey,damage:spec.damage}});
       }
+      const box=hitbox(attacker);
+      for(const [index,prop] of this.props.entries()){
+        const key=1000+pulse*10+index;
+        if(!box||prop.hp===0||attacker.contacts.has(key))continue;
+        if(!intersects(box,[prop.x-18,prop.x+18,prop.y-16,prop.y+16,0,62]))continue;
+        attacker.contacts.add(key);
+        prop.hp=Math.max(0,prop.hp-move.damage);
+        if(!prop.hp)this.events.push({kind:"debris",x:prop.x,y:prop.y,z:37,color:"#f0b869",power:5});
+      }
       for(const target of opponents(attacker)){
         const key=pulse*10+target.slot;
-        if(!attacker.contacts.has(key)&&contact(attacker,target,move,hitbox(attacker))) {
+        if(!attacker.contacts.has(key)&&contact(attacker,target,move,box)) {
           attacker.contacts.add(key);attacker.struck=true;
         }
       }
