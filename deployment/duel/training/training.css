@@ -128,3 +128,10 @@ html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;bac
 .training .keys{position:fixed;z-index:3;left:50%;bottom:max(2px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px #000}
 .training:has(#alpha-setup:not([hidden])) .keys{display:none}
 @media(pointer:fine){.training:not(.alpha-live):has(#battle:not([hidden])) main>header{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 18px)}.training:has(#battle:not([hidden])) .lab-settings{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 68px)}}
+
+/* Larger, easier-to-hit joystick & action buttons in training/Alpha too */
+.training #stick-zone{left:1%;bottom:max(2.5%,env(safe-area-inset-bottom));width:42%;height:56%}
+.training #stick{width:clamp(108px,24vh,156px)}
+.training .actions{right:1.5%;bottom:max(3%,env(safe-area-inset-bottom));gap:8px}
+.training .actions button{width:clamp(46px,12dvh,70px)}
+.training .actions .primary-attack{width:clamp(62px,16dvh,92px)}

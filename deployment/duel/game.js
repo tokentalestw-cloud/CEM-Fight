@@ -102,7 +102,7 @@ const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
 const skillButtons = actionButtons.filter(b => ["skill1", "skill2", "awaken"].includes(b.dataset.action));
 const input = new InputManager($("stick"), actionButtons);
 const savedJoystick = (() => { try { return localStorage.getItem("cem.alpha.joystick"); } catch { return null; } })();
-input.floating = savedJoystick === "float";
+input.floating = savedJoystick !== "fixed";
 $("stick-zone").classList.toggle("floating", input.floating);
 
 const canvas = $("arena");
@@ -353,7 +353,7 @@ setInterval(() => {
   };
   queuedDash = false; queuedJump = false; queuedSkill = null;
   socket.send(JSON.stringify(payload));
-}, 33);
+}, 22);
 
 // =========================================================================
 // 9-Character + 6-Enemy Signature Skill VFX System
@@ -602,16 +602,15 @@ function drawScene(t, dt) {
   const ox = (shake ? Math.cos(t * 88) * shake : 0) + shakeDirX;
   const oy = shake ? Math.sin(t * 72) * shake * 0.45 : 0;
 
-  // Full-bleed NTHU landmark background with gentle 2.5D parallax & punch-zoom
+  // Full-bleed NTHU landmark background (fill cleanly so buildings stay above the walk zone on every aspect ratio)
   const stageImg = stages[currentStageKey] || stages.lawn;
   if (stageImg?.complete && stageImg.naturalWidth) {
-    const cover = Math.max(w / stageImg.naturalWidth, h / stageImg.naturalHeight) * (1.04 + zoomPunch);
-    const dw = stageImg.naturalWidth * cover;
-    const dh = stageImg.naturalHeight * cover;
-    ctx.drawImage(stageImg, (w - dw) / 2 + camOffset * 0.65 + ox * 0.6, (h - dh) / 2 + oy * 0.6, dw, dh);
+    const padX = w * (0.02 + zoomPunch * 0.5);
+    const padY = h * (0.02 + zoomPunch * 0.5);
+    ctx.drawImage(stageImg, -padX + ox * 0.55, -padY + oy * 0.55, w + padX * 2, h + padY * 2);
     const grad = ctx.createLinearGradient(0, h * 0.58, 0, h);
     grad.addColorStop(0, "rgba(6,12,22,0)");
-    grad.addColorStop(1, "rgba(6,12,22,0.34)");
+    grad.addColorStop(1, "rgba(6,12,22,0.32)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, h * 0.58, w, h * 0.42);
   }
@@ -622,14 +621,15 @@ function drawScene(t, dt) {
     ctx.fillRect(0, 0, w, h);
   }
 
-  // Uniform aspect-preserving world transform — constant fighter size, zero distortion!
-  const worldScale = Math.min(w / 960, h / 500) * (1 + zoomPunch);
-  const offsetX = (w - 960 * worldScale) / 2 + camOffset;
-  const offsetY = h - 500 * worldScale;
+  // Edge-to-edge X/Y mapping so fighters reach 100% of left & right edges on any screen,
+  // while sprites keep uniform aspect ratio (un-stretched!) via `aspectFix`.
+  const sx = w / 960;
+  const sy = h / 500;
+  const aspectFix = sy / sx; // divides horizontal sprite scale so sprites are never stretched on wide screens!
 
   ctx.save();
-  ctx.translate(offsetX + ox, offsetY + oy);
-  ctx.scale(worldScale, worldScale);
+  ctx.translate(ox, oy);
+  ctx.scale(sx, sy);
 
   // Stage-matched ambient drifting particles
   ctx.save();
@@ -642,9 +642,9 @@ function drawScene(t, dt) {
     ctx.fillStyle = meta.mote;
     ctx.beginPath();
     if (meta.moteKind === "petal") {
-      ctx.ellipse(m.x + sway, m.y, m.r * 1.5, m.r * 0.7, t + m.ph, 0, Math.PI * 2);
+      ctx.ellipse(m.x + sway, m.y, m.r * 1.5 * aspectFix, m.r * 0.7, t + m.ph, 0, Math.PI * 2);
     } else {
-      ctx.arc(m.x + sway, m.y, m.r, 0, Math.PI * 2);
+      ctx.ellipse(m.x + sway, m.y, m.r * aspectFix, m.r, 0, 0, Math.PI * 2);
     }
     ctx.fill();
   }
@@ -654,16 +654,26 @@ function drawScene(t, dt) {
     const list = state.fighters.map((f, idx) => {
       let s = smooth.get(idx);
       if (!s || Math.hypot(f.x - s.x, f.y - s.y) > 260) {
-        s = {x: f.x, y: f.y, z: f.z || 0, walkPhase: 0, atkPhase: 0, hitTilt: 0};
+        s = {x: f.x, y: f.y, z: f.z || 0, walkPhase: 0, atkPhase: 0, hitTilt: 0, dustCd: 0};
         smooth.set(idx, s);
       }
-      const k = 1 - Math.exp(-24 * dt);
+      const k = 1 - Math.exp(-28 * dt);
       s.x += (f.x - s.x) * k;
       s.y += (f.y - s.y) * k;
       s.z += ((f.z || 0) - s.z) * k;
-      s.walkPhase = f.moving ? (s.walkPhase + dt * 11) % 4 : 0;
-      s.atkPhase = f.attack ? Math.min(1, s.atkPhase + dt * 11) : Math.max(0, s.atkPhase - dt * 13);
-      s.hitTilt = f.hit ? Math.min(1, s.hitTilt + dt * 18) : Math.max(0, s.hitTilt - dt * 9);
+      s.walkPhase = f.moving ? (s.walkPhase + dt * 11.5) % 4 : 0;
+      s.atkPhase = f.attack ? Math.min(1, s.atkPhase + dt * 12) : Math.max(0, s.atkPhase - dt * 14);
+      s.hitTilt = f.hit ? Math.min(1, s.hitTilt + dt * 20) : Math.max(0, s.hitTilt - dt * 10);
+      // Subtle footstep dust puffs when running on ground
+      s.dustCd -= dt;
+      if (f.moving && s.z <= 1 && s.dustCd <= 0 && particles.length < 70) {
+        s.dustCd = 0.16;
+        particles.push({
+          kind: "spark", x: s.x - f.facing * 10, y: s.y - 2,
+          vx: -f.facing * (25 + Math.random() * 25), vy: -18 - Math.random() * 18,
+          color: "rgba(220,232,245,0.55)", life: 0.22, max: 0.22, size: 4.5,
+        });
+      }
       return {f, idx, s};
     });
 
@@ -673,7 +683,6 @@ function drawScene(t, dt) {
       const profile = profiles.get(f.character);
       if (!profile) continue;
 
-      // CONSTANT character size (never grows/shrinks when moving vertically!)
       const hoverLift = profile.hover ? profile.hover + Math.sin(t * 3.6 + idx) * 6 : 0;
       const effZ = s.z + hoverLift;
 
@@ -688,14 +697,14 @@ function drawScene(t, dt) {
         if (frame?.complete && frame.naturalWidth) image = frame;
       }
 
-      // Dual-layer 3D grounding shadow (angled cast shadow + tight contact occlusion + ground bounce)
+      // Dual-layer 3D grounding shadow (zero ctx.filter -> 60fps butter smooth!)
       const shadowScale = Math.max(0.42, 1 - effZ / 290);
-      const baseRadius = (f.character === "golem" || f.character === "phoenix") ? 42 : (f.character === "squirrel" ? 25 : 32);
+      const baseRadius = ((f.character === "golem" || f.character === "phoenix") ? 42 : (f.character === "squirrel" ? 25 : 32)) * aspectFix;
       ctx.save();
       ctx.translate(s.x, s.y + 2);
       ctx.fillStyle = "rgba(4,8,16,0.34)";
       ctx.beginPath();
-      ctx.ellipse(meta.skew * 22 * shadowScale, 3, baseRadius * 1.24 * shadowScale, 9.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(meta.skew * 22 * shadowScale * aspectFix, 3, baseRadius * 1.24 * shadowScale, 9.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "rgba(3,6,12,0.60)";
       ctx.beginPath();
@@ -726,13 +735,13 @@ function drawScene(t, dt) {
       }
       ctx.restore();
 
-      // Fluid motion continuity + physical hit recoil (constant base size!)
+      // Fluid motion continuity + physical hit recoil (constant base size, zero ctx.filter!)
       const breathe = !f.moving && !f.attack && s.z <= 1 ? Math.sin(t * 3.5 + idx) * 0.015 : 0;
       const walkBob = f.moving && s.z <= 1 && !profile.hover ? Math.abs(Math.sin(s.walkPhase * Math.PI * 0.5)) * 4.8 : 0;
       const recoilLean = s.hitTilt * -0.22;
       const moveLean = f.dash ? 0.18 : f.attack ? 0.11 * s.atkPhase : f.moving ? 0.055 : 0;
       const lungeX = f.attack ? f.facing * (11 * Math.sin(s.atkPhase * Math.PI)) : 0;
-      const scaleX = 1 - breathe * 0.5 + (s.z > 8 ? -0.04 : 0) + s.hitTilt * 0.05;
+      const scaleX = (1 - breathe * 0.5 + (s.z > 8 ? -0.04 : 0) + s.hitTilt * 0.05) * aspectFix;
       const scaleY = 1 + breathe + (s.z > 8 ? 0.05 : 0) - s.hitTilt * 0.04;
 
       if (image?.complete && image.naturalWidth) {
@@ -746,7 +755,7 @@ function drawScene(t, dt) {
           ctx.save();
           ctx.globalAlpha = 0.28;
           ctx.translate(s.x - f.facing * 26, s.y - effZ - walkBob);
-          ctx.scale(f.facing, 1);
+          ctx.scale(f.facing * aspectFix, 1);
           ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
           ctx.restore();
         }
@@ -755,15 +764,14 @@ function drawScene(t, dt) {
         ctx.translate(s.x + lungeX, s.y - effZ - walkBob);
         ctx.scale(f.facing * scaleX, scaleY);
         ctx.transform(1, 0, -(moveLean + recoilLean), 1, 0, 0);
-        if (f.hit) {
-          ctx.filter = "brightness(1.85) contrast(1.1)";
-        } else if (f.telegraph) {
-          ctx.filter = `drop-shadow(0 0 10px ${profile.color || "#ff6a4a"}) brightness(1.18)`;
-        } else {
-          ctx.filter = `drop-shadow(${meta.skew * -6}px -2px 5px ${meta.rim}) contrast(1.03) saturate(1.04)`;
-        }
         if (f.hp <= 0) ctx.globalAlpha = 0.38;
         ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
+        // Fast GPU-accelerated hit-flash / telegraph highlight (zero software ctx.filter!)
+        if (f.hit || f.telegraph) {
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = f.hit ? 0.55 : 0.28;
+          ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
+        }
         ctx.restore();
       }
 
@@ -968,23 +976,9 @@ function drawHUD(dt) {
     ctx.restore();
   }
 
-  // Cinematic Stage Intro Banner / Victory-Defeat Summary Banner
+  // Victory / Defeat Summary Banner (no flashing intro banner on start)
   const logicalH = h / (w / 960);
-  if (state.briefing && state.winner === null) {
-    const by = logicalH * 0.42;
-    ctx.fillStyle = "rgba(5,12,24,0.82)";
-    ctx.fillRect(0, by - 34, 960, 74);
-    ctx.fillStyle = "#ff9b56";
-    ctx.fillRect(0, by - 34, 960, 3);
-    ctx.fillRect(0, by + 37, 960, 3);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffd6a8";
-    ctx.font = "700 13px monospace";
-    ctx.fillText(solo ? `STAGE ${state.stage} / ${state.totalStages ?? 6}` : "DUEL MATCH", 480, by - 10);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 30px system-ui";
-    ctx.fillText(state.stageName || "清華大草坪", 480, by + 24);
-  } else if (state.winner !== null) {
+  if (state.winner !== null) {
     const by = logicalH * 0.44;
     const won = solo ? state.winner === 0 : state.winner === slot;
     ctx.fillStyle = "rgba(5,12,24,0.86)";

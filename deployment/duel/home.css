@@ -90,14 +90,14 @@ a{color:inherit;text-decoration:none}
 .feature:hover .cta b,.feature:focus-visible .cta b{transform:translateX(4px)}
 
 /* ---------- character showcase ---------- */
-.team{position:relative;grid-column:2;grid-row:1;min-height:0;margin-left:-4%;pointer-events:none;animation:fade 1.1s .1s ease both}
-.team .ensemble{position:absolute;bottom:2%;left:52%;width:min(106%,740px);max-height:94%;object-fit:contain;object-position:bottom center;transform:translateX(-50%);
-  z-index:3;filter:drop-shadow(0 24px 32px #000c) drop-shadow(0 0 18px #ff9b5626);animation:float 7s ease-in-out infinite}
-.halo{position:absolute;left:52%;top:48%;width:min(70vh,92%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
-  background:radial-gradient(circle,#ff9b5629 0%,#ff9b5612 38%,transparent 66%);box-shadow:inset 0 0 0 1px #ffb98014}
-.halo::after{content:"";position:absolute;inset:14%;border-radius:50%;border:1px dashed #7fe3ff24;animation:spin 60s linear infinite}
-.floor{position:absolute;left:6%;right:4%;bottom:-1%;height:14%;z-index:1;border-radius:50%;
-  background:radial-gradient(50% 50% at 50% 50%,#ff9b5638,#7fe3ff14 45%,transparent 72%)}
+.team{position:relative;grid-column:2;grid-row:1;min-height:0;margin-left:2%;pointer-events:none;animation:fade 1.1s .1s ease both}
+.team .ensemble{position:absolute;bottom:4%;left:58%;width:min(104%,760px);max-height:90%;object-fit:contain;object-position:bottom right;transform:translateX(-50%);
+  z-index:3;filter:drop-shadow(0 20px 28px #000c);animation:float 7s ease-in-out infinite}
+.halo{position:absolute;left:58%;top:50%;width:min(68vh,88%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,#7fe3ff20 0%,#ff9b5614 42%,transparent 68%);box-shadow:inset 0 0 0 1px #a9c8ec14}
+.halo::after{content:"";position:absolute;inset:14%;border-radius:50%;border:1px dashed #7fe3ff22;animation:spin 60s linear infinite}
+.floor{position:absolute;left:12%;right:0;bottom:0;height:14%;z-index:1;border-radius:50%;
+  background:radial-gradient(50% 50% at 50% 50%,#ff9b5630,#7fe3ff18 45%,transparent 72%)}
 
 /* ---------- footer ---------- */
 .foot{display:flex;align-items:center;gap:clamp(14px,3vw,38px);padding-top:clamp(6px,1.4vh,12px);border-top:1px solid var(--line);

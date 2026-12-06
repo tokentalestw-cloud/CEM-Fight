@@ -15,12 +15,12 @@ PROJECT = Path(__file__).resolve().parents[1]
 PROFILES = {p["id"]: p for p in json.loads((PROJECT / "data/characters.json").read_text(encoding="utf-8"))}
 ROOMS = {}
 ROOM_CODE_DIGITS = 4
-STEP = 1 / 30
+STEP = 1 / 45
 
-GROUND_MIN_Y = 235.0
+GROUND_MIN_Y = 250.0
 GROUND_MAX_Y = 485.0
-ARENA_MIN_X = 30.0
-ARENA_MAX_X = 930.0
+ARENA_MIN_X = 18.0
+ARENA_MAX_X = 942.0
 
 # Substantial HP pools for tactical, satisfying fights
 CHARACTER_HP = {
@@ -153,7 +153,7 @@ class Room:
             enemies.append(enemy)
         self.players[1:] = enemies
         self.deadline = now + 150
-        self.resume = now + 1.1
+        self.resume = now
 
     def _targets_for(self, slot):
         if self.solo:
