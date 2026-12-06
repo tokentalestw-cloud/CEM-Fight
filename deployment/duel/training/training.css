@@ -102,3 +102,29 @@
   #alpha-profile li{padding:.06rem 0}
   #select-map{min-height:30px}
 }
+
+/* ===== Fixed full-viewport game layout: nothing scrolls, the arena fills the screen ===== */
+html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;background:#03070d}
+.training{position:fixed;inset:0;margin:0;overflow:hidden;background:#03070d}
+.training main{position:absolute;inset:0;width:100%;max-width:none;height:100%;margin:0;overflow:hidden;display:flex;flex-direction:column;
+  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.training main>header{flex:none}
+/* Alpha setup screens: header on top, the panel takes the remaining height and scrolls internally if needed. */
+#alpha-setup{flex:1 1 auto;min-height:0;height:auto;margin-top:6px;overscroll-behavior:contain}
+/* Battle: the arena covers the whole viewport (inset only by device notches). */
+.training .arena-frame{position:fixed;top:0;bottom:0;left:env(safe-area-inset-left);right:env(safe-area-inset-right);width:auto;height:auto;border-radius:0;z-index:1}
+.training .arena-frame canvas{border:0;border-radius:0}
+#touch{padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stick-zone{bottom:max(6%,env(safe-area-inset-bottom))}
+/* Training toolbar floats over the arena at the bottom centre, between the joystick and the action buttons. */
+.training:not(.alpha-live):has(#battle:not([hidden])) main>header{position:fixed;z-index:4;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:6px;margin:0;padding:4px 6px;border:1px solid #4f759399;border-radius:12px;background:#071322d9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);white-space:nowrap}
+.training:not(.alpha-live):has(#battle:not([hidden])) main>header h1{display:none}
+.training:not(.alpha-live):has(#battle:not([hidden])) main>header a{padding:.3rem .55rem;font-size:.8rem;text-decoration:none;border:1px solid #4f7593;border-radius:8px}
+.training:has(#battle:not([hidden])) .lab-settings{position:fixed;left:50%;top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 50px);transform:translateX(-50%);max-width:min(92vw,720px);max-height:calc(100% - 110px);overflow:auto;overscroll-behavior:contain}
+.training:has(#battle:not([hidden])) .lab-settings #settings{max-width:none}
+.alpha-live main>header{position:fixed;right:calc(max(2vw,env(safe-area-inset-right)) + 4px)}
+#lab-telemetry{position:fixed;z-index:3;top:calc(9vw + 8px);left:calc(env(safe-area-inset-left) + 12px)}
+.training .keys{position:fixed;z-index:3;left:50%;bottom:max(2px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px #000}
+.training:has(#alpha-setup:not([hidden])) .keys{display:none}
+@media(pointer:fine){.training:not(.alpha-live):has(#battle:not([hidden])) main>header{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 18px)}.training:has(#battle:not([hidden])) .lab-settings{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 68px)}}

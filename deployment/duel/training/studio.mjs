@@ -5,6 +5,11 @@ import {InputManager} from './input.mjs';
 import {AudioManager,CameraController,EffectManager} from './render.mjs';
 
 const $=id=>document.getElementById(id);
+// Keep the game viewport locked: block page pan/zoom gestures except inside scrollable panels.
+const scrollable=target=>target instanceof Element&&target.closest("#alpha-setup,.lab-settings");
+document.addEventListener("touchmove",event=>{if(event.touches.length>1||!scrollable(event.target))event.preventDefault();},{passive:false});
+for(const type of ["gesturestart","gesturechange"])document.addEventListener(type,event=>event.preventDefault(),{passive:false});
+addEventListener("scroll",()=>{if(scrollX||scrollY)scrollTo(0,0);});
 const buttons=[...document.querySelectorAll("[data-action]")];
 const skills = buttons.filter(button=>["skill1","skill2","awaken"].includes(button.dataset.action));
 const skillIcons={

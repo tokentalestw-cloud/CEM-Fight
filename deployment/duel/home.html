@@ -1,26 +1,45 @@
 <!doctype html>
 <html lang="zh-Hant"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060b15">
 <title>CEM FIGHT｜研究員作戰中心</title>
-<link rel="stylesheet" href="/duel/ui/style.css">
+<link rel="preload" as="image" href="/duel/art/rift-lab.webp">
+<link rel="stylesheet" href="/duel/ui/home.css">
 <script type="module" src="/duel/ui/orientation.js"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
 <link rel="manifest" href="/duel/ui/manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="CEM Fight">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head><body class="home">
-<main class="landing">
-<header class="site-head"><span class="brand">CEM / LAB</span></header>
-<section class="hero">
-<p class="kicker">研究員作戰中心</p>
-<h1>CEM <em>FIGHT</em></h1>
-<nav class="mode-list" aria-label="遊戲模式">
-<a class="mode" href="/alpha/"><span>Alpha 自由對戰</span><small>九位研究員 · 人機／組隊／混戰</small><b aria-hidden="true">↗</b></a>
-<a class="mode primary" href="/solo/"><span>單人闖關</span><small>三個關卡 · 對抗巡檢機</small><b aria-hidden="true">↗</b></a>
-<a class="mode" href="/duel/"><span>連線對戰</span><small>1 對 1 · 房號邀請</small><b aria-hidden="true">↗</b></a>
-<a class="mode" href="/characters/"><span>角色介紹</span><small>九位研究員 · 立繪與招式</small><b aria-hidden="true">↗</b></a>
-<a class="mode" href="/training/"><span>離線訓練場</span><small>九位研究員 · 技能與連段</small><b aria-hidden="true">↗</b></a>
+<div class="bg" aria-hidden="true"><div class="bg-art"></div><div class="bg-shade"></div><div class="bg-grid"></div><div class="bg-scan"></div><div class="bg-vignette"></div></div>
+<main class="shell">
+<header class="topbar">
+<a class="brand" href="/" aria-label="CEM LAB 首頁"><span class="brand-mark" aria-hidden="true"></span><span>CEM<i>/</i>LAB</span></a>
+<span class="badge"><span class="dot" aria-hidden="true"></span>ALPHA BUILD</span>
+</header>
+<section class="stage">
+<div class="intro">
+<p class="kicker"><span>研究員作戰中心</span><span class="en">RESEARCHER COMBAT CENTER</span></p>
+<h1 class="title"><span class="t-cem">CEM</span><span class="t-fight">FIGHT</span></h1>
+<p class="tagline">九位研究員・九種元素之力。選擇你的作戰方式。</p>
+<nav class="modes" aria-label="遊戲模式">
+<a class="mode feature" href="/solo/"><span class="idx">01</span><span class="txt"><strong>單人闖關</strong><small>三個關卡 · 對抗巡檢機</small></span><span class="cta">開始作戰<b aria-hidden="true">→</b></span></a>
+<div class="mode-grid">
+<a class="mode" href="/alpha/"><span class="idx">02</span><span class="txt"><strong>Alpha 自由對戰</strong><small>人機／組隊／混戰</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+<a class="mode" href="/duel/"><span class="idx">03</span><span class="txt"><strong>連線對戰</strong><small>1 對 1 · 房號邀請</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+<a class="mode" href="/training/"><span class="idx">04</span><span class="txt"><strong>離線訓練場</strong><small>技能與連段</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+<a class="mode" href="/characters/"><span class="idx">05</span><span class="txt"><strong>角色介紹</strong><small>立繪與招式</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+</div>
 </nav>
+</div>
+<div class="team" aria-hidden="true">
+<div class="halo"></div>
+<img class="side l" src="/duel/art/xiang_idle.png" alt="">
+<img class="side r" src="/duel/art/yun_idle.png" alt="">
+<img class="lead" src="/duel/art/fu_idle.png" alt="">
+<div class="floor"></div>
+</div>
 </section>
-<div class="hero-team" aria-hidden="true"><img src="/duel/art/xiang_idle.png" alt=""><img src="/duel/art/fu_idle.png" alt=""><img src="/duel/art/yun_idle.png" alt=""></div>
-</main></body></html>
+<footer class="foot"><span><b>09</b>研究員</span><span><b>03</b>關卡</span><span><b>1V1</b>連線對戰</span><span class="ver">CEM / LAB · OVERHAUL 2.0</span></footer>
+</main>
+</body></html>

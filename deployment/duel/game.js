@@ -1,4 +1,9 @@
 const $ = id => document.getElementById(id);
+// Keep the match viewport locked so touch controls never pan or zoom the page.
+const inMatch = () => !$("room")?.hidden;
+document.addEventListener("touchmove", event => { if (inMatch() || event.touches.length > 1) event.preventDefault(); }, {passive: false});
+for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, event => event.preventDefault(), {passive: false});
+addEventListener("scroll", () => { if (inMatch() && (scrollX || scrollY)) scrollTo(0, 0); });
 const profiles = new Map();
 const inputs = new Map();
 const keys = {ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right",ArrowUp:"up",w:"up",ArrowDown:"down",s:"down",j:"attack",k:"guard"};

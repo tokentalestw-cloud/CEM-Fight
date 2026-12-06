@@ -84,3 +84,20 @@ button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 12px
  .mode-list{gap:.28rem}
  .mode{padding-top:.22rem;padding-bottom:.22rem}
 }
+
+/* ===== Duel / solo: fixed viewport, match fills the whole screen ===== */
+html:has(body.fight){height:100%;overflow:hidden;overscroll-behavior:none}
+body.fight{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+.fight main{height:100%;overflow:auto;overscroll-behavior:contain}
+.fight:has(#room:not([hidden])){touch-action:none;background:#03070d}
+.fight:has(#room:not([hidden])) main{overflow:hidden}
+.fight:has(#room:not([hidden])) .site-head{display:none}
+.fight #room:not([hidden]){position:fixed;top:0;bottom:0;left:env(safe-area-inset-left);right:env(safe-area-inset-right);z-index:2;background:#03070d}
+.fight #room canvas{position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;border:0;object-fit:contain;background:#03070d}
+.fight #room>.row{position:absolute;z-index:3;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);gap:6px;padding:3px 6px;border:1px solid #4f759399;border-radius:10px;background:#071322d9;white-space:nowrap}
+.fight #room>.row strong{font-size:.82rem;padding:0 .3rem}
+.fight #room>.row button{min-height:32px;padding:.2rem .55rem;font-size:.8rem}
+.fight #controls{position:absolute;z-index:3;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));pointer-events:none}
+.fight #controls button{pointer-events:auto;background:#172c39cc}
+.fight #keys{position:absolute;z-index:3;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;white-space:nowrap;text-shadow:0 1px 3px #000}
+.fight:has(#room:not([hidden])) #status{position:fixed;z-index:3;top:calc(max(6px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);margin:0;padding:2px 10px;border-radius:8px;background:#071322b3;font-size:.8rem;white-space:nowrap;pointer-events:none}
