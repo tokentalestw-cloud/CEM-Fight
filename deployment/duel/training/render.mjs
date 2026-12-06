@@ -14,7 +14,15 @@ export class AnimationController {
     this.idle=sprite(id+"_idle.png");this.attack=sprite(id+"_action.png");
     this.authored=visuals[id];
     if(this.authored.placeholder){
-      this.walk=[];this.heights=new Map([[this.attack,138]]);this.anchors=new Map();this.skills=[];
+      this.idle=sprite(`anim/${id}_idle.webp`);
+      this.attack=sprite(`anim/${id}_atk1.webp`);
+      this.walk=Array.from({length:4},(_,i)=>sprite(`anim/${id}_walk${i}.webp`));
+      this.hurt=sprite(`anim/${id}_hurt.webp`);
+      this.upper=sprite(`anim/${id}_atk2.webp`);
+      this.cross=sprite(`anim/${id}_atk3.webp`);
+      this.guard=sprite(`anim/${id}_guard.webp`);
+      this.down=sprite(`anim/${id}_hurt.webp`);
+      this.heights=new Map();this.anchors=new Map();this.skills=[];
       return;
     }
     this.walk=Array.from({length:4},(_,i)=>sprite("train-"+id+"-walk"+i+".webp"));
@@ -33,7 +41,7 @@ export class AnimationController {
       [this.attack,id==="xiang"?253/785:262/587],[this.cross,id==="xiang"?.36:.5]]);
   }
   frame(f) {
-    const {pose}=choosePose(f,this.authored.placeholder);
+    const {pose}=choosePose(f,false);
     const [,skill,phase]=/^skill([1-3])-(wind|strike)$/.exec(pose)??[];
     const image=skill?this.skills[Number(skill)-1]?.[phase]:
       pose.startsWith("walk")?this.walk[+pose.slice(-1)]:this[pose];
@@ -216,9 +224,7 @@ export class CameraController {
         const lunge=f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?7:0;
         const height=(anim.heights.get(image)??(anim.walk.includes(image)?150:image.naturalHeight/original*166))*characterScale*stature*(1+breathe+airStretch);
         const width=image.naturalWidth/image.naturalHeight*height*(1-breathe*.5-airStretch*.6);
-        const anchor=anim.authored.placeholder?
-          (image===anim.attack?anim.authored.attackFoot:anim.authored.idleFoot)/image.naturalWidth:
-          (anim.anchors.get(image)??.5);
+        const anchor=anim.authored.placeholder?.5:(anim.anchors.get(image)??.5);
         const origin=-width*anchor;
         const flash=f.freeze&&disabledVisual(f.state)?.32:0;
         const opacity=f.hp===0&&anim.authored.placeholder?.42:1;
@@ -250,7 +256,6 @@ export class CameraController {
     }
     ctx.save();ctx.setTransform(matrix);
     for(const {f,x,y,z} of details){
-      if(["Guard","GuardHit"].includes(f.state)){ctx.strokeStyle="#72d6f1";ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+f.face*13,y-z-63,36,61,0,-1.2,1.2);ctx.stroke();}
       if(debug){
         if(debug.hurt) debugBox(ctx,hurtbox(f),"#6de8ff");
         if(debug.push) debugBox(ctx,pushbox(f),"#a4ff95");

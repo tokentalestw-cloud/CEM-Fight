@@ -145,6 +145,9 @@ const RESEARCHER_HEIGHT = {
   chi: 136, yun: 135, xuan: 134, wei: 133,    // 150幾公分
 };
 
+const RESEARCHER_POSES = ["idle","walk0","walk1","walk2","walk3","run0","run1","guard","jump","fall","hurt","skill","atk1","atk2","atk3"];
+const ENEMY_POSES = ["idle","walk0","walk1","walk2","walk3","attack","hurt","special"];
+
 try {
   const response = await fetch("/duel/characters");
   if (!response.ok) throw Error();
@@ -155,18 +158,16 @@ try {
     }
     profile.height = RESEARCHER_HEIGHT[profile.id] ?? 146;
     profile.portrait = loadImg(`/duel/art/${profile.id}_portrait.png`);
-    if (profile.id === "fu" || profile.id === "xiang") {
-      profile.walk = [0, 1, 2, 3].map(i => loadImg(`/duel/art/train-${profile.id}-walk${i}.webp`));
-      profile.guardImg = loadImg(`/duel/art/train-${profile.id}-guard.webp`);
-      profile.hurtImg = loadImg(`/duel/art/train-${profile.id}-hurt.webp`);
-    }
+    // Load all 15 articulated WebP frames (normalized 560px canvas, foot at y=552)
+    profile.anim = Object.fromEntries(RESEARCHER_POSES.map(p => [p, loadImg(`/duel/art/anim/${profile.id}_${p}.webp`)]));
     profiles.set(profile.id, profile);
   }
   for (const [id, meta] of Object.entries(ENEMY_META)) {
     const img = loadImg("/duel/art/" + meta.file);
+    const anim = Object.fromEntries(ENEMY_POSES.map(p => [p, loadImg(`/duel/art/anim/${id}_${p}.webp`)]));
     profiles.set(id, {
       id, name: meta.name, color: meta.color, height: meta.height, hover: meta.hover,
-      portrait: img, poses: {idle: {image: img}, action: {image: img}},
+      portrait: img, anim, poses: {idle: {image: img}, action: {image: img}},
     });
   }
 } catch {
@@ -264,6 +265,9 @@ function connect(type) {
               shake = Math.min(2.0, shake + 0.8);
               playSfx("guard");
             }
+          } else if (ev.kind === "evade") {
+            popups.push({x: ev.x, y: ev.y - (ev.z || 0) - 110, text: "閃避!", color: "#7ceeff", scale: 1.05, life: 0.55});
+            particles.push({kind: "ring", x: ev.x, y: ev.y - (ev.z || 0) - 48, color: "#7ceeff", life: 0.22, max: 0.22, radius: 48});
           } else if (ev.kind === "blink") {
             spawnCharacterSkillVfx("scholar", "blink", ev.x, ev.y, 20, 1, ev.color || "#7ca8ff");
           }
@@ -736,16 +740,27 @@ function drawScene(t, dt) {
       const hoverLift = profile.hover ? profile.hover + Math.sin(t * 3.6 + idx) * 6 : 0;
       const effZ = s.z + hoverLift;
 
-      const idle = profile.poses.idle;
-      let pose = idle;
-      let image = idle.image;
-      if (f.hit && profile.hurtImg?.complete) image = profile.hurtImg;
-      else if (f.attack) { pose = profile.poses.action; image = pose.image; }
-      else if (f.guard && profile.guardImg?.complete) image = profile.guardImg;
-      else if (f.moving && profile.walk) {
-        const frame = profile.walk[Math.floor(s.walkPhase) % 4];
-        if (frame?.complete && frame.naturalWidth) image = frame;
+      // Pick the exact articulated sprite frame from the character's 15-frame (or enemy's 8-frame) pack!
+      const anim = profile.anim;
+      let animKey = "idle";
+      if (f.hit) {
+        animKey = "hurt";
+      } else if (f.skill) {
+        animKey = anim?.skill ? "skill" : (anim?.special ? "special" : "attack");
+      } else if (f.attack) {
+        animKey = anim?.atk1 ? (["atk1", "atk2", "atk3"][s.comboStep % 3]) : "attack";
+      } else if (f.guard && anim?.guard) {
+        animKey = "guard";
+      } else if (s.z > 10 && anim?.jump) {
+        animKey = s.vzEst >= -20 ? "jump" : "fall";
+      } else if (f.dash && anim?.run0) {
+        animKey = (Math.floor(t * 16) % 2) ? "run1" : "run0";
+      } else if (f.moving) {
+        animKey = `walk${Math.floor(s.walkPhase) % 4}`;
       }
+      const animFrame = anim?.[animKey];
+      const useAnim = Boolean(animFrame?.complete && animFrame.naturalWidth);
+      const image = useAnim ? animFrame : (f.attack ? profile.poses.action.image : profile.poses.idle.image);
 
       // Dual-layer 3D grounding shadow (zero ctx.filter -> 60fps butter smooth!)
       const shadowScale = Math.max(0.42, 1 - effZ / 290);
@@ -888,8 +903,9 @@ function drawScene(t, dt) {
       const sculpted = getSculptedSprite(image, profile.color);
       if (sculpted) {
         const targetH = profile.height ?? 146;
-        const baseScale = targetH / (image.naturalHeight || 640);
-        const foot = (image === pose.image && pose.foot) ? pose.foot : [image.naturalWidth / 2, image.naturalHeight];
+        // Articulated anim/*.webp frames share a normalized 560px canvas (standing body=516px, feet at y=552)
+        const baseScale = useAnim ? (targetH / 516) : (targetH / (image.naturalHeight || 640));
+        const foot = useAnim ? [image.naturalWidth / 2, 552] : [image.naturalWidth / 2, image.naturalHeight];
         const drawW = image.naturalWidth * baseScale;
         const drawH = image.naturalHeight * baseScale;
 
@@ -946,17 +962,6 @@ function drawScene(t, dt) {
           ctx.arc(cx, cy, s.comboStep === 1 ? 58 : 50, f.facing > 0 ? a0 : Math.PI - a1, f.facing > 0 ? a1 : Math.PI - a0);
           ctx.stroke();
         }
-        ctx.restore();
-      }
-
-      if (f.guard) {
-        ctx.save();
-        ctx.strokeStyle = "#7cead8";
-        ctx.fillStyle = "rgba(124,234,216,0.14)";
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.ellipse(s.x + f.facing * 12, s.y - effZ - 62, 36, 56, 0, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
         ctx.restore();
       }
 

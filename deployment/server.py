@@ -80,6 +80,7 @@ class Fighter:
         self.active_skill = None
         self.action_until = self.next_attack = self.input_until = 0.0
         self.dash_until = self.next_dash = self.hit_until = self.hitstun_until = 0.0
+        self.jump_evade_until = 0.0
         self.special_cd = self.telegraph_until = 0.0
         self.pending_special = None
         self.dash_dir_x = self.dash_dir_y = 0.0
@@ -162,8 +163,13 @@ class Room:
             return [self.players[0]] if self.players[0].hp > 0 else []
         return [p for i, p in enumerate(self.players) if i != slot and p.hp > 0]
 
-    def _apply_hit(self, attacker, opp, opp_idx, dmg, knock, lift, heavy, now):
-        if opp.hp <= 0 or opp.dash_until > now:
+    def _apply_hit(self, attacker, opp, opp_idx, dmg, knock, lift, heavy, now, max_z=None):
+        if opp.hp <= 0:
+            return False
+        if opp.dash_until > now or opp.jump_evade_until > now or (max_z is not None and opp.z > max_z):
+            self.pending_events.append(dict(
+                kind="evade", x=round(opp.x, 1), y=round(opp.y, 1), z=round(opp.z, 1), target=opp_idx,
+            ))
             return False
         guarded = opp.guard and (attacker.x - opp.x) * opp.face >= -20
         actual = max(2, dmg // 4) if guarded else dmg
@@ -187,9 +193,9 @@ class Room:
             attacker.combo_until = now + 2.4
             attacker.energy = min(attacker.max_energy, attacker.energy + (12.0 if heavy else 9.0))
         if heavy and not guarded:
-            self.hitstop_until = max(self.hitstop_until, now + 0.065)
+            self.hitstop_until = max(self.hitstop_until, now + 0.055)
         elif not guarded:
-            self.hitstop_until = max(self.hitstop_until, now + 0.032)
+            self.hitstop_until = max(self.hitstop_until, now + 0.025)
         self.pending_events.append(dict(
             kind="guard" if guarded else "hit",
             x=round(opp.x, 1), y=round(opp.y, 1), z=round(opp.z, 1),
@@ -216,28 +222,28 @@ class Room:
             enemy.active_skill = sp
             if sp == "flame_burst":
                 enemy.vx += enemy.face * 180.0
-                if abs(dx) <= 175 and abs(dy) <= 78 and player.z < 70:
-                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 8, 360.0, 220.0, True, now)
+                if abs(dx) <= 175 and abs(dy) <= 78:
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 8, 340.0, 200.0, True, now, max_z=34.0)
             elif sp == "quake":
-                if abs(dx) <= 210 and abs(dy) <= 88 and player.z < 65:
-                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 10, 320.0, 380.0, True, now)
+                if abs(dx) <= 210 and abs(dy) <= 88:
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 10, 300.0, 360.0, True, now, max_z=32.0)
             elif sp == "iaido":
                 enemy.dash_until = now + 0.22
                 enemy.dash_dir_x = float(enemy.face)
                 enemy.dash_dir_y = 0.0
                 if abs(dx) <= 215 and abs(dy) <= 56:
-                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 7, 300.0, 140.0, True, now)
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 7, 290.0, 140.0, True, now, max_z=38.0)
             elif sp == "thunder_dive":
-                enemy.vx = enemy.face * 360.0
+                enemy.vx = enemy.face * 340.0
                 enemy.vz = 140.0
                 for ang in (-0.28, 0.0, 0.28):
                     self.projectiles.append(dict(
-                        owner=idx, x=enemy.x + enemy.face * 24, y=enemy.y, z=54.0,
-                        vx=enemy.face * math.cos(ang) * 440.0, vy=math.sin(ang) * 140.0,
+                        owner=idx, x=enemy.x + enemy.face * 24, y=enemy.y, z=36.0,
+                        vx=enemy.face * math.cos(ang) * 410.0, vy=math.sin(ang) * 130.0,
                         dmg=cfg["dmg"], color="#f5d76e", kind="feather", ttl=2.0,
                     ))
                 if abs(dx) <= 185 and abs(dy) <= 75:
-                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 9, 340.0, 260.0, True, now)
+                    self._apply_hit(enemy, player, 0, cfg["dmg"] + 9, 320.0, 240.0, True, now, max_z=52.0)
             return
 
         if enemy.telegraph_until > now:
@@ -384,11 +390,12 @@ class Room:
             stunned = now < fighter.hitstun_until
             if not stunned:
                 if fighter.jump_req and fighter.z <= 0.01:
-                    fighter.vz = 475.0
+                    fighter.vz = 595.0
+                    fighter.jump_evade_until = now + 0.20
                     fighter.jump_req = False
                 if fighter.dash_req and now >= fighter.next_dash:
-                    fighter.dash_until = now + 0.22
-                    fighter.next_dash = now + 0.62
+                    fighter.dash_until = now + 0.24
+                    fighter.next_dash = now + 0.60
                     fighter.dash_dir_x = fighter.dx if abs(fighter.dx) > 0.1 else float(fighter.face)
                     fighter.dash_dir_y = fighter.dy * 0.55
                     fighter.dash_req = False
@@ -399,7 +406,8 @@ class Room:
                 fighter.moving = True
             elif not stunned:
                 enemy_cfg = ENEMIES.get(fighter.character)
-                speed = enemy_cfg["speed"] if enemy_cfg else (110.0 if fighter.guard else 280.0)
+                air_boost = 1.16 if (fighter.socket is not None and fighter.z > 8) else 1.0
+                speed = (enemy_cfg["speed"] if enemy_cfg else (110.0 if fighter.guard else 285.0)) * air_boost
                 fighter.x += fighter.dx * speed * STEP
                 fighter.y += fighter.dy * speed * 0.62 * STEP
                 fighter.moving = abs(fighter.dx) > 0.05 or abs(fighter.dy) > 0.05
@@ -434,7 +442,7 @@ class Room:
             # Vertical physics + subtle ground bounce on heavy fall
             if fighter.z > 0 or fighter.vz != 0:
                 fighter.z += fighter.vz * STEP
-                fighter.vz -= 1420.0 * STEP
+                fighter.vz -= 1460.0 * STEP
                 if fighter.z <= 0:
                     fighter.z = 0.0
                     if fighter.vz < -380 and stunned:
@@ -462,7 +470,7 @@ class Room:
                 first.face = 1 if second.x > first.x else -1
                 second.face = -first.face
 
-        # Update projectiles & hit tests
+        # Update projectiles & hit tests (jumpable whenever opp.z > 54!)
         next_proj = []
         for proj in self.projectiles:
             proj["x"] += proj["vx"] * STEP
@@ -474,7 +482,9 @@ class Room:
             owner = self.players[proj["owner"]] if proj["owner"] < len(self.players) else None
             if owner:
                 for opp in self._targets_for(proj["owner"]):
-                    if abs(proj["x"] - opp.x) <= 44 and abs(proj["y"] - opp.y) <= 36 and opp.z < 92:
+                    if abs(proj["x"] - opp.x) <= 44 and abs(proj["y"] - opp.y) <= 36:
+                        if opp.z > 54 or opp.jump_evade_until > now or opp.dash_until > now:
+                            continue  # cleanly jumped / dashed over projectile!
                         opp_idx = self.players.index(opp)
                         self._apply_hit(owner, opp, opp_idx, proj["dmg"], 190.0, 90.0, False, now)
                         hit = True
@@ -483,7 +493,7 @@ class Room:
                 next_proj.append(proj)
         self.projectiles = next_proj
 
-        # Combat: player skills & normal attacks
+        # Combat: player skills & normal/aerial attacks
         for slot, fighter in enumerate(self.players):
             if fighter.hp <= 0 or fighter.guard or now < fighter.hitstun_until:
                 continue
@@ -510,21 +520,24 @@ class Room:
 
             if fighter.attack and now >= fighter.next_attack:
                 is_enemy = fighter.socket is None
+                air_atk = not is_enemy and fighter.z > 24
                 fighter.next_attack = now + (1.48 if is_enemy else 0.34)
-                fighter.action_until = now + 0.21
+                fighter.action_until = now + 0.22
                 fighter.active_skill = None
                 if not is_enemy:
-                    fighter.x = min(ARENA_MAX_X, max(ARENA_MIN_X, fighter.x + fighter.face * 10.0))
+                    fighter.x = min(ARENA_MAX_X, max(ARENA_MIN_X, fighter.x + fighter.face * (26.0 if air_atk else 10.0)))
+                    if air_atk:
+                        fighter.vz = min(fighter.vz, -240.0)
                 for opp in targets:
-                    if is_enemy and opp.z > 55:
-                        continue
-                    if abs(fighter.x - opp.x) <= 134 and abs(fighter.y - opp.y) <= 48:
+                    if abs(fighter.x - opp.x) <= (148 if air_atk else 134) and abs(fighter.y - opp.y) <= 48:
                         opp_idx = self.players.index(opp)
-                        base = ENEMIES[fighter.character]["dmg"] if is_enemy else 18
-                        knock = 140.0 if is_enemy else 135.0
-                        lift = 0.0 if is_enemy else (190.0 if (fighter.combo + 1) % 3 == 0 else 0.0)
-                        heavy = not is_enemy and (fighter.combo + 1) % 3 == 0
-                        self._apply_hit(fighter, opp, opp_idx, base, knock, lift, heavy, now)
+                        # Ground melee attacks cleanly miss jumping opponents (max_z=28)
+                        max_z = 28.0 if (is_enemy or (not air_atk and fighter.z <= 12)) else None
+                        base = ENEMIES[fighter.character]["dmg"] if is_enemy else (24 if air_atk else 18)
+                        knock = 140.0 if is_enemy else (210.0 if air_atk else 135.0)
+                        lift = 0.0 if is_enemy else (220.0 if (air_atk or (fighter.combo + 1) % 3 == 0) else 0.0)
+                        heavy = not is_enemy and (air_atk or (fighter.combo + 1) % 3 == 0)
+                        self._apply_hit(fighter, opp, opp_idx, base, knock, lift, heavy, now, max_z=max_z)
 
         # Win / stage progression checks
         if self.solo:
