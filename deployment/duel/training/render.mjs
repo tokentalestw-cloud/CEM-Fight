@@ -85,10 +85,15 @@ export class AudioManager {
   }
 }
 
-const bar=(ctx,x,y,value,color,width)=>{
-  ctx.fillStyle="#141d2c";ctx.fillRect(x,y,width,10);
-  ctx.fillStyle=color;ctx.fillRect(x,y,width*value/100,10);
-};
+function bar(ctx,x,y,value,color,width,height=8){
+  const bevel=(size)=>{
+    if(size<=0)return;
+    ctx.beginPath();ctx.moveTo(x+6,y);ctx.lineTo(x+size+6,y);ctx.lineTo(x+size,y+height);
+    ctx.lineTo(x,y+height);ctx.closePath();ctx.fill();
+  };
+  ctx.fillStyle="#102236";bevel(width);
+  ctx.fillStyle=color;bevel(Math.max(0,Math.min(100,value))*width/100);
+}
 function debugBox(ctx,box,color){
   if(!box)return;
   ctx.strokeStyle=color;ctx.lineWidth=1.5;
@@ -234,9 +239,18 @@ export class CameraController {
     }
     effects.draw(ctx,delta); ctx.restore();
     ctx.save();ctx.scale(w/960,w/960);
+    const compact=game.players.length>2;
+    const time=(game.tick/60)|0;
+    ctx.fillStyle="#061324e8";ctx.fillRect(441,7,78,29);
+    ctx.fillStyle="#b6e7ff";ctx.textAlign="center";ctx.font="700 18px monospace";
+    ctx.fillText(`${Math.floor(time/60)}:${String(time%60).padStart(2,"0")}`,480,27);
+    ctx.textAlign="start";
     for(const [index,f] of game.players.entries()){
-      const x=game.players.length>2?index*236+10:index?665:35;
-      const wide=game.players.length>2?171:225;
+      const x=compact?[15,230,522,738][index]:index?648:30;
+      const wide=compact?146:248;
+      ctx.fillStyle="#071321dc";ctx.fillRect(x-4,9,wide+49,70);
+      ctx.fillStyle=index===0?"#73d5fd":f.team===0?"#8ce9c1":"#9096af";
+      ctx.fillRect(x-4,9,2,70);
       const portrait=this.portraits[f.id];
       if(portrait.complete&&portrait.naturalWidth)ctx.drawImage(portrait,x,12,35,47);
       const pos=x+38;
@@ -247,14 +261,16 @@ export class CameraController {
       const previousHp=this.damageBars.get(f)??hp;
       const trail=Math.max(hp,previousHp-delta*42);
       this.damageBars.set(f,trail);
-      bar(ctx,pos,34,trail,"#f7bf72",wide);
-      if(hp>0){ctx.fillStyle=profiles[f.id].color;ctx.fillRect(pos,34,wide*hp/100,10);}
-      bar(ctx,pos,49,100*f.energy/f.maxEnergy,"#68c4ff",wide*.86);
-      bar(ctx,pos,63,f.guard,"#a6f68a",wide*.71);
+      bar(ctx,pos,34,trail,"#ffb55d",wide);
+      bar(ctx,pos,34,hp,hp<28?"#ff706d":profiles[f.id].color,wide);
+      bar(ctx,pos,48,100*f.energy/f.maxEnergy,"#67cdfd",wide*.87,5);
+      bar(ctx,pos,59,f.guard,"#a6ec9e",wide*.71,4);
+      ctx.fillStyle="#dbeeff";ctx.font=compact?"bold 10px monospace":"bold 12px monospace";
+      ctx.fillText(`HP ${Math.ceil(f.hp)}   EN ${Math.floor(f.energy)}   ◈ ${Math.floor(f.guard)}`,pos,74);
       if(debug){ctx.font="12px monospace";ctx.fillText(`${Math.round(1/Math.max(delta,.001))} FPS · ${game.tick} ticks`,pos,92);}
     }
     if(game.comboNotice){ctx.font="bold 15px system-ui";ctx.fillStyle="#abbcdc";ctx.fillText("連擊中斷",36,135);}
-    if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140);}
+    if(a.combo>1){ctx.fillStyle="#fdcb90";ctx.font="bold 28px system-ui";ctx.fillText(`${a.combo} 連擊`,36,140); ctx.font="bold 14px system-ui";ctx.fillText(`${game.displayDamage??0} 累積傷害`,39,162);}
     if(a.state==="Victory"||a.state==="Dead"){
       ctx.font="bold 35px system-ui";ctx.fillStyle="#f6d2a8";ctx.textAlign="center";
       ctx.fillText(a.state==="Victory"?"勝利":"敗北",480,155);ctx.textAlign="start";

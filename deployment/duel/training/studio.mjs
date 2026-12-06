@@ -24,7 +24,7 @@ const roster=Object.keys(profiles).sort((a,b)=>visuals[a].number.localeCompare(v
 for(const id of roster)$("character").append(new Option(visuals[id].number+" "+profiles[id].name,id));
 $("character").value="xiang";
 let game,effects,previous,previousTime=0,stats,config={},paused=false,loading=false,started=false;
-let selection="xiang",mode="versus",stage="mode",stamp=0;
+let selection="xiang",mode="versus",stage="mode",stamp=0,previewToken=0;
 function reset(){
   game=new GameLoop($("character").value,config);
   game.map=config.map??"rift";
@@ -38,7 +38,7 @@ function reset(){
 for(const id of ["character","opponent"]) $(id).addEventListener("change",()=>{$(id).blur();if(!alphaMode)reset();});
 for(const id of ["health","energy","debug",...debugBoxes.map(key=>"show-"+key)]) $(id).addEventListener("change",()=>$(id).blur());
 $("reset").onclick=()=>{$("reset").blur();if(!alphaMode)reset();};
-const preferences=["quality","opacity","sound","haptics","music"];
+const preferences=["quality","opacity","sound","haptics","music","joystick"];
 for(const id of preferences){
   const control=$(id),checkbox=control.type==="checkbox";
   try{
@@ -52,6 +52,8 @@ for(const id of preferences){
     try{localStorage.setItem("cem.alpha."+id,checkbox?control.checked:control.value);}catch{}
   });
 }
+const joystick=()=>{input.floating=$("joystick").value==="float";$("stick-zone").classList.toggle("floating",input.floating);};
+$("joystick").addEventListener("change",joystick);joystick();
 const quality=()=>camera.setQuality(+$("quality").value);
 const opacity=()=>$("touch").style.setProperty("--touch-opacity",+$("opacity").value/100);
 $("quality").addEventListener("change",quality);quality();
@@ -71,7 +73,7 @@ function panel(message,{resume=false,retry=false,exit=false}={}){
   $("resume").hidden=!resume;$("retry").hidden=!retry;$("exit-match").hidden=!exit;
 }
 function navigate(next){
-  stage=next;
+  stage=next;previewToken++;
   $("setup-title").textContent={mode:"選擇對戰模式",roster:"選擇研究員",map:"選擇場地"}[next];
   $("alpha-modes").hidden=next!=="mode";$("alpha-roster").hidden=next!=="roster";$("alpha-maps").hidden=next!=="map";
   $("setup-back").hidden=next==="mode";
@@ -80,10 +82,38 @@ function showProfile(id){
   selection=id;const p=profiles[id],area=$("alpha-profile");
   const difficulty={fu:"中",sheng:"易",xiang:"中",qi:"難",xuan:"中",chi:"難",min:"難",wei:"中",yun:"難"}[id];
   area.replaceChildren();
+  const preview=document.createElement("figure"),art=document.createElement("img"),caption=document.createElement("figcaption");
+  art.src="/duel/art/"+id+"_idle.png";art.alt=p.name+"全身原畫";
+  caption.textContent=visuals[id].number+"  /  "+p.role;
+  preview.append(art,caption);preview.className="alpha-figure";area.append(preview);
+  const bars=document.createElement("div");bars.className="alpha-stats";
+  for(const [label,value,max] of [["生命",p.hp,150],["能量",p.mp,150],["移速",p.speed,320]]){
+    const row=document.createElement("label"),meter=document.createElement("meter");
+    meter.max=max;meter.value=value;row.append(label+" "+value,meter);bars.append(row);
+  }
   const title=document.createElement("h3");title.textContent=p.name+" · "+p.role;area.append(title);
-  const stats=document.createElement("p");stats.textContent=`難度 ${difficulty} · HP ${p.hp} · EN ${p.mp} · 速度 ${p.speed} · 重量 ${p.mass}`;area.append(stats);
+  const stats=document.createElement("p");stats.textContent=`難度 ${difficulty} · HP ${p.hp} · EN ${p.mp} · 速度 ${p.speed} · 重量 ${p.mass}`;area.append(stats,bars);
   const list=document.createElement("ul");
-  p.labels.forEach((label,i)=>{const li=document.createElement("li");li.textContent=label+" — "+p.skills[i];list.append(li);});
+  p.labels.forEach((label,i)=>{
+    const li=document.createElement("li"),button=document.createElement("button");
+    const key=["skill1","skill2","awaken"][i],m=p.moves[key];
+    button.type="button";
+    button.textContent=(skillIcons[m.tag]?.[i]??"✦")+" "+label;
+    button.setAttribute("aria-label","預覽"+label);
+    button.onclick=()=>{
+      const controller=camera.animation(id),ticket=++previewToken,start=performance.now();
+      function previewFrame(now){
+        if(ticket!==previewToken||selection!==id||stage!=="roster")return;
+        const age=Math.floor((now-start)/16.667);
+        if(age>=m.end){art.src=controller.idle.src;return;}
+        const img=controller.frame({id,state:"Skill"+(i+1),age,move:m,moveKey:key});
+        if(art.src!==img.src)art.src=img.src;
+        requestAnimationFrame(previewFrame);
+      }
+      requestAnimationFrame(previewFrame);
+    };
+    li.append(button,document.createTextNode(" "+p.skills[i]));list.append(li);
+  });
   const passive=document.createElement("li");passive.textContent=p.passive[1]+" — "+p.passive[2];list.append(passive);area.append(list);
   area.style.setProperty("--accent",p.color);
   if(visuals[id].placeholder){const note=document.createElement("small");note.textContent="部分動作使用原畫暫用格";area.append(note);}
@@ -200,6 +230,7 @@ function render(now){
         `｜輸入 ${stats.inputs.join(" · ")}`;
     }
   }
+  game.displayDamage=stats.damage;
   game.comboNotice=game.tick-stats.comboEnd<45;
   if(active) camera.draw(game,previous,alpha,Math.min(.05,(now-previousTime)/1000),options,effects);
   previousTime=now;

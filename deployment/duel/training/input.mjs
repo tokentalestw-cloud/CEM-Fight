@@ -10,10 +10,12 @@ export class InputManager {
     this.pressed=new Set();
     this.stick=stick;
     this.finger=null;
+    const zone=stick.parentElement;
     const releaseStick=id=>{
       if(this.finger!==id) return;
       this.finger=null;
       this.axis={x:0,y:0};
+      stick.style.removeProperty("--left");stick.style.removeProperty("--top");
       stick.style.setProperty("--x","0px");stick.style.setProperty("--y","0px");
     };
     const move=event=>{
@@ -26,14 +28,21 @@ export class InputManager {
       stick.style.setProperty("--x",this.axis.x*radius+"px");
       stick.style.setProperty("--y",this.axis.y*radius+"px");
     };
-    stick.addEventListener("pointerdown",event=>{
+    zone.addEventListener("pointerdown",event=>{
       if(this.finger!==null) return;
-      event.preventDefault(); this.finger=event.pointerId;
-      stick.setPointerCapture(event.pointerId);move(event);
+      if(event.target!==stick&&!stick.contains(event.target)&&!this.floating)return;
+      event.preventDefault();this.finger=event.pointerId;
+      if(this.floating){
+        const r=zone.getBoundingClientRect(),half=stick.offsetWidth/2;
+        const clamp=(n,max)=>Math.max(0,Math.min(max-2*half,n-half));
+        stick.style.setProperty("--left",clamp(event.clientX-r.left,r.width)+"px");
+        stick.style.setProperty("--top",clamp(event.clientY-r.top,r.height)+"px");
+      }
+      zone.setPointerCapture(event.pointerId);move(event);
     });
-    stick.addEventListener("pointermove",move);
+    zone.addEventListener("pointermove",move);
     for(const event of ["pointerup","pointercancel","lostpointercapture"]) {
-      stick.addEventListener(event,pointer=>releaseStick(pointer.pointerId));
+      zone.addEventListener(event,pointer=>releaseStick(pointer.pointerId));
     }
     for(const button of buttons) {
       const action=button.dataset.action;

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head><body class="training"><main>
 <header><a href="/">返回首頁</a><h1 id="arena-title">離線訓練場</h1>
-<select id="character" aria-label="研究員"></select><button id="pause" hidden>暫停</button></header>
+<select id="character" aria-label="研究員"></select><button id="pause" aria-label="暫停" hidden>Ⅱ</button></header>
 <details class="lab-settings"><summary>訓練設定</summary><section id="settings" aria-label="訓練設定">
 <select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="guard">自動防禦</option><option value="random">隨機防禦</option><option value="attack">自動攻擊</option><option value="counter">受擊後反擊</option><option value="cpu">電腦對手</option></select>
 <label><input id="health" type="checkbox" checked>無限血量</label>
@@ -20,6 +20,7 @@
 <button id="reset">重置</button>
 <label><input id="sound" type="checkbox" checked>音效</label><label><input id="music" type="checkbox" checked>音樂</label><label><input id="haptics" type="checkbox">震動</label>
 <label>畫質<select id="quality"><option value="2">高</option><option value="1.4">中</option><option value="1">低</option></select></label>
+<label>搖桿<select id="joystick"><option value="fixed">固定</option><option value="float">浮動</option></select></label>
 <label>按鈕透明度<input id="opacity" type="range" min="40" max="100" value="100"></label>
 <div id="debug-options" hidden>
 <label><input id="show-hit" type="checkbox" checked>Hitbox</label>
@@ -33,7 +34,7 @@
 <button data-mode="versus">1v1 人機對戰</button><button data-mode="teams">2v2 組隊</button><button data-mode="free">四人混戰</button>
 <label>AI 難度<select id="difficulty"><option value="easy">簡單</option><option value="normal" selected>普通</option><option value="hard">困難</option></select></label>
 </div>
-<div id="alpha-roster" hidden><div id="alpha-cards" class="alpha-cards"></div><section id="alpha-profile" aria-live="polite"></section><button id="select-map">選擇場地</button></div>
+<div id="alpha-roster" hidden><div id="alpha-cards" class="alpha-cards"></div><section id="alpha-profile" aria-live="polite"></section><button id="select-map">確認研究員　→</button></div>
 <div id="alpha-maps" class="alpha-options" hidden>
 <button data-map="rift"><img src="/duel/art/rift-lab.webp" alt="">裂隙實驗室</button>
 <button data-map="corridor"><img src="/duel/art/research-corridor.webp" alt="">巡檢通道</button>
@@ -43,7 +44,7 @@
 <section id="battle" class="arena-frame">
 <canvas id="canvas" width="960" height="500" aria-label="訓練場及戰鬥狀態"></canvas>
 <div id="touch">
-<button id="stick" aria-label="虛擬搖桿"><span></span></button>
+<div id="stick-zone"><button id="stick" aria-label="虛擬搖桿"><span></span></button></div>
 <div class="actions">
 <button data-action="dash">閃避</button><button data-action="guard">防禦</button><button data-action="jump">跳躍</button>
 <button data-action="skill1"><span aria-hidden="true">➤</span><b>技能 1</b><small></small></button>
