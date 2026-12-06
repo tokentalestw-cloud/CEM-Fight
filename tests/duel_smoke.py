@@ -8,7 +8,7 @@ BASE = os.getenv("CEM_TEST_URL", "http://localhost:3000")
 
 
 async def receive(client, match):
-    async with asyncio.timeout(12):
+    async with asyncio.timeout(25):
         while True:
             event = await client.receive_json()
             if match(event):
@@ -38,8 +38,8 @@ async def run():
             guard = asyncio.create_task(hold(second, guard=True))
             attack = asyncio.create_task(hold(first, x=1, attack=True))
             try:
-                block = await receive(first, lambda e: e["type"] == "state" and e["fighters"][1]["hp"] < 230)
-                assert block["fighters"][1]["hp"] == 226
+                block = await receive(first, lambda e: e["type"] == "state" and e["fighters"][1]["hp"] < 480)
+                assert block["fighters"][1]["hp"] == 476
                 attack.cancel()
                 attack = asyncio.create_task(hold(first, attack=True))
                 guard.cancel()

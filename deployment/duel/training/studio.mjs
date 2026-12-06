@@ -93,7 +93,7 @@ function showProfile(id){
   caption.textContent=visuals[id].number+"  /  "+p.role;
   preview.append(art,caption);preview.className="alpha-figure";area.append(preview);
   const bars=document.createElement("div");bars.className="alpha-stats";
-  for(const [label,value,max] of [["生命",p.hp,320],["能量",p.mp,150],["移速",p.speed,320]]){
+  for(const [label,value,max] of [["生命",p.hp,600],["能量",p.mp,150],["移速",p.speed,320]]){
     const row=document.createElement("label"),meter=document.createElement("meter");
     meter.max=max;meter.value=value;row.append(label+" "+value,meter);bars.append(row);
   }

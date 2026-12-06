@@ -17,25 +17,25 @@ ROOMS = {}
 ROOM_CODE_DIGITS = 4
 STEP = 1 / 30
 
-GROUND_MIN_Y = 328.0
-GROUND_MAX_Y = 468.0
+GROUND_MIN_Y = 342.0
+GROUND_MAX_Y = 462.0
 ARENA_MIN_X = 55.0
 ARENA_MAX_X = 905.0
 
-# Character max HP (~2.2x boost)
+# Substantial HP pools for tactical, satisfying fights
 CHARACTER_HP = {
-    "fu": 220, "xiang": 220, "sheng": 300, "qi": 210, "xuan": 225,
-    "chi": 220, "min": 200, "wei": 195, "yun": 230,
+    "fu": 460, "xiang": 460, "sheng": 580, "qi": 430, "xuan": 470,
+    "chi": 460, "min": 420, "wei": 410, "yun": 480,
 }
 
-# Six distinct non-mechanical NTHU campus fantasy enemies & bosses
+# Six distinct non-mechanical NTHU campus fantasy enemies & bosses (measured speeds, rich HP)
 ENEMIES = {
-    "squirrel": dict(name="靈尾松鼠精", hp=85, dmg=9, speed=215.0, mass=0.75, color="#5ce8ff"),
-    "chef": dict(name="爆焰麵攤掌廚", hp=135, dmg=14, speed=150.0, mass=1.18, color="#ff8a3d"),
-    "scholar": dict(name="禁書幽靈學者", hp=115, dmg=13, speed=140.0, mass=0.85, color="#7ca8ff"),
-    "swordsman": dict(name="寒梅劍客", hp=145, dmg=15, speed=190.0, mass=0.95, color="#ff7ca3"),
-    "golem": dict(name="晶核巨像", hp=210, dmg=20, speed=112.0, mass=1.85, color="#c47aff"),
-    "phoenix": dict(name="紫電鳳凰", hp=290, dmg=18, speed=175.0, mass=1.25, color="#e39eff"),
+    "squirrel": dict(name="靈尾松鼠精", hp=210, dmg=10, speed=138.0, mass=0.75, color="#5ce8ff"),
+    "chef": dict(name="爆焰麵攤掌廚", hp=340, dmg=14, speed=96.0, mass=1.18, color="#ff8a3d"),
+    "scholar": dict(name="禁書幽靈學者", hp=290, dmg=13, speed=90.0, mass=0.85, color="#7ca8ff"),
+    "swordsman": dict(name="寒梅劍客", hp=360, dmg=15, speed=122.0, mass=0.95, color="#ff7ca3"),
+    "golem": dict(name="晶核巨像", hp=540, dmg=19, speed=74.0, mass=1.85, color="#c47aff"),
+    "phoenix": dict(name="紫電鳳凰", hp=780, dmg=18, speed=114.0, mass=1.25, color="#e39eff"),
 }
 
 # Six iconic NTHU landmarks with themed multi-enemy squads
@@ -152,8 +152,8 @@ class Room:
             enemy.special_cd = now + 2.6 + i * 0.7
             enemies.append(enemy)
         self.players[1:] = enemies
-        self.deadline = now + 95
-        self.resume = now + 0.9
+        self.deadline = now + 150
+        self.resume = now + 1.1
 
     def _targets_for(self, slot):
         if self.solo:
@@ -510,7 +510,7 @@ class Room:
 
             if fighter.attack and now >= fighter.next_attack:
                 is_enemy = fighter.socket is None
-                fighter.next_attack = now + (1.22 if is_enemy else 0.34)
+                fighter.next_attack = now + (1.48 if is_enemy else 0.34)
                 fighter.action_until = now + 0.21
                 fighter.active_skill = None
                 if not is_enemy:
@@ -536,8 +536,8 @@ class Room:
                     self.winner = 0
                 else:
                     self.stage += 1
-                    player.hp = min(player.max_hp, player.hp + 70)
-                    player.energy = min(player.max_energy, player.energy + 45)
+                    player.hp = min(player.max_hp, player.hp + 140)
+                    player.energy = min(player.max_energy, player.energy + 55)
                     self.start_stage(now)
             return
 

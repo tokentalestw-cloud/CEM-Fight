@@ -18,29 +18,29 @@ if (solo) {
   $("stage-row").hidden = true;
   $("copy").hidden = true;
   $("solo-summary").hidden = false;
-  $("status").textContent = "六大清大著名地標 · 迎戰原創校園奇幻對手 · 過關回復 70 生命。";
+  $("status").textContent = "六大清大著名地標 · 迎戰原創校園奇幻對手 · 過關回復 140 生命。";
 }
 
 // Six iconic NTHU landmarks with matched time-of-day lighting & atmosphere
 const STAGE_META = {
-  lawn:      {file: "nthu-lawn.jpg",      ambient: "rgba(255,244,210,0.08)", bounce: "rgba(130,190,115,0.22)", rim: "rgba(255,242,190,0.45)", skew: 0.28,  mote: "#fff6cc", moteKind: "dust"},
-  cafeteria: {file: "nthu-cafeteria.jpg", ambient: "rgba(255,175,90,0.14)",  bounce: "rgba(255,165,80,0.28)",  rim: "rgba(255,195,120,0.55)", skew: -0.22, mote: "#ffcf7a", moteKind: "ember"},
-  library:   {file: "nthu-library.jpg",   ambient: "rgba(95,175,245,0.13)",  bounce: "rgba(110,210,255,0.24)", rim: "rgba(135,230,255,0.52)", skew: 0.18,  mote: "#9ce8ff", moteKind: "dust"},
-  plum:      {file: "nthu-plum.jpg",      ambient: "rgba(255,160,185,0.13)", bounce: "rgba(255,180,200,0.24)", rim: "rgba(255,205,175,0.52)", skew: -0.32, mote: "#ffd6e4", moteKind: "petal"},
-  materials: {file: "nthu-materials.jpg", ambient: "rgba(85,195,255,0.13)",  bounce: "rgba(95,215,255,0.25)",  rim: "rgba(125,235,255,0.55)", skew: 0.24,  mote: "#8ceeff", moteKind: "dust"},
-  delta:     {file: "nthu-delta.jpg",     ambient: "rgba(255,150,85,0.15)",  bounce: "rgba(255,160,95,0.26)",  rim: "rgba(255,200,130,0.58)", skew: -0.36, mote: "#ffd099", moteKind: "ember"},
+  lawn:      {file: "nthu-lawn.jpg",      ambient: "rgba(255,244,210,0.07)", bounce: "rgba(130,190,115,0.22)", rim: "rgba(255,242,190,0.48)", skew: 0.28,  mote: "#fff6cc", moteKind: "dust"},
+  cafeteria: {file: "nthu-cafeteria.jpg", ambient: "rgba(255,175,90,0.12)",  bounce: "rgba(255,165,80,0.28)",  rim: "rgba(255,195,120,0.56)", skew: -0.22, mote: "#ffcf7a", moteKind: "ember"},
+  library:   {file: "nthu-library.jpg",   ambient: "rgba(95,175,245,0.11)",  bounce: "rgba(110,210,255,0.24)", rim: "rgba(135,230,255,0.54)", skew: 0.18,  mote: "#9ce8ff", moteKind: "dust"},
+  plum:      {file: "nthu-plum.jpg",      ambient: "rgba(255,160,185,0.11)", bounce: "rgba(255,180,200,0.24)", rim: "rgba(255,205,175,0.54)", skew: -0.32, mote: "#ffd6e4", moteKind: "petal"},
+  materials: {file: "nthu-materials.jpg", ambient: "rgba(85,195,255,0.11)",  bounce: "rgba(95,215,255,0.25)",  rim: "rgba(125,235,255,0.56)", skew: 0.24,  mote: "#8ceeff", moteKind: "dust"},
+  delta:     {file: "nthu-delta.jpg",     ambient: "rgba(255,150,85,0.13)",  bounce: "rgba(255,160,95,0.26)",  rim: "rgba(255,200,130,0.58)", skew: -0.36, mote: "#ffd099", moteKind: "ember"},
 };
 const loadImg = src => { const img = new Image(); img.src = src; return img; };
 const stages = Object.fromEntries(Object.entries(STAGE_META).map(([k, m]) => [k, loadImg("/duel/art/" + m.file)]));
 
-// Original NTHU campus fantasy enemies (no machines!)
+// Original NTHU campus fantasy enemies (constant natural heights, zero machines!)
 const ENEMY_META = {
-  squirrel:  {name: "靈尾松鼠精",   color: "#5ce8ff", file: "enemy-squirrel.png",  height: 112, hover: 0},
-  chef:      {name: "爆焰麵攤掌廚", color: "#ff8a3d", file: "enemy-chef.png",      height: 152, hover: 0},
-  scholar:   {name: "禁書幽靈學者", color: "#7ca8ff", file: "enemy-scholar.png",   height: 150, hover: 18},
-  swordsman: {name: "寒梅劍客",     color: "#ff7ca3", file: "enemy-swordsman.png", height: 154, hover: 0},
-  golem:     {name: "晶核巨像",     color: "#c47aff", file: "enemy-golem.png",     height: 176, hover: 0},
-  phoenix:   {name: "紫電鳳凰",     color: "#f5d76e", file: "enemy-phoenix.png",   height: 182, hover: 28},
+  squirrel:  {name: "靈尾松鼠精",   color: "#5ce8ff", file: "enemy-squirrel.png",  height: 110, hover: 0},
+  chef:      {name: "爆焰麵攤掌廚", color: "#ff8a3d", file: "enemy-chef.png",      height: 148, hover: 0},
+  scholar:   {name: "禁書幽靈學者", color: "#7ca8ff", file: "enemy-scholar.png",   height: 146, hover: 18},
+  swordsman: {name: "寒梅劍客",     color: "#ff7ca3", file: "enemy-swordsman.png", height: 150, hover: 0},
+  golem:     {name: "晶核巨像",     color: "#c47aff", file: "enemy-golem.png",     height: 170, hover: 0},
+  phoenix:   {name: "紫電鳳凰",     color: "#f5d76e", file: "enemy-phoenix.png",   height: 176, hover: 26},
 };
 
 const skillIcons = {
@@ -51,7 +51,7 @@ const skillIcons = {
 const skillCosts = {skill1: 22, skill2: 32, awaken: 50};
 const skillMaxCd = {skill1: 2.8, skill2: 4.6, awaken: 8.5};
 
-// Procedural Web Audio combat SFX for visceral impact feel
+// Procedural Web Audio combat SFX suite
 let audioCtx = null;
 function unlockAudio() {
   if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
@@ -65,37 +65,35 @@ addEventListener("keydown", unlockAudio, {once: true});
 function playSfx(kind) {
   if (!audioCtx || audioCtx.state !== "running") return;
   const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.connect(gain); gain.connect(audioCtx.destination);
-  if (kind === "heavy") {
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.start(now); osc.stop(now + 0.19);
+  const tone = (type, f0, f1, dur, vol, delay = 0) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, now + delay);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + delay + dur);
+    gain.gain.setValueAtTime(vol, now + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now + delay); osc.stop(now + delay + dur + 0.02);
+  };
+  if (kind === "awaken") {
+    tone("sawtooth", 140, 36, 0.34, 0.24);
+    tone("sine", 340, 880, 0.28, 0.16, 0.04);
+    tone("triangle", 520, 1240, 0.22, 0.12, 0.10);
+  } else if (kind === "heavy") {
+    tone("sawtooth", 175, 40, 0.18, 0.22);
+    tone("triangle", 320, 90, 0.12, 0.12);
   } else if (kind === "hit") {
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(68, now + 0.09);
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
-    osc.start(now); osc.stop(now + 0.11);
+    tone("triangle", 250, 72, 0.09, 0.16);
   } else if (kind === "guard") {
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(620, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.08);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    osc.start(now); osc.stop(now + 0.10);
+    tone("sine", 680, 340, 0.09, 0.13);
   } else if (kind === "skill") {
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(280, now);
-    osc.frequency.exponentialRampToValueAtTime(620, now + 0.14);
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    osc.start(now); osc.stop(now + 0.17);
+    tone("sine", 290, 640, 0.16, 0.15);
+    tone("triangle", 160, 70, 0.14, 0.12);
+  } else if (kind === "win") {
+    tone("triangle", 440, 440, 0.16, 0.14, 0);
+    tone("triangle", 554, 554, 0.16, 0.14, 0.12);
+    tone("triangle", 659, 880, 0.32, 0.18, 0.24);
   }
 }
 
@@ -128,13 +126,15 @@ let queuedDash = false, queuedJump = false, queuedSkill = null;
 const smooth = new Map();
 const damageTrail = new Map();
 const particles = [];
+const skillFx = [];
 const popups = [];
-const motes = Array.from({length: 22}, () => ({
+const motes = Array.from({length: 24}, () => ({
   x: Math.random() * 960, y: Math.random() * 500,
-  vx: -12 - Math.random() * 24, vy: 8 + Math.random() * 16,
-  r: 1.8 + Math.random() * 2.6, ph: Math.random() * Math.PI * 2,
+  vx: -12 - Math.random() * 22, vy: 8 + Math.random() * 14,
+  r: 1.8 + Math.random() * 2.5, ph: Math.random() * Math.PI * 2,
 }));
-let shake = 0, shakeDirX = 0, zoomPunch = 0, flashAlpha = 0, comboPop = 0;
+let shake = 0, shakeDirX = 0, zoomPunch = 0, flashAlpha = 0, ultDim = 0, comboPop = 0, camOffset = 0;
+let matchStats = {damage: 0, maxCombo: 0}, winnerSoundPlayed = false;
 
 const invitation = new URL(location.href).searchParams.get("code");
 if (invitation) $("code").value = invitation.replace(/[^0-9]/g, "").slice(0, 4);
@@ -204,7 +204,8 @@ function connect(type) {
       $("status").textContent = solo ? "進入關卡…" : "等待對手加入…";
       document.activeElement?.blur();
       smooth.clear(); damageTrail.clear();
-      particles.length = 0; popups.length = 0;
+      particles.length = 0; skillFx.length = 0; popups.length = 0;
+      matchStats = {damage: 0, maxCombo: 0}; winnerSoundPlayed = false;
       resizeCanvas();
     } else if (message.type === "state") {
       const prev = state;
@@ -223,23 +224,32 @@ function connect(type) {
         : solo ? (state.winner === 0 ? "六大清大地標制霸！作戰勝利" : "作戰失敗")
         : state.winner < 0 ? "平手" : state.winner === slot ? "你贏了" : "對手獲勝";
 
-      // Process real server combat events for crunchy impact feedback
+      if (state.winner !== null && !winnerSoundPlayed) {
+        winnerSoundPlayed = true;
+        if ((solo && state.winner === 0) || (!solo && state.winner === slot)) playSfx("win");
+      }
+
+      const me = state.fighters[slot];
+      if (me?.combo > matchStats.maxCombo) matchStats.maxCombo = me.combo;
+
+      // Process real server combat events
       if (Array.isArray(state.events)) {
         for (const ev of state.events) {
           if (ev.kind === "hit" || ev.kind === "guard") {
             const isGuard = ev.kind === "guard";
             const heavy = Boolean(ev.heavy);
             const col = isGuard ? "#7cead8" : (ev.target === slot ? "#ff6e75" : (heavy ? "#ffbe55" : "#ffe694"));
+            if (ev.target !== slot) matchStats.damage += ev.dmg;
             popups.push({
               x: ev.x, y: ev.y - (ev.z || 0) - 115,
               text: isGuard ? `格擋 -${ev.dmg}` : (heavy ? `-${ev.dmg}!` : `-${ev.dmg}`),
-              color: col, scale: heavy ? 1.35 : 1.0, life: 0.78,
+              color: col, scale: heavy ? 1.38 : 1.0, life: 0.82,
             });
-            spawnHitBurst(ev.x, ev.y - (ev.z || 0) - 64, col, ev.dir || 1, heavy ? 18 : 9, isGuard);
+            spawnHitBurst(ev.x, ev.y - (ev.z || 0) - 64, col, ev.dir || 1, heavy ? 20 : 10, isGuard);
             if (!isGuard) {
-              shake = Math.min(16, shake + (heavy ? 11 : 5));
-              shakeDirX = (ev.dir || 1) * (heavy ? 7 : 3);
-              if (heavy) { zoomPunch = 0.045; flashAlpha = 0.18; }
+              shake = Math.min(18, shake + (heavy ? 12 : 5));
+              shakeDirX = (ev.dir || 1) * (heavy ? 8 : 3.2);
+              if (heavy) { zoomPunch = 0.048; flashAlpha = 0.18; }
               if (ev.target !== slot) comboPop = 1.0;
               playSfx(heavy ? "heavy" : "hit");
             } else {
@@ -247,19 +257,24 @@ function connect(type) {
               playSfx("guard");
             }
           } else if (ev.kind === "blink") {
-            spawnRing(ev.x, ev.y - 58, ev.color || "#7ca8ff", 78);
+            spawnCharacterSkillVfx("scholar", "blink", ev.x, ev.y, 20, 1, ev.color || "#7ca8ff");
           }
         }
       }
 
-      // Detect skill cast rings
+      // Detect signature skill casts -> trigger bespoke character/enemy VFX!
       if (prev && prev.fighters.length === state.fighters.length) {
         state.fighters.forEach((f, idx) => {
           const old = prev.fighters[idx];
           if (old && f.skill && f.skill !== old.skill) {
             const prof = profiles.get(f.character);
-            spawnRing(f.x + f.facing * 32, f.y - (f.z || 0) - 62, prof?.color || "#7ee4ff", f.skill === "awaken" || f.skill === "quake" ? 155 : 98);
-            if (idx === slot) playSfx("skill");
+            spawnCharacterSkillVfx(f.character, f.skill, f.x, f.y, f.z || 0, f.facing, prof?.color || "#7ee4ff");
+            if (f.skill === "awaken") {
+              ultDim = 0.52; zoomPunch = 0.06; shake = Math.min(18, shake + 9);
+              if (idx === slot) playSfx("awaken");
+            } else if (idx === slot) {
+              playSfx("skill");
+            }
           }
         });
       }
@@ -310,7 +325,7 @@ $("copy").onclick = async () => {
   }
 };
 
-// Poll InputManager at 30Hz (NOTE: cmd.held is a plain object, cmd.pressed is a Set!)
+// Poll InputManager at 30Hz (cmd.held is an Object, cmd.pressed is a Set)
 setInterval(() => {
   if (socket?.readyState !== WebSocket.OPEN || !state || state.winner !== null) return;
   const cmd = input.read();
@@ -333,29 +348,208 @@ setInterval(() => {
   socket.send(JSON.stringify(payload));
 }, 33);
 
+// =========================================================================
+// 9-Character + 6-Enemy Signature Skill VFX System
+// =========================================================================
+function spawnCharacterSkillVfx(charId, skill, x, y, z, face, color) {
+  const cy = y - z - 66;
+  const isUlt = skill === "awaken" || skill === "quake" || skill === "thunder_dive";
+  const dur = isUlt ? 0.62 : 0.44;
+  skillFx.push({charId, skill, x, y, cy, face, color, life: dur, max: dur, seed: Math.random() * 10});
+
+  // Companion elemental particles for richness
+  const pCount = isUlt ? 26 : 14;
+  for (let i = 0; i < pCount; i++) {
+    const ang = (Math.PI * 2 * i) / pCount + (Math.random() - 0.5) * 0.4;
+    const spd = (isUlt ? 160 : 100) + Math.random() * 200;
+    particles.push({
+      kind: "spark",
+      x: x + face * (skill === "skill1" ? 40 : 10),
+      y: cy + (Math.random() - 0.5) * 30,
+      vx: Math.cos(ang) * spd + (skill === "skill1" ? face * 140 : 0),
+      vy: Math.sin(ang) * spd - (charId === "fu" || charId === "xuan" ? 110 : 30),
+      color: i % 3 === 0 ? "#ffffff" : color,
+      life: 0.32 + Math.random() * 0.28, max: 0.60, size: 3 + Math.random() * 4,
+    });
+  }
+}
+
+function drawSignatureVfx(fx) {
+  const p = 1 - Math.max(0, fx.life / fx.max); // 0 -> 1 progress
+  const alpha = Math.sin(Math.min(1, p * 1.15) * Math.PI);
+  const {charId, skill, x, y, cy, face, color} = fx;
+  const isUlt = skill === "awaken" || skill === "quake" || skill === "thunder_dive";
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = Math.max(0, alpha);
+
+  if (charId === "fu" || skill === "flame_burst") {
+    // 爆焰衝擊: roaring fire rings, volcanic ground cracks & molten burst
+    const r = (isUlt ? 210 : 135) * (0.35 + p * 0.85);
+    const g = ctx.createRadialGradient(x + face * 24, cy, 8, x + face * 24, cy, r);
+    g.addColorStop(0, "rgba(255,250,200,0.85)");
+    g.addColorStop(0.42, "rgba(255,130,40,0.55)");
+    g.addColorStop(1, "rgba(255,50,15,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x + face * 24, cy, r, 0, Math.PI * 2); ctx.fill();
+    // Volcanic ground fissure lines
+    ctx.strokeStyle = "#ffb84d"; ctx.lineWidth = 4 * (1 - p * 0.6);
+    for (let i = 0; i < (isUlt ? 7 : 4); i++) {
+      const a = (i / (isUlt ? 7 : 4)) * Math.PI * 2 + fx.seed;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.18);
+      ctx.lineTo(x + Math.cos(a + 0.18) * r * 0.95, y + Math.sin(a + 0.18) * r * 0.28);
+      ctx.stroke();
+    }
+  } else if (charId === "xiang" || skill === "iaido") {
+    // 疾風刃域 / 寒梅居合: razor crisscrossing energy slashes + crescent wave
+    const col = charId === "swordsman" ? "#ff8cb4" : "#70e8ff";
+    const cuts = isUlt ? 5 : (skill === "iaido" ? 3 : 2);
+    for (let i = 0; i < cuts; i++) {
+      const ang = (i - (cuts - 1) / 2) * 0.55 + (i % 2 ? 0.3 : -0.2);
+      const len = (isUlt ? 220 : 165) * Math.min(1, p * 2.2);
+      ctx.save();
+      ctx.translate(x + face * (45 + i * 16), cy + (i - 1) * 14);
+      ctx.rotate(ang);
+      ctx.strokeStyle = col; ctx.lineWidth = (10 - i) * (1 - p * 0.7);
+      ctx.beginPath(); ctx.moveTo(-len * 0.5, 0); ctx.lineTo(len * 0.5, 0); ctx.stroke();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3 * (1 - p * 0.7);
+      ctx.beginPath(); ctx.moveTo(-len * 0.45, 0); ctx.lineTo(len * 0.45, 0); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (charId === "sheng") {
+    // 黃金壁壘: hexagonal golden Aegis barrier + tectonic ring
+    const r = (isUlt ? 180 : 115) * (0.4 + p * 0.75);
+    ctx.strokeStyle = "#ffd966"; ctx.lineWidth = 5 * (1 - p * 0.5);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i + p * 0.4;
+      const px = x + face * 18 + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r * 0.85;
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,215,90,0.16)"; ctx.fill();
+  } else if (charId === "qi" || skill === "quake") {
+    // 紫晶法陣 / 晶核震地: rotating crystal magic circle + erupting crystal spires
+    const r = (isUlt ? 200 : 130) * (0.45 + p * 0.65);
+    ctx.strokeStyle = "#d19cff"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(x + face * 24, y - 4, r, r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    // Erupting crystal spires
+    const spires = isUlt ? 6 : 3;
+    for (let i = 0; i < spires; i++) {
+      const sx = x + face * (30 + (i - spires / 2) * 44);
+      const sh = (isUlt ? 125 : 85) * Math.sin(Math.min(1, p * 1.4) * Math.PI);
+      ctx.fillStyle = i % 2 ? "rgba(196,122,255,0.75)" : "rgba(110,235,255,0.75)";
+      ctx.beginPath();
+      ctx.moveTo(sx - 14, y); ctx.lineTo(sx, y - sh); ctx.lineTo(sx + 14, y);
+      ctx.closePath(); ctx.fill();
+    }
+  } else if (charId === "xuan") {
+    // 翡翠花域: sweeping emerald vine ribbons & blooming petals
+    const r = (isUlt ? 195 : 130) * (0.3 + p * 0.85);
+    ctx.strokeStyle = "#8df06e"; ctx.lineWidth = 5 * (1 - p * 0.5);
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 10);
+      ctx.quadraticCurveTo(x + face * r * 0.6, cy - 60 + i * 35, x + face * r, cy + (i - 1) * 40);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + p * 4;
+      ctx.fillStyle = i % 2 ? "#c2ff99" : "#ffd6ec";
+      ctx.beginPath();
+      ctx.ellipse(x + Math.cos(a) * r * 0.7, cy + Math.sin(a) * r * 0.45, 7, 3.5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (charId === "chi") {
+    // 磁場風暴: swirling electromagnetic rings + orbiting metal blades
+    const r = (isUlt ? 190 : 125) * (0.4 + p * 0.7);
+    ctx.strokeStyle = "#f2c15a"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(x, cy, r, r * 0.45, p * 2.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#78d8ff";
+    ctx.beginPath(); ctx.ellipse(x, cy, r * 0.8, r * 0.35, -p * 3.2, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < (isUlt ? 10 : 6); i++) {
+      const a = (i / (isUlt ? 10 : 6)) * Math.PI * 2 + p * 8;
+      const bx = x + Math.cos(a) * r, by = cy + Math.sin(a) * r * 0.48;
+      ctx.fillStyle = "#fff1c2";
+      ctx.beginPath(); ctx.moveTo(bx, by - 7); ctx.lineTo(bx + 10, by); ctx.lineTo(bx, by + 7); ctx.lineTo(bx - 10, by); ctx.closePath(); ctx.fill();
+    }
+  } else if (charId === "min" || charId === "scholar") {
+    // 蒼藍餘響 / 禁書法陣: concentric holographic sonar rings & arcane runes
+    const r = (isUlt ? 200 : 135) * (0.25 + p * 0.9);
+    for (let i = 0; i < 3; i++) {
+      const rr = Math.max(8, r - i * 28);
+      ctx.strokeStyle = i === 0 ? "#ffffff" : "#5ce6ff";
+      ctx.lineWidth = 3.5 - i;
+      ctx.setLineDash(i === 1 ? [10, 6] : []);
+      ctx.beginPath(); ctx.arc(x + face * 20, cy, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  } else if (charId === "wei" || skill === "thunder_dive") {
+    // 雷霆瞬影 / 紫電鳳凰: jagged sky-to-ground lightning bolts + chain arcs
+    const bolts = isUlt ? 4 : 2;
+    for (let b = 0; b < bolts; b++) {
+      const bx = x + face * (35 + b * 42);
+      ctx.strokeStyle = charId === "phoenix" ? "#e49eff" : "#ffe85c";
+      ctx.lineWidth = 6 * (1 - p * 0.6);
+      ctx.beginPath();
+      let px = bx, py = isUlt ? cy - 220 : cy - 80;
+      ctx.moveTo(px, py);
+      for (let s = 1; s <= 6; s++) {
+        px += (Math.sin(s * 5 + b + p * 30) * 24);
+        py += (isUlt ? 46 : 24);
+        ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+    }
+  } else if (charId === "yun") {
+    // 粉紅分子鏈: glowing hexagonal molecular bonds & atomic nodes
+    const r = (isUlt ? 165 : 105) * (0.4 + p * 0.7);
+    ctx.strokeStyle = "#ff94be"; ctx.lineWidth = 3;
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i + p * 1.4;
+      pts.push([x + face * 24 + Math.cos(a) * r, cy + Math.sin(a) * r * 0.72]);
+    }
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py));
+    ctx.closePath(); ctx.stroke();
+    for (const [px, py] of pts) {
+      ctx.fillStyle = "#ffe3f0";
+      ctx.beginPath(); ctx.arc(px, py, 7 * (1 - p * 0.4), 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    // Squirrel wind spiral pounce & generic burst
+    const r = 110 * (0.35 + p * 0.8);
+    ctx.strokeStyle = color; ctx.lineWidth = 5 * (1 - p * 0.5);
+    ctx.beginPath(); ctx.arc(x, cy, r, p * 5, p * 5 + Math.PI * 1.35); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function spawnHitBurst(x, y, color, dir, count, isGuard) {
-  particles.push({kind: "ring", x, y, color, life: 0.24, max: 0.24, radius: isGuard ? 54 : (count > 12 ? 92 : 60)});
+  particles.push({kind: "ring", x, y, color, life: 0.24, max: 0.24, radius: isGuard ? 54 : (count > 12 ? 96 : 62)});
   if (!isGuard) {
-    particles.push({kind: "star", x, y, color: "#fffbe6", life: 0.14, max: 0.14, size: count > 12 ? 46 : 28});
+    particles.push({kind: "star", x, y, color: "#fffbe6", life: 0.14, max: 0.14, size: count > 12 ? 48 : 28});
   }
   for (let i = 0; i < count; i++) {
     const spread = (Math.random() - 0.5) * 1.4;
     const ang = (dir > 0 ? 0 : Math.PI) + spread;
-    const spd = 140 + Math.random() * 280;
+    const spd = 140 + Math.random() * 290;
     particles.push({
       kind: "spark", x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 55,
       color: i % 3 === 0 ? "#ffffff" : color, life: 0.24 + Math.random() * 0.22, max: 0.46, size: 2.8 + Math.random() * 3.8,
     });
   }
 }
-function spawnRing(x, y, color, radius) {
-  particles.push({kind: "ring", x, y, color, life: 0.34, max: 0.34, radius});
-}
 
 function drawBar(x, y, pct, color, width, height = 9) {
   const fill = Math.max(0, Math.min(1, pct)) * width;
   ctx.save();
-  ctx.fillStyle = "#081422d0";
+  ctx.fillStyle = "#081422d8";
   ctx.beginPath();
   ctx.moveTo(x + 4, y); ctx.lineTo(x + width + 4, y);
   ctx.lineTo(x + width, y + height); ctx.lineTo(x, y + height);
@@ -386,48 +580,58 @@ function drawScene(t, dt) {
   ctx.fillStyle = "#0a121d";
   ctx.fillRect(0, 0, w, h);
 
-  // Decay camera punch & shake
+  // Decay camera punch, shake, ultimate dim & smooth horizontal parallax
   shake = Math.max(0, shake - dt * 36);
   shakeDirX *= Math.exp(-16 * dt);
   zoomPunch *= Math.exp(-14 * dt);
   flashAlpha = Math.max(0, flashAlpha - dt * 1.6);
+  ultDim = Math.max(0, ultDim - dt * 1.35);
   comboPop = Math.max(0, comboPop - dt * 4.5);
+
+  const mePos = smooth.get(slot);
+  const targetCam = mePos ? Math.max(-28, Math.min(28, (480 - mePos.x) * 0.065)) : 0;
+  camOffset += (targetCam - camOffset) * (1 - Math.exp(-6 * dt));
 
   const ox = (shake ? Math.cos(t * 88) * shake : 0) + shakeDirX;
   const oy = shake ? Math.sin(t * 72) * shake * 0.45 : 0;
 
-  // Background NTHU landmark with subtle punch-zoom & shake
+  // Full-bleed NTHU landmark background with gentle 2.5D parallax & punch-zoom
   const stageImg = stages[currentStageKey] || stages.lawn;
   if (stageImg?.complete && stageImg.naturalWidth) {
-    const cover = Math.max(w / stageImg.naturalWidth, h / stageImg.naturalHeight) * (1 + zoomPunch);
+    const cover = Math.max(w / stageImg.naturalWidth, h / stageImg.naturalHeight) * (1.04 + zoomPunch);
     const dw = stageImg.naturalWidth * cover;
     const dh = stageImg.naturalHeight * cover;
-    ctx.drawImage(stageImg, (w - dw) / 2 + ox * 0.7, (h - dh) / 2 + oy * 0.7, dw, dh);
-    // Grounding depth gradient on lower plaza so fighters & shadows read crisply
-    const grad = ctx.createLinearGradient(0, h * 0.56, 0, h);
+    ctx.drawImage(stageImg, (w - dw) / 2 + camOffset * 0.65 + ox * 0.6, (h - dh) / 2 + oy * 0.6, dw, dh);
+    const grad = ctx.createLinearGradient(0, h * 0.58, 0, h);
     grad.addColorStop(0, "rgba(6,12,22,0)");
-    grad.addColorStop(1, "rgba(6,12,22,0.36)");
+    grad.addColorStop(1, "rgba(6,12,22,0.34)");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, h * 0.56, w, h * 0.44);
+    ctx.fillRect(0, h * 0.58, w, h * 0.42);
   }
 
-  // Uniform aspect-preserving world transform (NO horizontal character stretching!)
+  // Ultimate cinematic spotlight dim behind fighters & VFX
+  if (ultDim > 0.01) {
+    ctx.fillStyle = `rgba(3,6,16,${ultDim})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Uniform aspect-preserving world transform — constant fighter size, zero distortion!
   const worldScale = Math.min(w / 960, h / 500) * (1 + zoomPunch);
-  const offsetX = (w - 960 * worldScale) / 2;
+  const offsetX = (w - 960 * worldScale) / 2 + camOffset;
   const offsetY = h - 500 * worldScale;
 
   ctx.save();
   ctx.translate(offsetX + ox, offsetY + oy);
   ctx.scale(worldScale, worldScale);
 
-  // Stage-matched ambient drifting particles (petals / fireflies / motes)
+  // Stage-matched ambient drifting particles
   ctx.save();
   for (const m of motes) {
     m.x += m.vx * dt; m.y += m.vy * dt;
     if (m.x < -10) m.x = 970;
     if (m.y > 510) { m.y = -10; m.x = Math.random() * 960; }
     const sway = Math.sin(t * 2.2 + m.ph) * 6;
-    ctx.globalAlpha = meta.moteKind === "petal" ? 0.65 : 0.42;
+    ctx.globalAlpha = meta.moteKind === "petal" ? 0.65 : 0.40;
     ctx.fillStyle = meta.mote;
     ctx.beginPath();
     if (meta.moteKind === "petal") {
@@ -450,7 +654,7 @@ function drawScene(t, dt) {
       s.x += (f.x - s.x) * k;
       s.y += (f.y - s.y) * k;
       s.z += ((f.z || 0) - s.z) * k;
-      s.walkPhase = f.moving ? (s.walkPhase + dt * 11.5) % 4 : 0;
+      s.walkPhase = f.moving ? (s.walkPhase + dt * 11) % 4 : 0;
       s.atkPhase = f.attack ? Math.min(1, s.atkPhase + dt * 11) : Math.max(0, s.atkPhase - dt * 13);
       s.hitTilt = f.hit ? Math.min(1, s.hitTilt + dt * 18) : Math.max(0, s.hitTilt - dt * 9);
       return {f, idx, s};
@@ -462,13 +666,10 @@ function drawScene(t, dt) {
       const profile = profiles.get(f.character);
       if (!profile) continue;
 
-      // Perspective depth scaling: back of plaza = 0.84x, foreground = 1.08x
-      const depthNorm = Math.max(0, Math.min(1, (s.y - 328) / 140));
-      const depthScale = 0.84 + depthNorm * 0.24;
+      // CONSTANT character size (never grows/shrinks when moving vertically!)
       const hoverLift = profile.hover ? profile.hover + Math.sin(t * 3.6 + idx) * 6 : 0;
       const effZ = s.z + hoverLift;
 
-      // Pick pose frame
       const idle = profile.poses.idle;
       let pose = idle;
       let image = idle.image;
@@ -480,71 +681,65 @@ function drawScene(t, dt) {
         if (frame?.complete && frame.naturalWidth) image = frame;
       }
 
-      // Dual-layer 3D grounding shadow (directional cast shadow + tight ambient occlusion core)
-      const shadowScale = Math.max(0.42, (1 - effZ / 290)) * depthScale;
-      const baseRadius = (f.character === "golem" || f.character === "phoenix") ? 44 : (f.character === "squirrel" ? 26 : 33);
+      // Dual-layer 3D grounding shadow (angled cast shadow + tight contact occlusion + ground bounce)
+      const shadowScale = Math.max(0.42, 1 - effZ / 290);
+      const baseRadius = (f.character === "golem" || f.character === "phoenix") ? 42 : (f.character === "squirrel" ? 25 : 32);
       ctx.save();
       ctx.translate(s.x, s.y + 2);
-      // Soft angled cast shadow matching stage light direction
       ctx.fillStyle = "rgba(4,8,16,0.34)";
       ctx.beginPath();
-      ctx.ellipse(meta.skew * 22 * shadowScale, 3, baseRadius * 1.25 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(meta.skew * 22 * shadowScale, 3, baseRadius * 1.24 * shadowScale, 9.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Tight dark ambient occlusion directly under shoes
-      ctx.fillStyle = "rgba(3,6,12,0.58)";
+      ctx.fillStyle = "rgba(3,6,12,0.60)";
       ctx.beginPath();
-      ctx.ellipse(0, 1, baseRadius * 0.78 * shadowScale, 6.2 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 1, baseRadius * 0.78 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Subtle stage ground bounce light under feet
-      const bounce = ctx.createRadialGradient(0, 0, 2, 0, 0, baseRadius * 1.15 * depthScale);
+      const bounce = ctx.createRadialGradient(0, 0, 2, 0, 0, baseRadius * 1.15);
       bounce.addColorStop(0, meta.bounce);
       bounce.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = bounce;
       ctx.beginPath();
-      ctx.ellipse(0, 0, baseRadius * 1.15 * depthScale, 12 * depthScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, baseRadius * 1.15, 11, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Player locator ring
       if (idx === slot) {
-        ctx.strokeStyle = "rgba(126,228,255,0.72)";
+        ctx.strokeStyle = "rgba(126,228,255,0.75)";
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.ellipse(0, 1, baseRadius * 0.96 * depthScale, 8 * depthScale, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 1, baseRadius * 0.96, 8, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Enemy special-attack telegraph warning ring!
       if (f.telegraph) {
         const pulse = 0.55 + Math.sin(t * 28) * 0.45;
         ctx.strokeStyle = `rgba(255,95,85,${pulse})`;
         ctx.fillStyle = `rgba(255,80,70,${pulse * 0.18})`;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.ellipse(0, 0, baseRadius * 2.1 * depthScale, 20 * depthScale, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, baseRadius * 2.1, 19, 0, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
       }
       ctx.restore();
 
-      // Fluid procedural motion continuity + real knockback recoil
-      const breathe = !f.moving && !f.attack && s.z <= 1 ? Math.sin(t * 3.5 + idx) * 0.018 : 0;
-      const walkBob = f.moving && s.z <= 1 && !profile.hover ? Math.abs(Math.sin(s.walkPhase * Math.PI * 0.5)) * 5.2 : 0;
+      // Fluid motion continuity + physical hit recoil (constant base size!)
+      const breathe = !f.moving && !f.attack && s.z <= 1 ? Math.sin(t * 3.5 + idx) * 0.015 : 0;
+      const walkBob = f.moving && s.z <= 1 && !profile.hover ? Math.abs(Math.sin(s.walkPhase * Math.PI * 0.5)) * 4.8 : 0;
       const recoilLean = s.hitTilt * -0.22;
-      const moveLean = f.dash ? 0.19 : f.attack ? 0.12 * s.atkPhase : f.moving ? 0.06 : 0;
-      const lungeX = f.attack ? f.facing * (12 * Math.sin(s.atkPhase * Math.PI)) : 0;
-      const scaleX = (1 - breathe * 0.5 + (s.z > 8 ? -0.05 : 0) + s.hitTilt * 0.06) * depthScale;
-      const scaleY = (1 + breathe + (s.z > 8 ? 0.07 : 0) - s.hitTilt * 0.05) * depthScale;
+      const moveLean = f.dash ? 0.18 : f.attack ? 0.11 * s.atkPhase : f.moving ? 0.055 : 0;
+      const lungeX = f.attack ? f.facing * (11 * Math.sin(s.atkPhase * Math.PI)) : 0;
+      const scaleX = 1 - breathe * 0.5 + (s.z > 8 ? -0.04 : 0) + s.hitTilt * 0.05;
+      const scaleY = 1 + breathe + (s.z > 8 ? 0.05 : 0) - s.hitTilt * 0.04;
 
       if (image?.complete && image.naturalWidth) {
-        const targetH = profile.height ?? 148;
+        const targetH = profile.height ?? 146;
         const baseScale = targetH / (idle.image.naturalHeight || 640);
         const foot = pose.foot ?? [image.naturalWidth / 2, image.naturalHeight];
         const drawW = image.naturalWidth * baseScale;
         const drawH = image.naturalHeight * baseScale;
 
-        // Dash ghost trail
         if (f.dash) {
           ctx.save();
           ctx.globalAlpha = 0.28;
-          ctx.translate(s.x - f.facing * 28 * depthScale, s.y - effZ - walkBob);
-          ctx.scale(f.facing * depthScale, depthScale);
+          ctx.translate(s.x - f.facing * 26, s.y - effZ - walkBob);
+          ctx.scale(f.facing, 1);
           ctx.drawImage(image, -foot[0] * baseScale, -foot[1] * baseScale, drawW, drawH);
           ctx.restore();
         }
@@ -553,7 +748,6 @@ function drawScene(t, dt) {
         ctx.translate(s.x + lungeX, s.y - effZ - walkBob);
         ctx.scale(f.facing * scaleX, scaleY);
         ctx.transform(1, 0, -(moveLean + recoilLean), 1, 0, 0);
-        // 3D depth rim shadow + hit flash + subtle environmental harmony
         if (f.hit) {
           ctx.filter = "brightness(1.85) contrast(1.1)";
         } else if (f.telegraph) {
@@ -566,38 +760,36 @@ function drawScene(t, dt) {
         ctx.restore();
       }
 
-      // Attack / skill slash arc
-      if (f.attack && s.atkPhase > 0.08 && s.atkPhase < 0.92) {
+      // Basic melee slash arc (skills use full bespoke signature VFX!)
+      if (f.attack && !f.skill && s.atkPhase > 0.08 && s.atkPhase < 0.90) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         ctx.strokeStyle = profile.color || "#7ee4ff";
-        ctx.lineWidth = (f.skill ? 8 : 4.5) * depthScale;
-        ctx.globalAlpha = (1 - s.atkPhase) * 0.9;
-        const r = (f.skill === "awaken" || f.skill === "quake" ? 112 : f.skill ? 82 : 56) * depthScale;
+        ctx.lineWidth = 4.5;
+        ctx.globalAlpha = (1 - s.atkPhase) * 0.85;
         ctx.beginPath();
-        ctx.arc(s.x + f.facing * 20 * depthScale, s.y - effZ - 68 * depthScale, r, f.facing > 0 ? -0.95 : Math.PI - 0.95, f.facing > 0 ? 0.78 : Math.PI + 0.78);
+        ctx.arc(s.x + f.facing * 20, s.y - effZ - 66, 54, f.facing > 0 ? -0.9 : Math.PI - 0.9, f.facing > 0 ? 0.75 : Math.PI + 0.75);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Guard energy barrier
       if (f.guard) {
         ctx.save();
         ctx.strokeStyle = "#7cead8";
         ctx.fillStyle = "rgba(124,234,216,0.14)";
         ctx.lineWidth = 2.8;
         ctx.beginPath();
-        ctx.ellipse(s.x + f.facing * 12 * depthScale, s.y - effZ - 62 * depthScale, 36 * depthScale, 56 * depthScale, 0, 0, Math.PI * 2);
+        ctx.ellipse(s.x + f.facing * 12, s.y - effZ - 62, 36, 56, 0, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
         ctx.restore();
       }
 
       // Floating name + mini HP bar above each enemy in Solo mode
       if (isEnemy && f.hp > 0) {
-        const bw = f.character === "phoenix" ? 90 : 66;
+        const bw = f.character === "phoenix" ? 96 : 68;
         const bx = s.x - bw / 2;
-        const by = s.y - effZ - (profile.height ?? 148) * depthScale - 14;
-        ctx.fillStyle = "rgba(6,13,24,0.82)";
+        const by = s.y - effZ - (profile.height ?? 146) - 14;
+        ctx.fillStyle = "rgba(6,13,24,0.84)";
         ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
         ctx.fillStyle = profile.color || "#ff7381";
         ctx.fillRect(bx, by, bw * Math.max(0, f.hp / (f.maxHp || 100)), 5);
@@ -608,7 +800,15 @@ function drawScene(t, dt) {
       }
     }
 
-    // Enemy & boss projectiles (Rune Bolts / Lightning Feathers)
+    // Bespoke character & enemy signature skill VFX
+    for (let i = skillFx.length - 1; i >= 0; i--) {
+      const fx = skillFx[i];
+      fx.life -= dt;
+      if (fx.life <= 0) { skillFx.splice(i, 1); continue; }
+      drawSignatureVfx(fx);
+    }
+
+    // Projectiles (Rune Bolts / Lightning Feathers)
     if (Array.isArray(state.projectiles)) {
       for (const proj of state.projectiles) {
         const py = proj.y - (proj.z || 50);
@@ -620,18 +820,11 @@ function drawScene(t, dt) {
         if (proj.kind === "feather") {
           ctx.translate(proj.x, py);
           ctx.rotate(t * 14);
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 15, 5, 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.ellipse(0, 0, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
         } else {
-          ctx.beginPath();
-          ctx.arc(proj.x, py, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(proj.x, py, 14 + Math.sin(t * 20) * 2, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.beginPath(); ctx.arc(proj.x, py, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(proj.x, py, 14 + Math.sin(t * 20) * 2, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.restore();
       }
@@ -647,12 +840,11 @@ function drawScene(t, dt) {
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = alpha;
       if (p.kind === "spark") {
-        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 460 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 440 * dt;
         ctx.fillStyle = p.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2); ctx.fill();
       } else if (p.kind === "star") {
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 3 * alpha;
+        ctx.strokeStyle = p.color; ctx.lineWidth = 3 * alpha;
         const r = p.size * (1.2 - alpha * 0.4);
         ctx.beginPath();
         ctx.moveTo(p.x - r, p.y); ctx.lineTo(p.x + r, p.y);
@@ -660,8 +852,7 @@ function drawScene(t, dt) {
         ctx.stroke();
       } else {
         const cur = p.radius * (1 - alpha * 0.65);
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 5 * alpha;
+        ctx.strokeStyle = p.color; ctx.lineWidth = 5 * alpha;
         ctx.beginPath(); ctx.arc(p.x, p.y, cur, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
@@ -686,9 +877,18 @@ function drawScene(t, dt) {
   }
   ctx.restore();
 
-  // Subtle stage atmospheric wash & heavy-hit screen flash
+  // Stage atmospheric wash, low-HP danger pulse & heavy-hit flash
   ctx.fillStyle = meta.ambient;
   ctx.fillRect(0, 0, w, h);
+  const me = state?.fighters?.[slot];
+  if (me && me.hp > 0 && me.hp / (me.maxHp || 460) < 0.25) {
+    const pulse = 0.12 + Math.sin(t * 7) * 0.08;
+    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.65);
+    vg.addColorStop(0, "rgba(255,40,40,0)");
+    vg.addColorStop(1, `rgba(255,35,45,${pulse})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+  }
   if (flashAlpha > 0.005) {
     ctx.fillStyle = `rgba(255,245,220,${flashAlpha})`;
     ctx.fillRect(0, 0, w, h);
@@ -698,7 +898,7 @@ function drawScene(t, dt) {
 }
 
 function drawHUD(dt) {
-  const w = viewW;
+  const w = viewW, h = viewH;
   ctx.save();
   ctx.scale(w / 960, w / 960);
   const me = state.fighters[slot] || state.fighters[0];
@@ -718,7 +918,7 @@ function drawHUD(dt) {
     const {f, x, label, accent, key} = item;
     const prof = profiles.get(f.character);
     const wide = 242;
-    ctx.fillStyle = "rgba(7,19,33,0.84)";
+    ctx.fillStyle = "rgba(7,19,33,0.86)";
     ctx.fillRect(x - 4, 10, wide + 48, 68);
     ctx.fillStyle = accent;
     ctx.fillRect(x - 4, 10, 3, 68);
@@ -731,10 +931,10 @@ function drawHUD(dt) {
     ctx.textAlign = "start";
     ctx.fillText(label, px, 27);
 
-    const maxHp = f.maxHp || 220;
+    const maxHp = f.maxHp || 460;
     const hpPct = Math.max(0, f.hp / maxHp);
     const prevTrail = damageTrail.get(key) ?? hpPct;
-    const trail = Math.max(hpPct, prevTrail - dt * 0.45);
+    const trail = Math.max(hpPct, prevTrail - dt * 0.42);
     damageTrail.set(key, trail);
 
     drawBar(px, 34, trail, "#ffb55d", wide, 10);
@@ -759,6 +959,39 @@ function drawHUD(dt) {
     ctx.fillStyle = "#ffd180";
     ctx.fillText(`${me.combo} 連擊!`, 0, 0);
     ctx.restore();
+  }
+
+  // Cinematic Stage Intro Banner / Victory-Defeat Summary Banner
+  const logicalH = h / (w / 960);
+  if (state.briefing && state.winner === null) {
+    const by = logicalH * 0.42;
+    ctx.fillStyle = "rgba(5,12,24,0.82)";
+    ctx.fillRect(0, by - 34, 960, 74);
+    ctx.fillStyle = "#ff9b56";
+    ctx.fillRect(0, by - 34, 960, 3);
+    ctx.fillRect(0, by + 37, 960, 3);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd6a8";
+    ctx.font = "700 13px monospace";
+    ctx.fillText(solo ? `STAGE ${state.stage} / ${state.totalStages ?? 6}` : "DUEL MATCH", 480, by - 10);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 30px system-ui";
+    ctx.fillText(state.stageName || "清華大草坪", 480, by + 24);
+  } else if (state.winner !== null) {
+    const by = logicalH * 0.44;
+    const won = solo ? state.winner === 0 : state.winner === slot;
+    ctx.fillStyle = "rgba(5,12,24,0.86)";
+    ctx.fillRect(0, by - 46, 960, 102);
+    ctx.fillStyle = won ? "#ff9b56" : "#ff6b78";
+    ctx.fillRect(0, by - 46, 960, 3);
+    ctx.fillRect(0, by + 53, 960, 3);
+    ctx.textAlign = "center";
+    ctx.fillStyle = won ? "#ffd699" : "#ff9aa2";
+    ctx.font = "900 34px system-ui";
+    ctx.fillText(solo ? (won ? "清華六大地標制霸！" : "作戰失敗") : (state.winner < 0 ? "平手" : won ? "勝利！" : "敗北"), 480, by - 2);
+    ctx.fillStyle = "#cfe3f8";
+    ctx.font = "600 15px system-ui";
+    ctx.fillText(`累計造成傷害 ${matchStats.damage}  ·  最高連擊 ${matchStats.maxCombo}  ·  點擊上方「離開」返回大廳`, 480, by + 32);
   }
   ctx.restore();
 }

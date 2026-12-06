@@ -1,48 +1,48 @@
 // Character design and action parameters. Timing tuples: startup, end, damage, reach.
 export const additions = {
-  sheng:{name:"阿盛",role:"重裝戰士",color:"#bec77c",hp:300,mp:92,speed:172,mass:1.48,
+  sheng:{name:"阿盛",role:"重裝戰士",color:"#bec77c",hp:580,mp:92,speed:172,mass:1.48,
     passive:["bulwark","架盾減傷","正面防禦只承受 14% 傷害。"],basic:[10,29,14,106],
     skills:[
       ["震地盾擊","以盾牌命中並擊倒對手。",[13,36,26,130],{armor:true,down:true,push:390,tag:"impact",stop:8}],
       ["絕對壁壘","提高防護並回復防禦值。",[6,27,0,0],{self:"shield",power:32,hold:180}],
       ["重裝衝鋒","盾牌向前突進，重創對手防禦。",[12,40,29,148],{drive:515,armor:true,break:68,push:430,tag:"metal"}]
     ]},
-  qi:{name:"阿棋",role:"結晶陣法師",color:"#c58dfa",hp:210,mp:127,speed:194,mass:.91,
+  qi:{name:"阿棋",role:"結晶陣法師",color:"#c58dfa",hp:430,mp:127,speed:194,mass:.91,
     passive:["facet","結晶增幅","自己的結晶技能命中已結晶的對手時傷害提高。"],basic:[8,26,9,131],
     skills:[
       ["晶格陣","結晶陣在身前爆發。",[15,42,20,188],{tag:"crystal",depth:108}],
       ["結晶囚牢","晶粒命中時使對手減速。",[12,38,16,142],{tag:"crystal",slow:150,projectile:true}],
       ["晶體裂解","重擊破壞結晶，觸發碎裂。",[21,53,31,180],{tag:"impact",down:true,depth:135,stop:9}]
     ]},
-  xuan:{name:"小萱",role:"植物術師",color:"#a7dd6a",hp:225,mp:126,speed:207,mass:.94,
+  xuan:{name:"小萱",role:"植物術師",color:"#a7dd6a",hp:470,mp:126,speed:207,mass:.94,
     passive:["growth","光合作用","站立待機時回復更多能量。"],basic:[8,25,9,121],
     skills:[
       ["荊蔓根域","藤蔓施加植物標籤與減速。",[15,40,18,184],{tag:"plant",slow:120,depth:98}],
-      ["治癒花園","回復自己的生命。",[12,41,0,0],{self:"heal",power:48}],
+      ["治癒花園","回復自己的生命。",[12,41,0,0],{self:"heal",power:96}],
       ["巨木召喚","廣域植物波將對手挑離地面。",[22,55,30,174],{tag:"plant",lift:330,depth:136}]
     ]},
-  chi:{name:"小綺",role:"金屬操縱師",color:"#efbc64",hp:220,mp:112,speed:220,mass:.99,
+  chi:{name:"小綺",role:"金屬操縱師",color:"#efbc64",hp:460,mp:112,speed:220,mass:.99,
     passive:["polar","磁場感應","對附著金屬的敵人施加更強牽引。"],basic:[7,23,10,122],
     skills:[
       ["磁極牽引","磁力近身命中並拉近對手。",[11,34,16,173],{tag:"magnet",push:-315,depth:91}],
       ["磁力排斥","推開身前與身後的對手。",[9,34,21,124],{tag:"magnet",push:415,back:100,depth:105}],
       ["金屬風暴","三次金屬碎片命中。",[10,51,12,149],{tag:"metal",windows:[[10,15],[21,25],[32,37]],push:65,depth:95}]
     ]},
-  min:{name:"阿民",role:"記憶術士",color:"#58d8e2",hp:200,mp:139,speed:198,mass:.88,
+  min:{name:"阿民",role:"記憶術士",color:"#58d8e2",hp:420,mp:139,speed:198,mass:.88,
     passive:["recall","餘響","成功施加記憶時，追加一次短延遲的弱化重現。"],basic:[9,24,9,135],
     skills:[
       ["記憶殘響","發射青色記憶投影。",[10,32,17,130],{tag:"memory",projectile:true}],
       ["共鳴音波","近距離廣域音波，對手受擊硬直較長。",[13,39,21,149],{tag:"memory",stun:26,back:74,depth:118}],
       ["記憶重演","兩段記憶投影，可追加餘響。",[14,48,17,151],{tag:"memory",windows:[[14,20],[28,34]],depth:101,push:95}]
     ]},
-  wei:{name:"薇薇",role:"閃電刺客",color:"#f8dc5c",hp:195,mp:104,speed:300,mass:.79,
+  wei:{name:"薇薇",role:"閃電刺客",color:"#f8dc5c",hp:410,mp:104,speed:300,mass:.79,
     passive:["surge","雷步","閃避保護多 4 幀。"],basic:[5,18,8,119],
     skills:[
       ["雷閃突襲","高速突進並施加電能。",[6,24,20,143],{tag:"electric",drive:690}],
       ["連鎖雷擊","雷光飛行並在導電條件下反應。",[9,32,19,143],{tag:"electric",projectile:true}],
       ["電磁瞬移","短暫無敵的雙段穿刺。",[8,39,15,159],{tag:"electric",drive:620,evade:12,windows:[[8,13],[19,24]],push:80}]
     ]},
-  yun:{name:"小雲",role:"分子調和師",color:"#f398ad",hp:230,mp:129,speed:208,mass:.95,
+  yun:{name:"小雲",role:"分子調和師",color:"#f398ad",hp:480,mp:129,speed:208,mass:.95,
     passive:["catalyst","酵素循環","每次觸發元素反應回復能量。"],basic:[8,24,9,127],
     skills:[
       ["分子再構","投射粉紅分子能量。",[10,34,18,155],{tag:"molecule",projectile:true}],
