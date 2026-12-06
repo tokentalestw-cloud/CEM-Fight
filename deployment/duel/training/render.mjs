@@ -100,7 +100,7 @@ export class AudioManager {
     for(const e of events) {
       const tone=this.context.createOscillator(),gain=this.context.createGain(),now=this.context.currentTime;
       tone.type=e.kind==="hit"?"triangle":"sine";
-      tone.frequency.setValueAtTime(e.kind==="block"?310:e.kind==="swing"?212:90+e.power*12,now);
+      tone.frequency.setValueAtTime(e.kind==="block"?310:e.kind==="swing"?212:90+(e.power??0)*12,now);
       tone.frequency.exponentialRampToValueAtTime(e.kind==="block"?160:48,now+.12);
       gain.gain.setValueAtTime(e.kind==="swing"?.05:.14,now);
       gain.gain.exponentialRampToValueAtTime(.001,now+.15);
