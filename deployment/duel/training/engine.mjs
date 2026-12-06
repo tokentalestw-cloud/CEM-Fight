@@ -1,3 +1,4 @@
+import {attackAnchor} from "./clips.mjs";
 import {profiles} from './moves.mjs';
 import {combat} from './tuning.mjs';
 import {react} from './reactions.mjs';
@@ -15,7 +16,7 @@ const skillStates={skill1:"Skill1",skill2:"Skill2",awaken:"Skill3"};
 const buffered = ["jump","dash","attack","heavy",...skills];
 
 function enter(f,state) {
-  f.state = state; f.age = 0; f.move = null; f.struck = false; f.contacts = new Set(); f.emitted = new Set();
+  f.state = state; f.age = 0; f.move = null; f.struck = false; f.contacts = new Set(); f.emitted = new Set(); f.presented = -1;
 }
 
 function fighter(id,x,direction,slot=0,team=slot,y=371) {
@@ -91,7 +92,7 @@ function start(f,key,game) {
   }
   enter(f,skillStates[key] ?? key);
   f.move = move; f.moveKey = key; if(move.evade) f.invul=Math.max(f.invul,move.evade); f.vx *= .27; f.vy *= .27;
-  game.events.push({kind:"swing",x:f.x,y:f.y,z:f.z,color:profiles[f.id].color,power:move.stop,tag:move.tag,face:f.face});
+  game.events.push({kind:"swing",...attackAnchor(f),id:f.id,sourceSlot:f.slot,color:profiles[f.id].color,power:move.stop,tag:move.tag,face:f.face});
   return true;
 }
 
@@ -325,6 +326,12 @@ export class GameLoop {
     for(const attacker of this.players) {
       const pulse=activePulse(attacker);
       if (pulse<0||attacker.freeze) continue;
+      if(attacker.presented!==pulse){
+        attacker.presented=pulse;
+        this.events.push({kind:"slash",...attackAnchor(attacker),id:attacker.id,sourceSlot:attacker.slot,
+          power:attacker.move.stop,tag:attacker.move.tag,move:attacker.moveKey,
+          face:attacker.face,color:profiles[attacker.id].color});
+      }
       if (attacker.move.self) {
         if(attacker.emitted.has(pulse))continue;
         attacker.emitted.add(pulse);

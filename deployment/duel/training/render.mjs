@@ -1,3 +1,4 @@
+import {choosePose} from "./clips.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from './moves.mjs';
 import {visuals} from './animation-data.mjs';
@@ -32,23 +33,11 @@ export class AnimationController {
       [this.attack,id==="xiang"?253/785:262/587],[this.cross,id==="xiang"?.36:.5]]);
   }
   frame(f) {
-    if(this.authored.placeholder) return f.move&&f.age>=f.move.start&&f.age<f.move.activeEnd?this.attack:this.idle;
-    const special=this.skills[["skill1","skill2","awaken"].indexOf(f.moveKey)];
-    if(special&&f.move) {
-      const image=f.age<f.move.start||f.age>f.move.activeEnd+3?special.wind:special.strike;
-      if(image.complete&&image.naturalWidth) return image;
-    }
-    let image=this.idle;
-    if(f.state==="Run"||f.state==="Walk"||["Dash","Dodge"].includes(f.state)) image=this.walk[Math.floor(f.walkPhase)%4];
-    if(["HitStun","Knockback","Airborne","GuardBreak"].includes(f.state)) image=this.hurt;
-    if(["Guard","GuardHit","Land","JumpStart"].includes(f.state)) image=this.guard;
-    if(["Knockdown","Dead"].includes(f.state)) image=this.down;
-    if(f.state==="GetUp") image=f.age<8?this.down:this.guard;
-    if(f.state==="Victory") image=this.upper;
-    if(f.move&&f.age>=Math.max(0,f.move.start-2)) {
-      image=["Attack3","skill2","AirAttack","awaken"].includes(f.moveKey)?this.upper:f.moveKey==="Attack2"||f.moveKey==="HeavyAttack"?this.cross:this.attack;
-    }
-    return image.complete&&image.naturalWidth ? image : f.move?this.attack:this.idle;
+    const {pose}=choosePose(f,this.authored.placeholder);
+    const [,skill,phase]=/^skill([1-3])-(wind|strike)$/.exec(pose)??[];
+    const image=skill?this.skills[Number(skill)-1]?.[phase]:
+      pose.startsWith("walk")?this.walk[+pose.slice(-1)]:this[pose];
+    return image?.complete&&image.naturalWidth?image:this.idle;
   }
 }
 
