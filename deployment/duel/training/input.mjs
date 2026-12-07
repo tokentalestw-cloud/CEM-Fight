@@ -169,7 +169,7 @@ export class InputManager {
       for (const button of buttons) button.classList.remove("held");
     };
 
-    for (const evName of ["blur", "cem-portrait", "pagehide", "orientationchange"]) {
+    for (const evName of ["blur", "cem-portrait", "pagehide", "orientationchange", "cem-control-layout"]) {
       addEventListener(evName, this.clear);
     }
     document.addEventListener("visibilitychange", () => {

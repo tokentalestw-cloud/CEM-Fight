@@ -1,5 +1,5 @@
 // Combat Engine 3.0 — Canonical 32-State Clip Resolver & Attack Anchor
-import {animationManifest} from "./atlas-manifest.mjs";
+import {animationManifest, atlasManifest} from "./atlas-manifest.mjs";
 
 export const animationStates = [
   "Idle", "Walk", "RunStart", "RunLoop", "RunStop", "Turn",
@@ -40,6 +40,17 @@ export function resolveMoveStage(f) {
   return {stage, pulse};
 }
 
+const phaseFrames=new WeakMap();
+function timelinePhases(frames){
+  let entry=phaseFrames.get(frames);
+  if(entry)return entry;
+  const active=frames.filter(frame=>frame.phase==="active");
+  const recovery=frames.filter(frame=>frame.phase==="recovery");
+  entry={active,recovery,total:recovery.reduce((sum,frame)=>sum+frame.duration,0)};
+  phaseFrames.set(frames,entry);
+  return entry;
+}
+
 export function choosePose(f, limited = false) {
   const state = canonicalState(f.state);
   const {stage, pulse} = resolveMoveStage(f);
@@ -63,22 +74,18 @@ export function choosePose(f, limited = false) {
 
   // Synchronize attack/skill frames directly to move startup/active/recovery timeline
   if (f.move && frames.length >= 3) {
-    let idx = 0;
-    if (stage === "startup") {
-      idx = 0;
-    } else if (pulse >= 0) {
-      if (f.move.windows && frames.length >= 5) {
-        idx = Math.min(frames.length - 2, 1 + (pulse % 3));
-      } else {
-        idx = 1;
-      }
-    } else if (stage === "gap") {
-      idx = Math.min(frames.length - 2, 2);
-    } else {
-      const recElapsed = Math.max(0, (f.age ?? 0) - f.move.activeEnd);
-      const recTotal = Math.max(1, f.move.end - f.move.activeEnd);
-      idx = recElapsed < recTotal * 0.48 ? Math.min(frames.length - 1, 2) : frames.length - 1;
+    const {active,recovery,total}=timelinePhases(frames);
+    let chosenFrame=frames[0];
+    if(pulse>=0)chosenFrame=active[Math.min(pulse,active.length-1)]??frames[1];
+    else if(stage==="gap"){
+      const previous=f.move.windows?.filter(([,end])=>end<=f.age).length??1;
+      chosenFrame=active[Math.max(0,Math.min(previous-1,active.length-1))]??frames[1];
+    }else if(stage==="recovery"){
+      let cursor=total*Math.max(0,f.age-f.move.activeEnd)/Math.max(1,f.move.end-f.move.activeEnd);
+      chosenFrame=recovery.at(-1)??frames.at(-1);
+      for(const fr of recovery){cursor-=fr.duration;if(cursor<0){chosenFrame=fr;break;}}
     }
+    const idx=frames.indexOf(chosenFrame);
     const chosen = frames[idx] ?? frames[0];
     return {
       pose: chosen.frame,
@@ -136,4 +143,22 @@ export function attackAnchor(f) {
     y: f.y,
     z: f.z + (bottom + top) * 0.5
   };
+}
+
+
+// Atlas tips are used only for presentation. Gameplay still uses authored world-space boxes.
+// Both samples are anchored to the same feet and mirror with the actual facing.
+export function swingSockets(f) {
+  if (!f.move || (f.id!=="xiang" && f.id!=="fu")) return null;
+  const atlas=atlasManifest[f.id];
+  const start=atlas.frames[choosePose({...f,age:Math.max(0,f.move.start-1)}).pose];
+  const end=atlas.frames[choosePose(f).pose];
+  const world=frame=>{
+    if(!frame?.weaponTip||!frame.pivot)return null;
+    const height=frame.worldH*2/3,width=frame.w/frame.h*height;
+    return {x:f.x+f.face*(frame.weaponTip[0]-frame.pivot[0])*width,
+      z:f.z+(frame.pivot[1]-frame.weaponTip[1])*height};
+  };
+  const from=world(start),to=world(end);
+  return from&&to?{from,to}:null;
 }

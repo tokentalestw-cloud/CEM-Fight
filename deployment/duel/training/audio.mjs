@@ -22,6 +22,20 @@ function punchSamples(context) {
   });
 }
 
+const releaseAudio={
+  fu:[143,54,"triangle"],sheng:[270,92,"triangle"],xiang:[1380,490,"triangle"],
+  qi:[1080,670,"sine"],xuan:[330,180,"sine"],chi:[790,272,"triangle"],
+  min:[600,280,"sine"],wei:[1840,409,"sawtooth"],yun:[472,238,"sine"]
+};
+
+function cue(c,bus,[start,end,wave],volume,duration){
+  const now=c.currentTime,tone=c.createOscillator(),gain=c.createGain();
+  tone.type=wave;
+  tone.frequency.setValueAtTime(start,now);tone.frequency.exponentialRampToValueAtTime(end,now+duration);
+  gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
+  tone.connect(gain).connect(bus);tone.start(now);tone.stop(now+duration+.01);
+}
+
 export class AudioManager {
   unlock() {
     const Audio=window.AudioContext||window.webkitAudioContext;
@@ -79,12 +93,13 @@ export class AudioManager {
         source.playbackRate.value=e.kind==="block"?1.34:heavy?.9:1;
         gain.gain.value=e.kind==="block"?.46:heavy?.96:.78;
         source.connect(gain).connect(this.sfx);source.start();
+        if(e.kind==="block"||e.move==="guardCounter")cue(c,this.sfx,[740,230,"triangle"],.042,.085);
       }else if(e.kind==="swing"){
-        const tone=c.createOscillator(),gain=c.createGain(),now=c.currentTime;
-        tone.type="triangle";
-        tone.frequency.setValueAtTime(132,now);tone.frequency.exponentialRampToValueAtTime(57,now+.075);
-        gain.gain.setValueAtTime(.033,now);gain.gain.exponentialRampToValueAtTime(.001,now+.08);
-        tone.connect(gain).connect(this.sfx);tone.start(now);tone.stop(now+.085);
+        cue(c,this.sfx,[132,57,"triangle"],.025,.075);
+      }else if(e.kind==="slash"){
+        cue(c,this.sfx,releaseAudio[e.id]??[340,110,"triangle"],e.move==="awaken"?.048:.031,.09);
+      }else if(e.kind==="footstep"){
+        cue(c,this.sfx,[92,45,"triangle"],e.power>=3?.048:.023,.06);
       }
     }
   }

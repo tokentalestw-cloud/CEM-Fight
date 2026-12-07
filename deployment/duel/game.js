@@ -1,3 +1,4 @@
+import {configureTouchLayout} from "./training/control-layout.mjs";
 import {createImpactHaptics} from "./training/impact.mjs";
 import {createTouchSkillDisplay} from "./training/touch-skills.mjs";
 // CEM Fight — Combat Engine 3.0 Unified Solo Campaign & Online Room-Code Duel Client
@@ -47,6 +48,9 @@ $("fighter").value = "xiang";
 const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
 const updateTouchSkills = createTouchSkillDisplay($("touch"));
 const input = new InputManager($("stick"), actionButtons);
+configureTouchLayout($("touch"));
+try {input.floating=localStorage.getItem("cem.alpha.joystick")==="float";}catch{}
+$("stick-zone").classList.toggle("floating",input.floating);
 const audio = new AudioManager();
 const impactHaptics=createImpactHaptics();
 let hapticsEnabled=true, musicEnabled=true;

@@ -22,9 +22,17 @@
 <label><input id="debug" type="checkbox">Debug 面板</label>
 <button id="reset">重置</button>
 <label><input id="sound" type="checkbox" checked>音效</label><label><input id="music" type="checkbox" checked>音樂</label><label><input id="haptics" type="checkbox" checked>觸覺震動</label>
-<label>畫質<select id="quality"><option value="2">高</option><option value="1.4">中</option><option value="1">低</option></select></label>
+<label>畫質<select id="quality"><option value="2.5">極致</option><option value="2">高</option><option value="1.4">中</option><option value="1">低</option></select></label>
 <label>搖桿<select id="joystick"><option value="fixed">固定</option><option value="float">浮動</option></select></label>
-<label>按鈕透明度<input id="opacity" type="range" min="40" max="100" value="100"></label>
+<label>按鈕透明度<input data-touch-setting="opacity" id="opacity" type="range" min="40" max="100" value="100"></label>
+<div id="touch-layout-options" aria-label="觸控配置">
+<label>搖桿左右<input type="range" data-touch-setting="stickSide" min="1" max="14"></label>
+<label>搖桿上下<input type="range" data-touch-setting="stickLift" min="2.5" max="16" step=".5"></label>
+<label>搖桿大小<input type="range" data-touch-setting="stickSize" min="80" max="120"></label>
+<label>按鍵左右<input type="range" data-touch-setting="buttonSide" min="2" max="15"></label>
+<label>按鍵上下<input type="range" data-touch-setting="buttonLift" min="3" max="16"></label>
+<label>按鍵大小<input type="range" data-touch-setting="buttonSize" min="80" max="118"></label>
+</div>
 <div id="debug-options" hidden>
 <label><input id="show-hit" type="checkbox" checked>Hitbox</label>
 <label><input id="show-hurt" type="checkbox" checked>Hurtbox</label>

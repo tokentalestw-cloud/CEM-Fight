@@ -419,7 +419,7 @@ export class EffectManager {
   }
 
   particleBudget() {
-    return this.quality <= 1 ? 48 : this.quality < 1.8 ? 96 : 168;
+    return this.quality <= 1 ? 48 : this.quality < 1.8 ? 96 : this.quality <= 2 ? 168 : 200;
   }
 
   spawnParticle(cfg) {
@@ -532,6 +532,7 @@ export class EffectManager {
         r.color = t.main;
         r.core = t.hot;
         r.style = ev.vfxKind ?? t.form;
+        r.sockets = ev.sockets ?? null;
         r.signature = signatures[id]?.[skillIndex[ev.move]] ?? null;
         r.ultimate = ev.move === "awaken" && r.signature && (ev.pulse ?? 0) === 0;
         if (r.ultimate) {
@@ -1081,6 +1082,19 @@ export class EffectManager {
         continue;
       }
       if (r.ultimate && cinematics[r.id]) continue;
+      if(r.sockets){
+        const {from,to}=r.sockets;
+        const y0=r.y-from.z,y1=r.y-to.z;
+        const grad=ctx.createLinearGradient(from.x,y0,to.x,y1);
+        grad.addColorStop(0,r.color+"00");grad.addColorStop(.55,r.color);
+        grad.addColorStop(1,r.core);
+        ctx.save();
+        ctx.globalAlpha=fade*.70;ctx.strokeStyle=grad;ctx.lineCap="round";
+        ctx.lineWidth=r.id==="xiang"?7:12;
+        ctx.beginPath();ctx.moveTo(from.x,y0);
+        ctx.quadraticCurveTo((from.x+to.x)/2+r.face*14,Math.min(y0,y1)-18,to.x,y1);
+        ctx.stroke();ctx.restore();
+      }
       if (r.signature) drawSignature(ctx, r, t, r.signature);
       const art = getBakedArt(r.id);
       if (!art.slashTex) continue;

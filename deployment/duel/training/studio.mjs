@@ -1,3 +1,4 @@
+import {configureTouchLayout} from "./control-layout.mjs";
 import {createImpactHaptics} from "./impact.mjs";
 import {createTouchSkillDisplay} from "./touch-skills.mjs";
 import {GameLoop, FixedClock, phase} from "./engine.mjs";
@@ -98,7 +99,7 @@ for (const id of ["health", "energy", "shake", "debug", ...debugBoxes.map(key =>
 }
 $("reset").onclick = () => { $("reset").blur(); if (!alphaMode) reset(); };
 
-const preferences = ["quality", "opacity", "sound", "haptics", "music", "joystick", "shake"];
+const preferences = ["quality", "sound", "haptics", "music", "joystick", "shake"];
 for (const id of preferences) {
   const control = $(id);
   if (!control) continue;
@@ -124,11 +125,10 @@ $("joystick").addEventListener("change", joystick);
 joystick();
 
 const quality = () => camera.setQuality(+$("quality").value);
-const opacity = () => $("touch").style.setProperty("--touch-opacity", +$("opacity").value / 100);
+
 $("quality").addEventListener("change", quality);
 quality();
-$("opacity").addEventListener("input", opacity);
-opacity();
+configureTouchLayout($("touch"),$("settings"));
 
 addEventListener("pointerdown", () => audio.unlock(), {once: true});
 addEventListener("keydown", () => audio.unlock(), {once: true});

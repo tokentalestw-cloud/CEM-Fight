@@ -3,7 +3,7 @@ import {impactImpulse} from "./impact.mjs";
 // Fixed 60Hz Authoritative Simulation, 32-State CombatStateMachine, LF2 3D Physics,
 // Configurable 100-150ms Input Buffer, Combo & Juggle Scaling, Zero-GC Tick Execution.
 
-import {attackAnchor} from "./clips.mjs";
+import {attackAnchor,swingSockets} from "./clips.mjs";
 import {profiles, soloWaveRoster, hyReinforcements, hyBalance} from "./moves.mjs";
 import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
@@ -619,9 +619,10 @@ function stepPhysics(f, input, events, tick) {
   const profile = profiles[f.id];
   const length = Math.max(1, Math.hypot(input.x, input.y));
   const slowMul = tick < f.slowUntil ? 0.62 : 1;
-  const baseWalk = (f.speedOverride ?? profile.speed) * slowMul;
+  const baseWalk = f.speedOverride ?? profile.speed;
   const isRunning = runActiveStates.has(f.state) || f.state === "Turn";
-  const topSpeed = isRunning ? (profile.runSpeed ?? baseWalk * 1.47) * slowMul : baseWalk;
+  const runSpeed=f.speedOverride ? baseWalk*1.32 : profile.runSpeed ?? baseWalk*1.47;
+  const topSpeed=(isRunning?runSpeed:baseWalk)*slowMul;
 
   const accelStep = (profile.accel ?? combat.groundAccel) * STEP;
   const decelStep = (profile.decel ?? combat.groundDecel) * STEP;
@@ -670,7 +671,8 @@ function stepPhysics(f, input, events, tick) {
     f.z = Math.max(0, f.z + f.vz * STEP);
     const inJuggle = f.state === "Launch" || f.state === "AirHit";
     const grav = (inJuggle ? combat.launchGravity * (1 + f.airHits * combat.juggleGravityGrowth) : combat.airGravity);
-    f.vz -= grav * STEP;
+    const gravityScale=inJuggle ? 1 : f.vz>0 ? (f.vz<100?.81:1) : 1.10;
+    f.vz -= grav * gravityScale * STEP;
     if (f.z === 0) {
       f.vz = 0;
       f.airLaunches = 0;
@@ -679,10 +681,15 @@ function stepPhysics(f, input, events, tick) {
         enter(f, "Landing");
       }
       events.push({kind: "dust", x: f.x, y: f.y, color: "#d6e7ef", power: 2});
+      events.push({kind:"footstep",x:f.x,y:f.y,z:0,id:f.id,power:3});
     }
   }
 
+  const oldStride=Math.floor(f.walkPhase);
   f.walkPhase += Math.hypot(f.vx, f.vy) * STEP / 24;
+  if(f.z===0&&(f.state==="Walk"||f.state==="RunLoop")&&Math.floor(f.walkPhase)>oldStride){
+    events.push({kind:"footstep",x:f.x,y:f.y,z:0,id:f.id,power:f.state==="RunLoop"?2:1});
+  }
 }
 
 function separateFighters(a, b) {
@@ -703,7 +710,10 @@ function separateFighters(a, b) {
   const xSpan = boxA[1] - boxA[0], ySpan = boxA[3] - boxA[2];
   const xGap = xSpan - Math.abs(a.x - b.x);
   const yGap = ySpan - Math.abs(a.y - b.y);
-  if (xGap <= yGap * 1.65) {
+  // At the side wall, separate horizontally into the playable area. Otherwise
+  // a shallow lane overlap can repeatedly undo every attempted depth movement.
+  const atWall = Math.min(a.x,b.x) <= bounds.minX+.6 || Math.max(a.x,b.x) >= bounds.maxX-.6;
+  if (atWall || xGap <= yGap * 1.65) {
     a.x = clamp(a.x - sign * xGap / 2, bounds.minX, bounds.maxX);
     b.x = clamp(a.x + sign * xSpan, bounds.minX, bounds.maxX);
     a.x = clamp(b.x - sign * xSpan, bounds.minX, bounds.maxX);
@@ -744,6 +754,8 @@ function applyHit(a, b, move, point, game) {
     )
   );
   const armor = b.move?.armor && b.age < b.move.activeEnd;
+  const perfectGuard=block && b.state==="GuardStart" && b.age<=2;
+  const counterHit=!block&&!armor&&b.move&&b.age<b.move.start;
 
   b.hp = Math.max(damageFloor(b, game), b.hp - amount);
 
@@ -761,7 +773,7 @@ function applyHit(a, b, move, point, game) {
     b.hitsTaken++;
     b.lastHit = game.tick;
   } else {
-    b.guard = Math.max(0, b.guard - (move.break ?? 22));
+    b.guard = Math.max(0, b.guard - Math.round((move.break ?? 22)*(perfectGuard?.58:1)));
   }
 
   if (b.hp === 0) {
@@ -790,7 +802,7 @@ function applyHit(a, b, move, point, game) {
       b.airHits > combat.maximumAirHits
     );
     const adjustedStun = isAiVsPlayer ? Math.max(9, Math.round((move.stun ?? 16) * 0.72)) : move.stun;
-    b.stun = b.knock ? 18 : adjustedStun;
+    b.stun = b.knock ? 18 : adjustedStun + (counterHit?3:0);
 
     let hitState = "HitLight";
     if (move.lift > 0 && !wasAirborne) {
@@ -848,6 +860,7 @@ function applyHit(a, b, move, point, game) {
     kind: block ? "block" : "hit",
     stage: "impact",
     tier,
+    perfectGuard,counterHit:Boolean(counterHit),
     vfxKind: move.vfxKind ?? null,
     x: point[0],
     y: point[1],
@@ -1187,6 +1200,7 @@ export class GameLoop {
           tag: attacker.move.tag,
           move: attacker.moveKey,
           range: attacker.move.box[1],
+          sockets:swingSockets(attacker),
           originX: attacker.x,
           face: attacker.face,
           color: profiles[attacker.id].color

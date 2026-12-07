@@ -17,6 +17,7 @@ export function observeControlVisibility(canvas) {
   const observer=new ResizeObserver(measure);
   observer.observe(canvas);observer.observe(cluster);
   addEventListener("resize",measure,{passive:true});
+  addEventListener("cem-control-layout",measure);
   return (x,y,halfWidth,height)=>{
     const next=!!bounds&&overlapsControls(x,y,halfWidth,height,bounds,dimmed?.035:.012);
     if (next===dimmed)return;

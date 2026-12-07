@@ -151,3 +151,26 @@ body #touch .actions .ultimate-attack.held{transform:scale(.92)}
 .fight:has(#room:not([hidden])) #status:empty{display:none}
 .fight #battle-music{min-width:30px;color:#cfebff}
 .fight #battle-music[aria-pressed="false"]{opacity:.55}
+body #touch{opacity:var(--touch-opacity,1)}
+body.fight #touch #stick-zone,body.training #touch #stick-zone{
+  left:max(var(--cem-stick-left,1%), env(safe-area-inset-left));
+  bottom:max(var(--cem-stick-bottom,2.5%),env(safe-area-inset-bottom));
+}
+body.fight #touch #stick,body.training #touch #stick{
+  width:calc(clamp(82px,24dvh,150px) * var(--cem-stick-size,1));
+}
+body.fight #touch .actions,body.training #touch .actions{
+  right:max(var(--cem-action-right,2%),env(safe-area-inset-right));
+  bottom:max(var(--cem-action-bottom,3%),env(safe-area-inset-bottom));
+}
+body.fight #touch .actions button,body.training #touch .actions button{
+  width:calc(clamp(49px,13.6dvh,78px) * var(--cem-action-size,1));
+}
+body.fight #touch .actions .primary-attack,body.training #touch .actions .primary-attack{
+  width:calc(clamp(57px,16dvh,89px) * var(--cem-action-size,1));
+}
+body.fight #touch .actions .ultimate-attack,body.training #touch .actions .ultimate-attack{
+  width:calc(clamp(63px,18dvh,96px) * var(--cem-action-size,1));
+}
+#touch-layout-options{display:flex;gap:6px;flex-wrap:wrap}
+#touch-layout-options input{width:53px}

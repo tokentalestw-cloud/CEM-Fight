@@ -149,6 +149,41 @@ const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:9000});
   await a.keyboard.up("d");
   await a.keyboard.press("j");
   await wait(b,hp=>window.__cemEngine3.game.players[1].hp<hp,hp);
+  if(process.env.CEM_FULL_KO==="1"){
+   assert.equal(isShared,true);
+   assert.equal(hp,460,"opponent must start at full health");
+   for(let n=0;n<520;n++){
+    const [one,two]=await a.evaluate(()=>window.__cemEngine3.game.players.map(({x,y,z,face,hp,state,invul,cooldown,energy})=>({x,y,z,face,hp,state,invul,cooldown,energy})));
+    if(two.hp<=0)break;
+    if(process.env.CEM_KO_TRACE && n%35===0)console.log(JSON.stringify({n,one,two}));
+    if(two.invul>5||two.z>45||one.state!=="Idle"&& !["Walk","RunStop"].includes(one.state)){
+      await a.waitForTimeout(100);continue;
+    }
+    const move=one.x<=two.x?"d":"a";
+    if(Math.abs(one.y-two.y)>23){
+      const lane=one.y<two.y?"s":"w";await a.keyboard.down(lane);await a.waitForTimeout(82);await a.keyboard.up(lane);
+    }else if(Math.abs(one.x-two.x)>95||one.face*(two.x-one.x)<0){
+      await a.keyboard.down(move);await a.waitForTimeout(95);await a.keyboard.up(move);
+    }
+    else {
+      const key=one.energy>=48&&!one.cooldown.awaken?"p":one.energy>=21&&!one.cooldown.skill1?"u":"h";
+      await a.keyboard.press(key);await a.waitForTimeout(160);
+    }
+   }
+   assert.equal(await b.evaluate(()=>window.__cemEngine3.game.players[1].hp),0,"all full-health damage must be dealt via inputs");
+   await wait(a,()=>window.__cemEngine3.game.players[0].state==="Victory");
+   await wait(b,()=>window.__cemEngine3.game.players[1].state==="Defeat");
+   assert.match(await a.locator("#status").textContent(),/勝利/);
+   assert.match(await b.locator("#status").textContent(),/敗北/);
+   if(art)await a.screenshot({path:art+"/ko.png"});
+   await a.locator("#leave").click();await b.locator("#lobby").waitFor({state:"visible"});
+   await a.locator("#create").click();
+   await wait(a,old=>window.__cemEngine3.netSession?.code!==old,room);
+   const fresh=await a.evaluate(()=>window.__cemEngine3.netSession.code);
+   await b.locator("#code").fill(fresh);await b.locator("#join").click();
+   await wait(b,()=>window.__cemEngine3.game.players.length===2&&window.__cemEngine3.game.players.every(f=>f.hp===f.maxHp));
+   console.log("PASS browser full-health KO, synchronized victory/defeat, new room and full health restart");
+  }
   if(art)await b.screenshot({path:art+"/duel.png"});
   await a.locator("#leave").click();
   await b.locator("#lobby").waitFor({state:"visible"});

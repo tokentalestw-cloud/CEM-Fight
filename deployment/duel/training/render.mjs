@@ -124,7 +124,7 @@ export class CameraController {
     const density = Math.min(
       devicePixelRatio || 1,
       this.quality,
-      Math.sqrt(2_600_000 / Math.max(1, width * height))
+      Math.sqrt((this.quality>2 ? 3_000_000 : 2_600_000) / Math.max(1,width*height))
     ) * this.resolutionScale;
     const pixelWidth = Math.max(1, Math.round(width * density));
     const pixelHeight = Math.max(1, Math.round(height * density));
