@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEM Fight · R03 Attack1 混合骨骼原型</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0c141e;color:#e8eff5}body{max-width:1200px;margin:auto;padding:20px}header{border-bottom:1px solid #395768;margin-bottom:16px}h1{font-size:clamp(23px,4vw,42px);margin:0 0 8px}p{color:#a9c1d3}.panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0}figcaption{padding:6px 0;color:#a3d9ff}canvas{width:100%;height:auto;background:#152130;border:1px solid #3d5364}.controls{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;align-items:center}button,select{font:inherit;padding:8px;color:#e8eff5;background:#1b3040;border:1px solid #4e6e82;border-radius:6px}input[type=range]{flex:1;min-width:95px}output{display:block;font-variant-numeric:tabular-nums;color:#8fe5c9}
+</style>
+<main>
+<header><h1>R03 阿祥｜正手快斬</h1><p>固定鏡位，兩側共用 Attack1 戰鬥時間軸。原型用核准圖切片，局部接縫仍待描修。</p></header>
+<section class="panels">
+<figure><figcaption>既有 Sprite</figcaption><canvas id="legacy" width="600" height="365"></canvas></figure>
+<figure><figcaption>混合骨骼原型</figcaption><canvas id="hybrid" width="600" height="365"></canvas></figure>
+</section>
+<section class="controls">
+<button id="play" type="button">播放</button><button id="prev" type="button">上一姿勢</button><button id="next" type="button">下一姿勢</button>
+<label>速度 <select id="speed"><option value="1">正常</option><option value=".25">0.25×</option></select></label>
+<label><input id="overlay" type="checkbox">關節與武器錨點</label>
+<input id="tick" type="range" min="0" value="0" aria-label="Attack1 時間軸">
+</section>
+<output id="status" aria-live="polite">載入素材</output>
+</main>
+<script type="module" src="./review.mjs"></script>
+</html>
