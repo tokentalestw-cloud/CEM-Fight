@@ -58,6 +58,20 @@ SKILLS = {
 }
 
 
+# Duel ultimates keep distinct targeting and impulse profiles.
+ULTIMATES = {
+    "fu": dict(dmg=115, reach=340, yrange=120, knock=530.0, lift=345.0),
+    "sheng": dict(dmg=106, reach=285, yrange=100, lunge=62, knock=640.0, lift=180.0, forward=True),
+    "xiang": dict(dmg=101, reach=382, yrange=108, lunge=45, knock=385.0, lift=400.0),
+    "qi": dict(dmg=109, reach=314, yrange=155, knock=460.0, lift=260.0),
+    "xuan": dict(dmg=96, reach=326, yrange=155, knock=303.0, lift=475.0),
+    "chi": dict(dmg=102, reach=363, yrange=136, knock=-345.0, lift=165.0),
+    "min": dict(dmg=105, reach=375, yrange=122, knock=230.0, lift=145.0),
+    "wei": dict(dmg=100, reach=367, yrange=112, lunge=74, knock=450.0, lift=270.0, forward=True),
+    "yun": dict(dmg=104, reach=317, yrange=162, knock=420.0, lift=455.0),
+}
+
+
 class Fighter:
     def __init__(self, socket, character, slot, max_hp=None):
         self.socket = socket
@@ -80,6 +94,7 @@ class Fighter:
         self.dx = self.dy = 0.0
         self.guard = self.attack = self.dash_req = self.jump_req = False
         self.skill_req = None
+        self.skill_req_until = self.attack_tap_until = 0.0
         self.active_skill = None
         self.action_until = self.next_attack = self.input_until = 0.0
         self.dash_until = self.next_dash = self.hit_until = self.hitstun_until = 0.0
@@ -183,7 +198,8 @@ class Room:
         if guarded:
             opp.vx += push_dir * knock * 0.35 * inv_mass
         else:
-            opp.vx += push_dir * knock * inv_mass
+            opp.vx += push_dir * knock * inv_mass * (1.12 if heavy else 1.04)
+            opp.vy += max(-.24, min(.24, (opp.y - attacker.y) / 145)) * knock * inv_mass
             if lift > 0 and opp.mass < 1.65:
                 opp.vz = max(opp.vz, lift * inv_mass)
             # Hitstun interrupts non-super-armor enemies
@@ -206,13 +222,13 @@ class Room:
             attacker.combo_until = now + 2.4
             attacker.energy = min(attacker.max_energy, attacker.energy + (12.0 if heavy else 9.0))
         if heavy and not guarded:
-            self.hitstop_until = max(self.hitstop_until, now + 0.055)
+            self.hitstop_until = max(self.hitstop_until, now + 0.035)
         elif not guarded:
-            self.hitstop_until = max(self.hitstop_until, now + 0.025)
+            self.hitstop_until = max(self.hitstop_until, now + 0.020)
         self.pending_events.append(dict(
             kind="guard" if guarded else "hit",
             x=round(opp.x, 1), y=round(opp.y, 1), z=round(opp.z, 1),
-            dmg=actual, heavy=heavy, target=opp_idx,
+            dmg=actual, heavy=heavy, target=opp_idx, slot=attacker.slot, move=attacker.active_skill,
             dir=push_dir,
         ))
         return True
@@ -542,9 +558,13 @@ class Room:
                 continue
             targets = self._targets_for(slot)
 
+            if fighter.skill_req_until < now:
+                fighter.skill_req = None
             if fighter.socket is not None and fighter.skill_req in SKILLS:
                 sk_name = fighter.skill_req
                 sk = SKILLS[sk_name]
+                if sk_name == "awaken":
+                    sk = {**sk, **ULTIMATES.get(fighter.character, {})}
                 if now >= fighter.cooldowns[sk_name] and fighter.energy >= sk["cost"] and now >= fighter.next_attack - 0.12:
                     fighter.energy -= sk["cost"]
                     fighter.cooldowns[sk_name] = now + sk["cd"]
@@ -557,14 +577,17 @@ class Room:
                     fighter.x = min(ARENA_MAX_X, max(ARENA_MIN_X, fighter.x + fighter.face * sk["lunge"]))
                     for opp in targets:
                         dx = opp.x - fighter.x
-                        in_front = (sk_name != "skill1") or (dx * fighter.face >= -48)
+                        in_front = not (sk_name == "skill1" or sk.get("forward")) or dx * fighter.face >= -48
                         if in_front and abs(dx) <= sk["reach"] and abs(opp.y - fighter.y) <= sk["yrange"]:
                             opp_idx = self.players.index(opp)
                             self._apply_hit(fighter, opp, opp_idx, round(sk["dmg"] * 1.25), sk["knock"], sk["lift"], True, now)
-                fighter.skill_req = None
-                continue
+                    fighter.skill_req = None
+                    continue
+                if now < fighter.cooldowns[sk_name] or fighter.energy < sk["cost"]:
+                    fighter.skill_req = None
 
-            if fighter.attack and now >= fighter.next_attack:
+            if (fighter.attack or now < fighter.attack_tap_until) and now >= fighter.next_attack:
+                fighter.attack_tap_until = 0.0
                 is_enemy = fighter.socket is None
                 air_atk = not is_enemy and fighter.z > 24
                 fighter.next_attack = now + (2.1 if is_enemy else 0.34)
@@ -763,6 +786,8 @@ async def socket_handler(request):
                     player.dx, player.dy = dx / magnitude, dy / magnitude
                     player.guard = data.get("guard") is True
                     player.attack = data.get("attack") is True
+                    if data.get("attackTap") is True:
+                        player.attack_tap_until = now + .16
                     if data.get("dash") is True:
                         player.dash_req = True
                     if data.get("jump") is True:
@@ -770,6 +795,7 @@ async def socket_handler(request):
                     skill = data.get("skill")
                     if skill in SKILLS:
                         player.skill_req = skill
+                        player.skill_req_until = now + .16
                     player.last_input, player.input_until = now, now + 0.25
             except (ValueError, TypeError) as exc:
                 await ws.send_json(dict(type="error", message=str(exc) if player is None else "輸入錯誤"))

@@ -78,7 +78,7 @@ function texture(ribbon,motif){
   ink.addColorStop(0,ribbon.color+"20");ink.addColorStop(.46,ribbon.color);
   ink.addColorStop(.84,ribbon.core);ink.addColorStop(1,"#fff8ec");
   ctx.strokeStyle=ink;ctx.fillStyle=ink;ctx.lineJoin="round";ctx.lineCap="round";
-  ctx.shadowColor=ribbon.color;ctx.shadowBlur=24;ctx.lineWidth=motif==="dragon"?15:5;
+  ctx.shadowColor=ribbon.color;ctx.shadowBlur=30;ctx.lineWidth=motif==="dragon"?12:4;
   if(motif==="dragon")dragon(ctx);else crest(ctx,motif);
   textures.set(ribbon.id,canvas);return canvas;
 }
@@ -97,7 +97,7 @@ export function drawUltimate(ctx,ribbon,age){
   ctx.save();
   ctx.translate(ribbon.x,ribbon.y-ribbon.z);
   ctx.scale(ribbon.face,1);
-  ctx.globalAlpha=fade*.9;
+  ctx.globalAlpha=fade*.38;
   const height=width*.53, left=motif==="dragon"?-width*.38:-width*.5;
   ctx.drawImage(art,left,-height*.61,width,height);
   ctx.restore();

@@ -1,3 +1,5 @@
+import {preloadCinematic} from "./cinematic.mjs";
+import {observeControlVisibility} from "./control-visibility.mjs";
 // Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
 import {StageLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
@@ -124,6 +126,7 @@ const hitFlashStates = new Set(["HitLight", "HitHeavy", "Launch", "AirHit", "Gua
 export class CameraController {
   constructor(canvas) {
     this.canvas = canvas;
+    this.updateControlVisibility=observeControlVisibility(canvas);
     this.ctx = canvas.getContext("2d");
     this.back = sprite("nthu-lawn.jpg");
     this.portraits = Object.fromEntries(Object.keys(profiles).filter(id => !profiles[id].encounterOnly).map(id => [id, sprite(id + "_portrait.png")]));
@@ -208,6 +211,7 @@ export class CameraController {
   }
 
   prepare(players) {
+    for(const fighter of players)preloadCinematic(fighter.id);
     const keys = players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)).sort().join(",");
     if (keys !== this.lineup) {
       this.gpu?.clearAtlas();
@@ -346,6 +350,7 @@ export class CameraController {
       ctx.restore();
     }
 
+    effects.drawCinematicBackdrop(ctx,w,h);
     this.stageLight.ambient(ctx, game.tick, this.quality);
     effects.drawFloor(ctx);
 
@@ -404,6 +409,10 @@ export class CameraController {
       const iy = Number.isFinite(old?.y) ? old.y + (f.y - old.y) * safeAlpha : f.y;
       const iz = Number.isFinite(old?.z) ? old.z + (f.z - old.z) * safeAlpha : f.z;
 
+      if (f===focusFighter) {
+        const spriteHeight=166*charScale*scale;
+        this.updateControlVisibility((ix*scale+matrix.e)/w,((iy-iz)*scale+matrix.f)/h,spriteHeight*.38/w,spriteHeight/h);
+      }
       this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
 
       const anim = this.animation(f.id, f.enemyArt);
@@ -621,6 +630,8 @@ export class CameraController {
 
     effects.draw(ctx, delta);
     ctx.restore();
+
+    effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay
     ctx.save();

@@ -142,3 +142,6 @@ body #touch .actions .ultimate-attack.ultimate-ready{
 }
 body #touch .actions .ultimate-attack.ultimate-ready span{color:#421e30}
 body #touch .actions .ultimate-attack.held{transform:scale(.92)}
+#touch .actions button{transition:opacity 95ms linear,transform 90ms ease-out}
+#touch .actions.fighter-behind-controls button:not(.held):not(:focus-visible){opacity:.27}
+#touch .actions button.held,#touch .actions button:focus-visible{opacity:1}

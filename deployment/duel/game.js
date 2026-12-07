@@ -1,3 +1,4 @@
+import {createImpactHaptics} from "./training/impact.mjs";
 import {createTouchSkillDisplay} from "./training/touch-skills.mjs";
 // CEM Fight — Combat Engine 3.0 Unified Solo Campaign & Online Room-Code Duel Client
 // Drives Solo Campaign directly on the 60Hz client-side Combat Engine 3.0,
@@ -47,6 +48,9 @@ const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
 const updateTouchSkills = createTouchSkillDisplay($("touch"));
 const input = new InputManager($("stick"), actionButtons);
 const audio = new AudioManager();
+const impactHaptics=createImpactHaptics();
+let hapticsEnabled=true;
+try { hapticsEnabled=localStorage.getItem("cem.alpha.haptics") !== "false"; } catch {}
 const camera = new CameraController($("arena"));
 let effects = new EffectManager();
 const clock = new FixedClock();
@@ -135,7 +139,7 @@ let netSession = null; // {code, slot, token, character, stageKey}
 let reconnecting = false;
 let netGameView = null;
 let netPrev = [];
-let lastNetSendAt = 0;
+let lastNetSendAt = 0, lastSnapshotAt=0, snapshotInterval=1000/60;
 
 function mapServerFighterToEngine(sf, slot, prevF, tick) {
   const id = kitProfiles[sf.character] ? sf.character : "xiang";
@@ -290,6 +294,9 @@ function connectDuelSocket(initialPayload) {
     }
 
     if (msg.type === "state") {
+      const now=performance.now(), gap=now-lastSnapshotAt;
+      if (lastSnapshotAt && gap>4 && gap<80) snapshotInterval=snapshotInterval*.8+gap*.2;
+      lastSnapshotAt=now;
       const wasWaiting = Boolean(netGameView?.waitingForPeer);
       const tick = (netGameView?.tick ?? 0) + 1;
       if (netGameView && !wasWaiting) snapCoords(netGameView.players, netPrev);
@@ -301,9 +308,9 @@ function connectDuelSocket(initialPayload) {
         const vfxEvents = [];
         for (const se of msg.events) {
           const owner = mapped[se.slot ?? 0] ?? mapped[0];
-          if (se.kind === "hit" || se.kind === "block") {
+          if (se.kind === "hit" || se.kind === "block" || se.kind === "guard") {
             vfxEvents.push({
-              kind: se.kind,
+              kind: se.kind==="guard" ? "block" : se.kind,
               x: se.x ?? owner.x,
               y: se.y ?? owner.y,
               z: (se.z ?? 0) + 65,
@@ -312,6 +319,8 @@ function connectDuelSocket(initialPayload) {
               source: owner.id,
               sourceSlot: se.slot ?? 0,
               power: se.heavy ? 6 : 3,
+              targetSlot: se.target,
+              move: se.move,
               face: owner.face
             });
           } else if (se.kind === "skill" || se.kind === "slash") {
@@ -332,6 +341,7 @@ function connectDuelSocket(initialPayload) {
         if (vfxEvents.length) {
           effects.add(vfxEvents, mapped);
           audio.play(vfxEvents);
+          impactHaptics(vfxEvents,netSession?.slot ?? 0,hapticsEnabled);
         }
       }
 
@@ -477,6 +487,7 @@ function frameLoop(now) {
       const events = soloGame.step(cmd);
       effects.add(events, soloGame.players);
       audio.play(events);
+      impactHaptics(events,0,hapticsEnabled);
 
       for (let i = 0; i < events.length; i++) {
         if (events[i].kind === "hy-reinforcements") {
@@ -525,7 +536,8 @@ function frameLoop(now) {
         type: "input",
         x: Math.max(-1, Math.min(1, cmd.x)),
         y: Math.max(-1, Math.min(1, cmd.y)),
-        attack: Boolean(cmd.held.attack || cmd.pressed.has("attack") || cmd.held.heavy || cmd.pressed.has("heavy")),
+        attack: Boolean(cmd.held.attack || cmd.held.heavy),
+        attackTap: cmd.pressed.has("attack") || cmd.pressed.has("heavy"),
         guard: Boolean(cmd.held.guard),
         dash: Boolean(cmd.pressed.has("dash")),
         jump: Boolean(cmd.pressed.has("jump")),
@@ -535,7 +547,7 @@ function frameLoop(now) {
     if (netGameView) {
       if (netGameView.waitingForPeer) netGameView.tick++;
       camera.observeFrame(dt);
-      camera.draw(netGameView, netPrev, 0.75, dt, debugOpts, effects);
+      camera.draw(netGameView, netPrev, Math.min(1,.28+(now-lastSnapshotAt)/snapshotInterval), dt, debugOpts, effects);
     }
   }
 

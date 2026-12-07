@@ -1,3 +1,4 @@
+import {createImpactHaptics} from "./impact.mjs";
 import {createTouchSkillDisplay} from "./touch-skills.mjs";
 import {GameLoop, FixedClock, phase} from "./engine.mjs";
 import {profiles} from "./moves.mjs";
@@ -28,6 +29,7 @@ const debugBoxes = ["hit", "hurt", "push", "projectile"];
 const telemetry = $("lab-telemetry");
 const input = new InputManager($("stick"), buttons);
 const audio = new AudioManager();
+const impactHaptics=createImpactHaptics();
 const camera = new CameraController($("canvas"));
 const clock = new FixedClock();
 
@@ -308,22 +310,18 @@ function render(now) {
     stats.move = move;
     stats.maxCombo = Math.max(stats.maxCombo, f.combo);
 
-    let maxHitPower = 0;
     for (let i = 0; i < events.length; i++) {
       const event = events[i];
       if (event.kind === "combo-end" && event.sourceSlot === 0) stats.comboEnd = game.tick;
       if (event.sourceSlot === f.slot && event.amount) {
         stats.damage += event.amount;
         if (["skill1", "skill2", "awaken"].includes(event.move)) stats.skill += event.amount;
-        if (event.kind === "hit" && event.power > maxHitPower) maxHitPower = event.power;
       }
     }
     effects.add(events, game.players);
     audio.muted = !$("sound").checked;
     audio.play(events);
-    if ($("haptics").checked && maxHitPower > 0) {
-      navigator.vibrate?.(Math.min(32, 7 + maxHitPower * 2));
-    }
+    impactHaptics(events,f.slot,$("haptics").checked);
     if (alphaMode && game.result !== null) {
       panel(game.result === -1 ? "平手" : game.result === f.team ? "作戰勝利" : "作戰失敗", {retry: true, exit: true});
     }

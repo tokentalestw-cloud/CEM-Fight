@@ -1,3 +1,4 @@
+import {impactImpulse} from "./impact.mjs";
 // CEM Fight — Combat Engine 3.0
 // Fixed 60Hz Authoritative Simulation, 32-State CombatStateMachine, LF2 3D Physics,
 // Configurable 100-150ms Input Buffer, Combo & Juggle Scaling, Zero-GC Tick Execution.
@@ -631,7 +632,7 @@ function stepPhysics(f, input, events, tick) {
     }
     f.vy = approach(f.vy, 0, decelStep * 0.65);
   } else if (disabledStates.has(f.state)) {
-    const airDrag = f.z > 0 ? 10 : 22;
+    const airDrag = f.z > 0 ? 8 : f.state === "HitHeavy" || f.state === "GuardHit" ? 16 : 20;
     f.vx = approach(f.vx, 0, airDrag);
     f.vy = approach(f.vy, 0, airDrag);
   } else if (f.state === "RunStop") {
@@ -743,7 +744,7 @@ function applyHit(a, b, move, point, game) {
   const moveKey = move.key ?? a.moveKey ?? "Attack1";
   const tier = resolveHitTier(move, moveKey);
   const rawStop = move.stop ?? (tier === "skill" ? 6 : tier === "heavy" ? 5 : 3);
-  const stop = Math.max(2, Math.round(rawStop * combat.hitStopScale));
+  const stop = Math.max(2, Math.min(tier === "light" ? 3 : 5, Math.round(rawStop * combat.hitStopScale)));
   a.freeze = Math.max(a.freeze, stop);
   b.freeze = Math.max(b.freeze, stop);
 
@@ -763,7 +764,8 @@ function applyHit(a, b, move, point, game) {
     enter(b, "GuardBreak");
   } else if (block) {
     enter(b, "GuardHit");
-    b.vx = a.face * Math.min(180, (move.push ?? 140) * 0.42);
+    const push = impactImpulse(a,b,Math.min(175,Math.abs(move.push ?? 140)*.42),profiles[b.id].mass,1);
+    b.vx=push.vx; b.vy=push.vy;
   } else if (!armor) {
     const wasAirborne = b.z > 2;
     if (wasAirborne) b.airHits++;
@@ -794,7 +796,9 @@ function applyHit(a, b, move, point, game) {
     enter(b, hitState);
 
     const attraction = a.id === "chi" && move.push < 0 && b.aura === "metal" && b.auraUntil >= game.tick ? 1.35 : 1;
-    b.vx = (a.face * move.push * combat.knockbackScale * attraction) / (profiles[b.id].mass ?? 1);
+    const weight = tier === "skill" ? 1.12 : tier === "heavy" ? 1.1 : 1;
+    const push = impactImpulse(a,b,move.push,profiles[b.id].mass ?? 1,weight,combat.knockbackScale*attraction);
+    b.vx=push.vx; b.vy=push.vy;
     if (move.lift > 0) {
       const gravPenalty = Math.max(0.55, 1 - b.airHits * 0.12);
       b.vz = (b.knock ? Math.min(move.lift, 265) : move.lift) * gravPenalty;

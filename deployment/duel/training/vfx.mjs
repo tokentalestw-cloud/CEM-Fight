@@ -1,3 +1,4 @@
+import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} from "./cinematic.mjs";
 import {drawUltimate, prepareUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Independent 4-Stage VFX & Unified Impact Presentation System
 // Pooled emitters, additive slash trails, tinted afterimages, ground decals, shockwaves,
@@ -402,6 +403,7 @@ export class EffectManager {
     this.shake = 0;
     this.shakeEnabled = true;
     this.focal = null;
+    this.cinematic=null;
     this.quality = 2;
     this._seed = 1;
   }
@@ -457,7 +459,7 @@ export class EffectManager {
 
       // Stage 1: Skill Anticipation / Prep
       if (ev.kind === "skill-prep") {
-        if(ev.move === "awaken") prepareUltimate(id,t.main,t.hot);
+        if(ev.move === "awaken"){ prepareUltimate(id,t.main,t.hot); preloadCinematic(id); }
         const s = this.pools.shockwaves.acquire();
         s.x = ev.x - face * 18;
         s.y = ev.y;
@@ -535,7 +537,11 @@ export class EffectManager {
         r.ultimate = ev.move === "awaken" && r.signature && (ev.pulse ?? 0) === 0;
         if (r.ultimate) {
           r.radius = Math.max(104,Math.min(134,(ev.range ?? 198)*.5));
-          r.life = .68;
+          r.life = .65;
+          if(cinematics[id]){
+            preloadCinematic(id);
+            this.cinematic={id,face,age:0,life:1.14};
+          }
         } else if (r.signature) {
           r.radius *= 1.27;
           r.life = .37;
@@ -699,6 +705,7 @@ export class EffectManager {
       this.focal.life = Math.max(0, this.focal.life - dt);
       if (this.focal.life <= 0) this.focal = null;
     }
+    if(this.cinematic && (this.cinematic.age+=dt)>=this.cinematic.life)this.cinematic=null;
     this.shake = this.shakeEnabled ? Math.max(0, this.shake - dt * 36) : 0;
 
     this.pools.particles.stepAll(dt, (p, d) => {
@@ -1054,6 +1061,9 @@ export class EffectManager {
     ctx.fillText("Red", -12, 54);
     ctx.restore();
   }
+
+  drawCinematicBackdrop(ctx,w,h) {drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality);}
+  drawCinematicTitle(ctx,w,h) {drawCinematicTitle(ctx,w,h,this.cinematic);}
 
   draw(ctx, delta) {
     this.step(delta);
