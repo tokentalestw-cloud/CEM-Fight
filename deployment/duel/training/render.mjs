@@ -562,7 +562,15 @@ export class CameraController {
         ctx.stroke();
         ctx.restore();
       }
-      if (profiles[f.id].encounterOnly && f.move && f.age < f.move.start) {
+      if (f.id === "bike_admin" && f.moveKey === "skill1" && f.move && f.age < f.move.start) {
+        const windingUp = f.age >= 24;
+        effects.bicycle(ctx, x + f.face * 48, y - z - (windingUp ? 92 : 29), f.face, windingUp ? -.24 : 0);
+        ctx.fillStyle = "#ffd497";
+        ctx.font = "bold 14px system-ui";ctx.textAlign = "center";
+        ctx.fillText(windingUp ? "舉起腳踏車！" : "喀嚓！上鎖中", x, y - z - 175);
+        ctx.textAlign = "start";
+      }
+      if (f.aiStyle === "hy_support" && f.move && f.age < f.move.start) {
         ctx.fillStyle = profiles[f.id].color;
         ctx.font = "bold 13px system-ui";
         ctx.textAlign = "center";
@@ -574,7 +582,7 @@ export class CameraController {
       if (game.mode === "solo" && f.slot > 0 && f.hp > 0) {
         const bw = 64;
         const bx = x - bw * 0.5;
-        const by = y - z - 156;
+        const by = y - z - (f.enemyArt ? Math.max(73, 148 * f.visualScale + 10) : 156);
         ctx.fillStyle = "#081422cc";
         ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
         ctx.fillStyle = "#4be3d4";

@@ -517,6 +517,7 @@ export class EffectManager {
 
       // Stage 2: Active Attack / Skill Release (Slash Trails + Ground Decals + Afterimages)
       if (ev.kind === "slash") {
+        if (ev.vfxKind === "bicycle") continue;
         const r = this.pools.ribbons.acquire();
         r.id = id;
         r.x = ev.x;
@@ -776,8 +777,36 @@ export class EffectManager {
     ctx.restore();
   }
 
+  bicycle(ctx, x, y, facing, angle = 0) {
+    if (typeof Image === "undefined") return;
+    if (!this.bicycleImage) {
+      this.bicycleImage = new Image();
+      this.bicycleImage.src = "/duel/art/campus-bicycle.webp";
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+    ctx.rotate(angle);
+    const art = this.bicycleImage;
+    if (art.complete && art.naturalWidth) {
+      const width = 94, height = width * art.naturalHeight / art.naturalWidth;
+      ctx.drawImage(art, -width / 2, -height / 2, width, height);
+    } else {
+      ctx.strokeStyle = "#e8a77b";ctx.lineWidth = 4;
+      ctx.beginPath();ctx.arc(-27, 11, 15, 0, Math.PI * 2);
+      ctx.moveTo(42,11);ctx.arc(27, 11, 15, 0, Math.PI * 2);
+      ctx.moveTo(-27,11);ctx.lineTo(-9,-12);ctx.lineTo(7,11);ctx.lineTo(-27,11);
+      ctx.moveTo(7,11);ctx.lineTo(20,-15);ctx.lineTo(27,11);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   projectile(ctx, p) {
     const dir = Math.sign(p.vx) || 1;
+    if (p.kind === "bicycle") {
+      this.bicycle(ctx, p.x, p.y - p.z, dir, (p.age ?? 0) * .09);
+      return;
+    }
     const spin = (p.age ?? 0) * 0.32;
     ctx.save();
     ctx.translate(p.x, p.y - p.z);

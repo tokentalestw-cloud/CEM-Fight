@@ -86,6 +86,7 @@ export class AnimationController {
     this.atlasImage = makeImage("/duel/art/" + this.atlas.image);
     this.idle = this.atlasImage; // Backward-compat handle for readiness check
     this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
+    this.enemyStrike = enemyArtUrl && id === "strange_person" ? makeImage("/duel/art/enemy-strange-punch.webp") : null;
     this.fallbackIdle = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_idle.png");
     this.fallbackAction = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_action.png");
     this.slotStates = new Map();
@@ -94,6 +95,7 @@ export class AnimationController {
   preload() {
     const imgs = [this.atlasImage];
     if (this.enemyImage) imgs.push(this.enemyImage);
+    if (this.enemyStrike) imgs.push(this.enemyStrike);
     if (this.fallbackIdle) imgs.push(this.fallbackIdle);
     return Promise.all(imgs.map(waitForImage));
   }
@@ -295,15 +297,18 @@ export class AnimationController {
       const state = canonicalState(f.state);
       const stepBob = (state === "Walk" || state === "RunLoop") ? Math.abs(Math.sin((f.walkPhase ?? 0) * 1.4)) * 3.2 : 0;
       const worldH = (state === "Knockdown" || state === "Defeat" ? 88 : 148) * stature;
-      const worldW = (this.enemyImage.naturalWidth / Math.max(1, this.enemyImage.naturalHeight)) * worldH;
-      const left = x - f.face * worldW * 0.48;
+      const striking = this.enemyStrike?.complete && this.enemyStrike.naturalWidth &&
+        f.moveKey === "Attack1" && f.move && f.age >= f.move.start && f.age < f.move.activeEnd + 4;
+      const art = striking ? this.enemyStrike : this.enemyImage;
+      const worldW = (art.naturalWidth / Math.max(1, art.naturalHeight)) * worldH;
+      const left = x - f.face * worldW * (striking ? 0.42 : 0.48);
       const right = left + f.face * worldW;
       const top = y - z - stepBob - worldH;
       const bottom = y - z - stepBob;
       const sx0 = left * scale + matrix.e, sx1 = right * scale + matrix.e;
       const sy0 = top * scale + matrix.f, sy1 = bottom * scale + matrix.f;
       outCommands.push({
-        image: this.enemyImage,
+        image: art,
         srcRect: null,
         quad: [sx0, sy0, sx1, sy0, sx0, sy1, sx1, sy1],
         opacity,

@@ -1,3 +1,4 @@
+import {hyBalance} from "./moves.mjs";
 const settings = {
   easy: {reaction: 34, skill: false, guard: false, counter: false},
   normal: {reaction: 24, skill: true, guard: true, counter: false},
@@ -32,18 +33,29 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
     };
   }
 
+  if (style.startsWith("campus_")) {
+    const dog = style === "campus_chase", bike = style === "campus_bike";
+    const range = bike ? 250 : dog ? 75 : 63;
+    const ready = attackReady && absX < range && absY < (bike ? 27 : 29) && target.z < 42;
+    return {
+      x: absX > range - 8 ? Math.sign(x) : 0,
+      y: absY > 12 ? Math.sign(target.y - f.y) : 0,
+      held: {run: dog && absX > 110},
+      pressed: ready ? new Set([bike ? "skill1" : "attack"]) : emptyPressed
+    };
+  }
+
   // Dedicated Chapter 1 Final Boss HY AI: cycles Coin/18650 Battery, Paper Barrage, and CV Charge-Discharge Curve with fair punish windows!
   if (style === "boss_hy") {
     const inLane = absY < 54;
-    const overdrive = f.hp < f.maxHp * 0.45;
-    const cadence = overdrive ? 15 : 20;
+    const cadence = hyBalance.cadence;
     const due = (tick + f.slot * 7) % cadence === 0;
 
     if (due && absX < 135 && inLane && target.move && target.age < target.move.activeEnd) {
-      if (tick % 4 === 0) {
+      if (tick % 7 === 0) {
         return {x: retreatDir, y: 0, held: {run: false}, pressed: new Set(["dash"])};
       }
-      f.aiGuardUntil = tick + 14;
+      f.aiGuardUntil = tick + 9;
     }
     const guarding = f.aiGuardUntil > tick;
     let action = null;

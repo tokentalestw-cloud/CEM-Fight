@@ -287,7 +287,7 @@ test("Chapter 1 Final Boss HY: spawns on Stage 6 and executes Coin Cell, 18650 C
   assert.equal(soloBoss.map, "delta");
   assert.equal(soloBoss.isBossStage, true);
   assert.equal(soloBoss.players[1].id, "hy");
-  assert.ok(soloBoss.players[1].maxHp >= 900);
+  assert.equal(soloBoss.players[1].maxHp, 680);
 
   // 2. Verify Skill 1 fires BOTH CR2032 Coin Cell and 18650 Cylindrical Cell projectiles
   const g1 = new GameLoop("hy");

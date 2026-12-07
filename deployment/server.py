@@ -716,14 +716,16 @@ async def socket_handler(request):
                     character = data.get("character")
                     if not isinstance(character, str) or character not in PROFILES:
                         raise ValueError("請先選擇角色")
-                    if kind in ("create", "solo"):
+                    if kind == "solo":
+                        raise ValueError("請從 /solo/ 開始單人闖關")
+                    if kind == "create":
                         if len(ROOMS) >= 64:
                             raise ValueError("房間已滿，請稍後再試")
                         code = f"{secrets.randbelow(10**ROOM_CODE_DIGITS):0{ROOM_CODE_DIGITS}d}"
                         while code in ROOMS:
                             code = f"{secrets.randbelow(10**ROOM_CODE_DIGITS):0{ROOM_CODE_DIGITS}d}"
                         stage_key = data.get("stage", "lawn")
-                        room = ROOMS[code] = Room(code, solo=kind == "solo", stage_key=stage_key)
+                        room = ROOMS[code] = Room(code, stage_key=stage_key)
                     elif kind == "join":
                         code = str(data.get("code", "")).strip()
                         if len(code) != ROOM_CODE_DIGITS or not code.isascii() or not code.isdecimal():

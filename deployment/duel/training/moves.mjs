@@ -275,37 +275,41 @@ for (const ally of hyReinforcements) {
   };
 }
 
-// Chapter 1 Solo Campaign — 6 NTHU Landmarks culminating in Final Boss HY!
+// Campus enemies have their own attacks and cannot be selected as researchers.
+export const hyBalance = {hp: 680, recovery: 102, phaseTwoRecovery: 84, cadence: 29};
+
+const campusEnemies = {
+  squirrel: {name:"松鼠", baseId:"wei", hp:155, speed:153, scale:.49,
+    art:"enemy-squirrel.png", style:"acrobat", bodyHeight:62},
+  campus_dog: {name:"校狗", hp:175, speed:202, scale:.45,
+    art:"enemy-campus-dog.webp", style:"campus_chase", bodyHeight:60, color:"#f4a557",
+    moves:{Attack1:strike(9,26,13,[10,91,40,0,75],{drive:270,push:135,stop:3})}},
+  bike_admin: {name:"鎖腳踏車的管理員", hp:215, speed:121, scale:.91,
+    art:"enemy-bike-admin.webp", style:"campus_bike", color:"#e2a769",
+    moves:{skill1:strike(47,73,21,[0,0,0,0,0],{
+      push:280,stop:4,vfxKind:"bicycle",
+      projectile:{pulse:0,kind:"bicycle",offset:44,height:49,depth:43,radius:30,speed:390,life:68,damage:21}
+    })}},
+  strange_person: {name:"奇怪人物", hp:195, speed:94, scale:.88,
+    art:"enemy-strange-person.webp", style:"campus_sneak", color:"#bfc7ab",
+    moves:{Attack1:strike(5,31,19,[5,81,36,28,129],{drive:145,push:220,stop:4})}}
+};
+for (const [id, enemy] of Object.entries(campusEnemies)) {
+  if (!enemy.moves) continue;
+  profiles[id] = {...profiles.fu, ...enemy, encounterOnly:true, runSpeed:enemy.speed * 1.27};
+}
+
+const campusWave = (stage, stageTitle, ...groups) => ({
+  stage,stageTitle, enemies:groups.flatMap(([id,count]) =>
+    Array.from({length:count}, () => ({...campusEnemies[id], id:campusEnemies[id].baseId ?? id})))
+});
+
 export const soloWaveRoster = [
-  {
-    stage: "lawn", stageTitle: "清華大草坪", enemyId: "squirrel", baseId: "wei",
-    name: "靈尾松鼠精", count: 3, hp: 230, speed: 172, scale: 0.88,
-    art: "enemy-squirrel.png", color: "#4fe3d2", style: "acrobat"
-  },
-  {
-    stage: "cafeteria", stageTitle: "清華小吃部", enemyId: "chef", baseId: "fu",
-    name: "食神鐵鍋主廚", count: 3, hp: 290, speed: 150, scale: 1.02,
-    art: "enemy-chef.png", color: "#ff8c42", style: "brawler"
-  },
-  {
-    stage: "library", stageTitle: "清華圖書館", enemyId: "scholar", baseId: "min",
-    name: "古籍靈墨術士", count: 3, hp: 275, speed: 146, scale: 0.96,
-    art: "enemy-scholar.png", color: "#6ad8ff", style: "memory"
-  },
-  {
-    stage: "plum", stageTitle: "清大梅園", enemyId: "swordsman", baseId: "xiang",
-    name: "寒梅孤影劍客", count: 3, hp: 320, speed: 178, scale: 1.00,
-    art: "enemy-swordsman.png", color: "#9ec9ff", style: "blade"
-  },
-  {
-    stage: "materials", stageTitle: "清大材料館前", enemyId: "golem", baseId: "sheng",
-    name: "晶相岩脈巨靈", count: 2, hp: 390, speed: 134, scale: 1.10,
-    art: "enemy-golem.png", color: "#c59cff", style: "vanguard",
-    subEnemy: {baseId: "qi", name: "赤曜靈羽炎凰", hp: 340, speed: 168, scale: 1.04, art: "enemy-phoenix.png", style: "crystal"}
-  },
-  {
-    stage: "delta", stageTitle: "第一章最終戰 · 台達館前", enemyId: "hy", baseId: "hy",
-    name: "第一章最終 Boss · HY", count: 1, hp: 980, speed: 184, scale: 1.05,
-    art: null, color: "#4be8ff", style: "boss_hy", isBoss: true
-  }
+  campusWave("lawn","清華大草坪",["squirrel",2],["campus_dog",1]),
+  campusWave("cafeteria","清華小吃部",["campus_dog",2],["squirrel",1]),
+  campusWave("library","清華圖書館",["strange_person",2],["squirrel",1]),
+  campusWave("plum","清大梅園",["bike_admin",1],["strange_person",1],["campus_dog",1]),
+  campusWave("materials","清大材料館前",["bike_admin",2],["campus_dog",1],["strange_person",1]),
+  {stage:"delta",stageTitle:"第一章最終戰 · 台達館前",baseId:"hy",
+    name:"第一章最終 Boss · HY",hp:hyBalance.hp,speed:184,scale:1.05,style:"boss_hy",isBoss:true}
 ];

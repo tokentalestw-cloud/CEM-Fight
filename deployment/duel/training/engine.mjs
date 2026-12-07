@@ -3,7 +3,7 @@
 // Configurable 100-150ms Input Buffer, Combo & Juggle Scaling, Zero-GC Tick Execution.
 
 import {attackAnchor} from "./clips.mjs";
-import {profiles, soloWaveRoster, hyReinforcements} from "./moves.mjs";
+import {profiles, soloWaveRoster, hyReinforcements, hyBalance} from "./moves.mjs";
 import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
 import {aiCommand} from "./ai.mjs";
@@ -70,6 +70,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     id,
     displayName: extra.displayName ?? profile.name,
     enemyArt: extra.enemyArt ?? null,
+    bodyHeight: extra.bodyHeight ?? null,
     visualScale: extra.visualScale ?? 1,
     aiStyle: extra.aiStyle ?? profile.style ?? "",
     speedOverride: extra.speed ?? null,
@@ -129,6 +130,9 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
 }
 
 export function hurtbox(f) {
+  if (f.bodyHeight && f.state !== "Knockdown" && f.state !== "Defeat") {
+    return [f.x - 23, f.x + 23, f.y - 15, f.y + 15, f.z + 3, f.z + f.bodyHeight];
+  }
   if (f.state === "Knockdown" || f.state === "Defeat") {
     return [f.x - 28, f.x + 28, f.y - 18, f.y + 18, f.z, f.z + 34];
   }
@@ -247,7 +251,7 @@ function startMove(f, key, game) {
   if (f !== hero && !move.self) {
     const recMap = combat.aiRecoveryTicks ?? {easy: 96, normal: 72, hard: 52, boss: 54};
     const baseCd = f.aiStyle === "boss_hy"
-      ? (f.hp < f.maxHp * 0.45 ? 42 : recMap.boss)
+      ? (f.hp <= f.maxHp * .2 ? hyBalance.phaseTwoRecovery : hyBalance.recovery)
       : (recMap[game.level] ?? recMap.normal);
     f.aiAttackCooldown = Math.max(f.aiAttackCooldown ?? 0, baseCd * f.attackRecoveryMultiplier);
     if (hero && f.team !== hero.team) {
@@ -959,32 +963,16 @@ export class GameLoop {
         speed: wave.speed,
         visualScale: wave.scale,
         aiStyle: wave.style,
-        initialAttackCooldown: 26
+        initialAttackCooldown: 68
       }));
     } else {
-      const spawnCoords = [[650, 344], [745, 396], [825, 362]];
-      for (let i = 0; i < wave.count; i++) {
-        const [sx, sy] = spawnCoords[i % spawnCoords.length];
-        this.players.push(createFighter(wave.baseId, sx, -1, i + 1, 1, sy, {
-          displayName: wave.name,
-          enemyArt: wave.art,
-          hp: wave.hp,
-          speed: wave.speed,
-          visualScale: wave.scale,
-          aiStyle: wave.style,
+      const spawnCoords = [[620, 340], [715, 401], [818, 362], [870, 424]];
+      for (const [i, enemy] of wave.enemies.entries()) {
+        const [sx, sy] = spawnCoords[i];
+        this.players.push(createFighter(enemy.id, sx, -1, i + 1, 1, sy, {
+          displayName: enemy.name, enemyArt: enemy.art, hp: enemy.hp, speed: enemy.speed,
+          visualScale: enemy.scale, bodyHeight: enemy.bodyHeight, aiStyle: enemy.style,
           initialAttackCooldown: 24 + i * 24
-        }));
-      }
-      if (wave.subEnemy) {
-        const sub = wave.subEnemy;
-        this.players.push(createFighter(sub.baseId, 825, -1, wave.count + 1, 1, 364, {
-          displayName: sub.name,
-          enemyArt: sub.art,
-          hp: sub.hp,
-          speed: sub.speed,
-          visualScale: sub.scale,
-          aiStyle: sub.style,
-          initialAttackCooldown: 24 + wave.count * 24
         }));
       }
     }
@@ -1128,9 +1116,7 @@ export class GameLoop {
       if (!guardActiveStates.has(f.state) && !disabledStates.has(f.state)) {
         f.guard = Math.min(100, f.guard + 0.39);
       }
-      const regenRate = f.id === "xuan" && f.state === "Idle"
-        ? 0.33
-        : (f.aiStyle === "boss_hy" && f.hp < f.maxHp * 0.55 ? 0.28 : 0.14);
+      const regenRate = f.id === "xuan" && f.state === "Idle" ? 0.33 : 0.14;
       f.energy = (this.freeEnergy && f === hero)
         ? f.maxEnergy
         : Math.min(f.maxEnergy, f.energy + regenRate);
