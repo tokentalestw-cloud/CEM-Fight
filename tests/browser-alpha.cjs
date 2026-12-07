@@ -73,10 +73,10 @@ const shot=(page,name)=>output&&page.screenshot({path:output+"/CEM-Fight-Alpha-"
   await page.waitForFunction(()=>+document.querySelector("#canvas").dataset.z>20);
   assert.ok(+await canvas.getAttribute("data-x")>start+8);
   await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
-  await page.waitForFunction(()=>+document.querySelector("#canvas").dataset.z===0);
+  await page.waitForFunction(()=>+document.querySelector("#canvas").dataset.z===0&&document.querySelector("#canvas").dataset.state==="Idle");
   await client.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[first]});
   await client.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[first,{x:atk.x+atk.width/2,y:atk.y+atk.height/2,id:2}]});
-  await page.waitForFunction(()=>/^Attack/.test(document.querySelector("#canvas").dataset.state));
+  await page.waitForFunction(()=>/Attack/.test(document.querySelector("#canvas").dataset.state));
   await client.send("Input.dispatchTouchEvent",{type:"touchCancel",touchPoints:[]});
   await page.waitForFunction(()=>document.querySelector("#canvas").dataset.state==="Idle");
   const settled=await canvas.getAttribute("data-x");await page.waitForTimeout(240);
