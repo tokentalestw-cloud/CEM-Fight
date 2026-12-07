@@ -36,50 +36,78 @@ export class InputManager {
       }
     }
 
-    const releaseStick = id => {
-      if (this.finger !== id) return;
-      this.finger = null;
-      this.axis.x = 0;
-      this.axis.y = 0;
-      stick.style.removeProperty("--left");
-      stick.style.removeProperty("--top");
-      stick.style.setProperty("--x", "0px");
-      stick.style.setProperty("--y", "0px");
+    const nativeTouch = navigator.maxTouchPoints > 0 && "TouchEvent" in window;
+    let kind=null, stickBounds=null;
+    const releaseStick = () => {
+      this.finger=null;kind=null;stickBounds=null;
+      this.axis.x=0;this.axis.y=0;
+      stick.style.removeProperty("--left");stick.style.removeProperty("--top");
+      stick.style.setProperty("--x","0px");stick.style.setProperty("--y","0px");
     };
-
-    const move = event => {
-      if (this.finger !== event.pointerId) return;
-      const rect = stick.getBoundingClientRect();
-      const radius = Math.max(20, rect.width * 0.34);
-      const x = (event.clientX - rect.left - rect.width * 0.5) / radius;
-      const y = (event.clientY - rect.top - rect.height * 0.5) / radius;
-      const magnitude = Math.hypot(x, y);
-      const ratio = Math.min(1, Math.max(0, (magnitude - 0.12) / 0.88));
-      this.axis.x = magnitude ? (x / magnitude) * ratio : 0;
-      this.axis.y = magnitude ? (y / magnitude) * ratio : 0;
-      stick.style.setProperty("--x", this.axis.x * radius + "px");
-      stick.style.setProperty("--y", this.axis.y * radius + "px");
+    const move = point => {
+      if(!stickBounds)return;
+      const {cx,cy,radius}=stickBounds;
+      const x=(point.clientX-cx)/radius,y=(point.clientY-cy)/radius;
+      const magnitude=Math.hypot(x,y), ratio=Math.min(1,Math.max(0,(magnitude-.12)/.88));
+      this.axis.x=magnitude?x/magnitude*ratio:0;
+      this.axis.y=magnitude?y/magnitude*ratio:0;
+      stick.style.setProperty("--x",this.axis.x*radius+"px");
+      stick.style.setProperty("--y",this.axis.y*radius+"px");
     };
-
-    zone.addEventListener("pointerdown", event => {
-      if (this.finger !== null) return;
-      if (event.target !== stick && !stick.contains(event.target) && !this.floating) return;
-      event.preventDefault();
-      this.finger = event.pointerId;
-      if (this.floating) {
-        const r = zone.getBoundingClientRect();
-        const half = stick.offsetWidth * 0.5;
-        const clamp = (n, max) => Math.max(0, Math.min(max - 2 * half, n - half));
-        stick.style.setProperty("--left", clamp(event.clientX - r.left, r.width) + "px");
-        stick.style.setProperty("--top", clamp(event.clientY - r.top, r.height) + "px");
+    const start = (point,id,source) => {
+      this.finger=id;kind=source;
+      if(this.floating){
+        const r=zone.getBoundingClientRect(), half=stick.offsetWidth*.5;
+        stick.style.setProperty("--left",Math.max(0,Math.min(r.width-2*half,point.clientX-r.left-half))+"px");
+        stick.style.setProperty("--top",Math.max(0,Math.min(r.height-2*half,point.clientY-r.top-half))+"px");
       }
-      try { zone.setPointerCapture(event.pointerId); } catch {}
-      move(event);
+      const r=stick.getBoundingClientRect();
+      stickBounds={cx:r.left+r.width*.5,cy:r.top+r.height*.5,radius:Math.max(20,r.width*.34)};
+      move(point);
+    };
+    const fromStick = target => this.floating || target===stick || stick.contains(target);
+    zone.addEventListener("pointerdown", event => {
+      if((nativeTouch&&event.pointerType==="touch") || this.finger!==null || !fromStick(event.target))return;
+      event.preventDefault();
+      start(event,event.pointerId,"pointer");
+      try {zone.setPointerCapture(event.pointerId);} catch {}
     });
-
-    zone.addEventListener("pointermove", move);
-    for (const evName of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      zone.addEventListener(evName, pointer => releaseStick(pointer.pointerId));
+    addEventListener("pointermove",event=>{
+      if(kind!=="pointer"||this.finger!==event.pointerId)return;
+      if(event.pointerType==="mouse"&&event.buttons===0){releaseStick();return;}
+      move(event);
+    },true);
+    const pointerEnd=event=>{
+      if(kind==="pointer"&&this.finger===event.pointerId)releaseStick();
+    };
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])addEventListener(type,pointerEnd,true);
+    if(nativeTouch){
+      const currentTouch = touches => {
+        for(let i=0;i<touches.length;i++)if(touches[i].identifier===this.finger)return touches[i];
+        return null;
+      };
+      const syncTouch = event => {
+        if(kind==="touch"&&!currentTouch(event.touches))releaseStick();
+      };
+      // Safari may stop routing pointer events after capture changes. The native
+      // touch list remains authoritative, including releases outside the arena.
+      for(const type of ["touchstart","touchend","touchcancel"])addEventListener(type,syncTouch,{capture:true,passive:true});
+      zone.addEventListener("touchstart",event=>{
+        if(!fromStick(event.target))return;
+        if(!event.changedTouches.length)return;
+        // A fresh touchstart can reuse the stale identifier after an OS gesture.
+        if(kind==="touch"&&currentTouch(event.touches)&&!currentTouch(event.changedTouches))return;
+        event.preventDefault();
+        const point=event.changedTouches[0];
+        start(point,point.identifier,"touch");
+      },{passive:false});
+      addEventListener("touchmove",event=>{
+        if(kind!=="touch")return;
+        const point=currentTouch(event.touches);
+        if(!point){releaseStick();return;}
+        if(event.cancelable)event.preventDefault();
+        move(point);
+      },{capture:true,passive:false});
     }
 
     const clearPointers = [];
@@ -110,9 +138,7 @@ export class InputManager {
           stop(event);
         }
       });
-      for (const evName of ["pointerup", "pointercancel", "lostpointercapture"]) {
-        button.addEventListener(evName, stop);
-      }
+      for (const type of ["pointerup","pointercancel","lostpointercapture"])addEventListener(type,stop,true);
     }
 
     addEventListener("keydown", event => {
@@ -139,11 +165,11 @@ export class InputManager {
       for (const reset of clearPointers) reset();
       this._pressedWrite.clear();
       this._pressedRead.clear();
-      releaseStick(this.finger);
+      releaseStick();
       for (const button of buttons) button.classList.remove("held");
     };
 
-    for (const evName of ["blur", "cem-portrait", "pagehide"]) {
+    for (const evName of ["blur", "cem-portrait", "pagehide", "orientationchange"]) {
       addEventListener(evName, this.clear);
     }
     document.addEventListener("visibilitychange", () => {

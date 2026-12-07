@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>CEM Lab 線上對戰</title>
-<link rel="stylesheet" href="/duel/ui/style.css?v=10">
+<link rel="stylesheet" href="/duel/ui/style.css?v=11">
 <script type="module" src="/duel/ui/orientation.js"></script>
-<script type="module" src="/duel/ui/game.js?v=10"></script>
+<script type="module" src="/duel/ui/game.js?v=11"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/duel/ui/manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="CEM Fight">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,7 +38,7 @@
 </div>
 </section>
 <section id="room" hidden>
-<div class="row"><strong id="roomCode"></strong><button id="copy">複製邀請連結</button><button id="leave">離開</button></div>
+<div class="row"><strong id="roomCode"></strong><button id="copy">複製邀請連結</button><button id="battle-music" aria-label="戰鬥音樂" aria-pressed="true">♫</button><button id="leave">離開</button></div>
 <canvas id="arena" width="960" height="500" aria-label="雙人格鬥對戰場地"></canvas>
 <div id="touch" hidden>
 <div id="stick-zone"><button id="stick" aria-label="虛擬搖桿"><span></span></button></div>

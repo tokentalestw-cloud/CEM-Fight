@@ -145,3 +145,9 @@ body #touch .actions .ultimate-attack.held{transform:scale(.92)}
 #touch .actions button{transition:opacity 95ms linear,transform 90ms ease-out}
 #touch .actions.fighter-behind-controls button:not(.held):not(:focus-visible){opacity:.27}
 #touch .actions button.held,#touch .actions button:focus-visible{opacity:1}
+/* Extend the arena under the standalone status area; keep UI inside safe areas. */
+.fight #room:not([hidden]){top:0;left:0;width:100vw;height:100dvh}
+.fight #room canvas{inset:0;block-size:100%;inline-size:100%}
+.fight:has(#room:not([hidden])) #status:empty{display:none}
+.fight #battle-music{min-width:30px;color:#cfebff}
+.fight #battle-music[aria-pressed="false"]{opacity:.55}

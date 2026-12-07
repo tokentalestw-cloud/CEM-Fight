@@ -611,7 +611,7 @@ export class EffectManager {
       // Stage 3: Unified Impact (Hit Spark, Shockwave, Debris, Camera Shake, Damage Number)
       if (ev.kind === "hit" || ev.kind === "block" || ev.kind === "reaction") {
         const blocked = ev.kind === "block";
-        const shakeAmt = weight * 1.15 * combat.shakeScale * (blocked ? 0.45 : 1);
+        const shakeAmt = Math.min(6, weight * 2.35 * combat.shakeScale * (blocked ? 0.42 : 1.2));
         if (this.shakeEnabled) {
           this.shake = Math.max(this.shake, shakeAmt);
         }
@@ -705,7 +705,7 @@ export class EffectManager {
       if (this.focal.life <= 0) this.focal = null;
     }
     if(this.cinematic && (this.cinematic.age+=dt)>=this.cinematic.life)this.cinematic=null;
-    this.shake = this.shakeEnabled ? Math.max(0, this.shake - dt * 36) : 0;
+    this.shake = this.shakeEnabled ? Math.max(0, this.shake - dt * 39) : 0;
 
     this.pools.particles.stepAll(dt, (p, d) => {
       p.age += d;

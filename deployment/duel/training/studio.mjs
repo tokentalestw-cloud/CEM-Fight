@@ -62,7 +62,10 @@ function syncShakePref() {
   if (effects && $("shake")) effects.shakeEnabled = $("shake").checked;
 }
 
+document.addEventListener("visibilitychange",()=>{if(document.hidden)audio.music(false);});
+
 function reset() {
+  input.clear();
   const chosen = $("character").value;
   const oppMode = $("opponent").value;
   const p2 = urlParams.get("p2");
@@ -265,6 +268,7 @@ if (alphaMode) {
   $("pause").onclick = () => {
     if (!started || loading || game.result !== null) return;
     paused = true;
+    input.clear();
     $("pause").blur();
     document.body.classList.add("alpha-paused");
     panel("已暫停", {resume: true, exit: true});
@@ -279,6 +283,7 @@ if (alphaMode) {
   $("retry").onclick = begin;
   $("exit-match").onclick = () => {
     stamp++; started = false; paused = false;
+    input.clear();
     $("battle").hidden = true; $("pause").hidden = true;
     document.body.classList.remove("alpha-paused");
     document.querySelector(".lab-settings").open = false;
@@ -291,7 +296,7 @@ reset();
 
 function render(now) {
   const active = !document.body.classList.contains("portrait-blocked") && !document.hidden && (!alphaMode || started);
-  audio.music(active && alphaMode && !paused && !loading && game.result === null && $("music").checked);
+  audio.music(active && !paused && !loading && game.result === null && $("music").checked);
 
   const alpha = clock.advance(now, () => {
     if (!active || paused || loading || (alphaMode && game.result !== null)) return;

@@ -49,8 +49,8 @@ const updateTouchSkills = createTouchSkillDisplay($("touch"));
 const input = new InputManager($("stick"), actionButtons);
 const audio = new AudioManager();
 const impactHaptics=createImpactHaptics();
-let hapticsEnabled=true;
-try { hapticsEnabled=localStorage.getItem("cem.alpha.haptics") !== "false"; } catch {}
+let hapticsEnabled=true, musicEnabled=true;
+try { hapticsEnabled=localStorage.getItem("cem.alpha.haptics") !== "false"; musicEnabled=localStorage.getItem("cem.alpha.music") !== "false"; } catch {}
 const camera = new CameraController($("arena"));
 let effects = new EffectManager();
 const clock = new FixedClock();
@@ -97,6 +97,7 @@ function snapCoords(players, out) {
 }
 
 async function startSoloCampaign() {
+  input.clear();
   const heroId = $("fighter").value || "xiang";
   soloGame = new GameLoop(heroId, {mode: "solo", level: "normal"});
   effects = new EffectManager();
@@ -122,6 +123,7 @@ async function startSoloCampaign() {
 }
 
 function leaveSoloCampaign() {
+  input.clear();audio.music(false);
   soloActive = false;
   soloGame = null;
   $("room").hidden = true;
@@ -403,6 +405,7 @@ function inMatchEnded() {
 }
 
 function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號。") {
+  input.clear();audio.music(false);
   reconnecting = false;
   netSession = null;
   netGameView = null;
@@ -476,11 +479,29 @@ if (!solo && presetCode && /^[0-9]{4}$/.test(presetCode) && $("code")) {
 
 // Unified 60Hz Simulation + Interpolated Render Loop
 let prevFrameMs = 0;
+const musicToggle=$("battle-music");
+const syncMusicToggle=()=>{
+  musicToggle.textContent=musicEnabled?"♫":"♪";
+  musicToggle.setAttribute("aria-pressed",String(musicEnabled));
+};
+musicToggle.addEventListener("click",()=>{
+  musicEnabled=!musicEnabled;
+  try {localStorage.setItem("cem.alpha.music",String(musicEnabled));} catch {}
+  syncMusicToggle();musicToggle.blur();
+  if(musicEnabled)audio.unlock();else audio.music(false);
+});
+syncMusicToggle();
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)audio.music(false);
+});
+
 function frameLoop(now) {
   const dt = prevFrameMs ? Math.min(0.05, Math.max(0.001, (now - prevFrameMs) / 1000)) : 1 / 60;
   prevFrameMs = now;
   const debugOpts = debugEnabled ? {hit: true, hurt: true, push: true, projectile: true} : null;
 
+  audio.music(musicEnabled && !document.hidden && !document.body.classList.contains("portrait-blocked") &&
+    (solo ? !!(soloActive && soloGame?.result === null) : !!(inMatch() && netGameView && !netGameView.waitingForPeer && !inMatchEnded())));
   if (solo && soloActive && soloGame) {
     const alpha = clock.advance(now, () => {
       snapCoords(soloGame.players, soloPrev);

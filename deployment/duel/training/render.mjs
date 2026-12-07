@@ -20,77 +20,7 @@ function sprite(url) {
   return image;
 }
 
-const AUDIO_PROFILES = {
-  fu:    {wave: "triangle", swing: 155, hit: 112, end: 38},
-  sheng: {wave: "square",   swing: 138, hit: 98,  end: 42},
-  xiang: {wave: "sawtooth", swing: 360, hit: 520, end: 185},
-  qi:    {wave: "sine",     swing: 480, hit: 740, end: 390},
-  xuan:  {wave: "triangle", swing: 310, hit: 420, end: 210},
-  chi:   {wave: "sawtooth", swing: 410, hit: 590, end: 195},
-  min:   {wave: "sine",     swing: 390, hit: 510, end: 280},
-  wei:   {wave: "sawtooth", swing: 580, hit: 860, end: 170},
-  yun:   {wave: "sine",     swing: 350, hit: 490, end: 620},
-  hy:    {wave: "triangle", swing: 440, hit: 690, end: 240}
-};
-
-export class AudioManager {
-  unlock() {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return;
-    this.context ??= new Audio();
-    this.context.resume().catch(() => {});
-  }
-
-  music(active) {
-    const context = this.context;
-    if (!active || context?.state !== "running") {
-      this.musicAt = undefined;
-      return;
-    }
-    const now = context.currentTime;
-    if (this.musicAt !== undefined && now < this.musicAt) return;
-    const note = [49, 49, 58.27, 55, 49, 73.42, 65.41, 55][(this.beat ?? 0) % 8];
-    this.musicAt = now + 0.29;
-    this.beat = (this.beat ?? 0) + 1;
-    const voice = context.createOscillator(), gain = context.createGain();
-    voice.type = this.beat % 4 === 1 ? "triangle" : "sine";
-    voice.frequency.value = note * (this.beat % 4 === 1 ? 1 : 2);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(0.032, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-    voice.connect(gain).connect(context.destination);
-    voice.start(now);
-    voice.stop(now + 0.26);
-  }
-
-  play(events) {
-    if (this.muted || this.context?.state !== "running") return;
-    for (let i = 0; i < events.length; i++) {
-      const e = events[i];
-      if (!Number.isFinite(e.x)) continue;
-      if (e.kind !== "swing" && e.kind !== "slash" && e.kind !== "hit" && e.kind !== "block") continue;
-      const cid = e.id ?? e.source ?? "xiang";
-      const ap = AUDIO_PROFILES[cid] ?? AUDIO_PROFILES.xiang;
-      const now = this.context.currentTime;
-      const tone = this.context.createOscillator();
-      const gain = this.context.createGain();
-      const isImpact = e.kind === "hit" || e.kind === "block";
-
-      tone.type = e.kind === "block" ? "triangle" : ap.wave;
-      const startFreq = e.kind === "block" ? 320 : isImpact ? ap.hit + (e.power ?? 3) * 14 : ap.swing;
-      const endFreq = e.kind === "block" ? 155 : ap.end;
-      const dur = isImpact ? 0.14 : 0.09;
-
-      tone.frequency.setValueAtTime(startFreq, now);
-      tone.frequency.exponentialRampToValueAtTime(Math.max(28, endFreq), now + dur);
-      gain.gain.setValueAtTime(isImpact ? 0.13 : 0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.015);
-      tone.connect(gain).connect(this.context.destination);
-      tone.start(now);
-      tone.stop(now + dur + 0.02);
-    }
-  }
-}
+export {AudioManager} from "./audio.mjs";
 
 function drawBevelBar(ctx, x, y, value, color, width, height = 8) {
   const bevel = (size) => {
@@ -331,7 +261,7 @@ export class CameraController {
     ctx.scale(scale, scale);
     ctx.translate(
       -this.x + Math.cos(game.tick * 1.65) * shakeAmt,
-      -this.y + Math.sin(game.tick * 1.15) * shakeAmt * 0.42
+      -this.y + Math.sin(game.tick * 1.15) * shakeAmt * 0.49
     );
 
     // Stage background
