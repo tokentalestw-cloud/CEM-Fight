@@ -17,6 +17,7 @@ Combat Engine 3.0 已建立完整的 **混合式 2D 骨骼動畫（4-Bone Anatom
 | **R07 阿民 (`min`)** | **2 張** | 28 格 | 4 件 | 32 狀態 | `min_idle.png`、`min_action.png`（展開青色記憶書頁，**嚴禁盾牌**） |
 | **R08 薇薇 (`wei`)** | **2 張** | 28 格 | 4 件 | 32 狀態 | `wei_idle.png`、`wei_action.png`（雙持雷電短刃突襲） |
 | **R09 小雲 (`yun`)** | **2 張** | 28 格 | 4 件 | 32 狀態 | `yun_idle.png`、`yun_action.png`（粉紅分子結構催化） |
+| **B01 HY (`hy`)** | **4 張** | 31 格 | 4 件 | 32 狀態 | 第一章最終 Boss（白色實驗衣造型）：`hy_idle.png`、`hy_action.png`（Coin Cell + 18650 電芯）、`train-hy-skill2-strike.webp`（丟論文攻擊）、`train-hy-skill3-strike.webp`（畫 CV 充放電曲線） |
 
 ---
 

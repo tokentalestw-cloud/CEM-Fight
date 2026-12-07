@@ -4,10 +4,10 @@ import {choosePose, canonicalState} from "./clips.mjs";
 
 const STATURE = {
   sheng: 1.05, xiang: 1.03, qi: 1.02, min: 1.01,
-  fu: 0.96, chi: 0.90, yun: 0.90, xuan: 0.89, wei: 0.88
+  hy: 0.99, fu: 0.96, chi: 0.90, yun: 0.90, xuan: 0.89, wei: 0.88
 };
 
-// Distinct idle & locomotion posture signatures for all 9 researchers
+// Distinct idle & locomotion posture signatures for all 9 researchers + Boss HY
 const STYLE_POSTURE = {
   fu:    {lean: 4.5,  bobAmp: 1.9, breathRate: 0.11, strideAmp: 23, runLean: 15},
   sheng: {lean: 2.5,  bobAmp: 1.2, breathRate: 0.07, strideAmp: 17, runLean: 12},
@@ -17,7 +17,8 @@ const STYLE_POSTURE = {
   chi:   {lean: 1.8,  bobAmp: 1.5, breathRate: 0.09, strideAmp: 20, runLean: 13},
   min:   {lean: -1.0, bobAmp: 1.3, breathRate: 0.07, strideAmp: 18, runLean: 11},
   wei:   {lean: 6.5,  bobAmp: 2.0, breathRate: 0.13, strideAmp: 27, runLean: 21},
-  yun:   {lean: 1.2,  bobAmp: 1.5, breathRate: 0.08, strideAmp: 19, runLean: 12}
+  yun:   {lean: 1.2,  bobAmp: 1.5, breathRate: 0.08, strideAmp: 19, runLean: 12},
+  hy:    {lean: 1.5,  bobAmp: 1.4, breathRate: 0.08, strideAmp: 20, runLean: 13}
 };
 
 function makeImage(src) {

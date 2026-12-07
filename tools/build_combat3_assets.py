@@ -23,7 +23,7 @@ STAND_PX = 299  # Uniform standing pixel height (1.8x world resolution) inside <
 WORLD_STAND = 166.0  # Canonical world standing height in Combat Engine 3.0
 PX_PER_WORLD = STAND_PX / WORLD_STAND  # 1.8012 px per world unit
 
-CHARACTERS = ["fu", "sheng", "xiang", "qi", "xuan", "chi", "min", "wei", "yun"]
+CHARACTERS = ["fu", "sheng", "xiang", "qi", "xuan", "chi", "min", "wei", "yun", "hy"]
 
 CHAR_META = {
     "fu":    {"code": "R01", "name": "福哥", "style": "brawler",   "weaponTip": (0.88, 0.38), "actionWorldH": 124},
@@ -35,6 +35,7 @@ CHAR_META = {
     "min":   {"code": "R07", "name": "阿民", "style": "memory",    "weaponTip": (0.86, 0.30), "actionWorldH": 152},
     "wei":   {"code": "R08", "name": "薇薇", "style": "lightning", "weaponTip": (0.90, 0.44), "actionWorldH": 138},
     "yun":   {"code": "R09", "name": "小雲", "style": "molecule",  "weaponTip": (0.86, 0.30), "actionWorldH": 150},
+    "hy":    {"code": "B01", "name": "HY",   "style": "electrochem","weaponTip": (0.90, 0.36), "actionWorldH": 152},
 }
 
 
@@ -299,6 +300,16 @@ def build_character_frames(char_id: str):
             for k, (fname, wh, piv, tip) in skill_specs.items():
                 im = Image.open(ASSETS / fname).convert("RGBA")
                 add_frame(k, scale_to_world_h(im, wh), wh, pivot=piv, tip=tip, source_type="original")
+
+    if char_id == "hy":
+        hy_skill_specs = {
+            "skill1_strike": ("train-hy-skill1-strike.webp", 154.0, [0.44, 0.985], [0.95, 0.34]),
+            "skill2_strike": ("train-hy-skill2-strike.webp", 156.0, [0.38, 0.985], [0.92, 0.38]),
+            "skill3_strike": ("train-hy-skill3-strike.webp", 164.0, [0.32, 0.985], [0.94, 0.40]),
+        }
+        for k, (fname, wh, piv, tip) in hy_skill_specs.items():
+            im = Image.open(ASSETS / fname).convert("RGBA")
+            add_frame(k, scale_to_world_h(im, wh), wh, pivot=piv, tip=tip, source_type="original")
 
     # 3. Clean Dual-Base (`idle_rig` & `action_rig`) articulated transition, attack, air & reaction poses
     idle_based_poses = {

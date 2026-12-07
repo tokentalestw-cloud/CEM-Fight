@@ -14,7 +14,8 @@ export const CHAR_VFX_THEMES = {
   chi:   {hot: "#fff4c2", main: "#f0b44c", deep: "#8f5b14", tint: [1.00, 0.78, 0.36], form: "magnet"},
   min:   {hot: "#d8ffff", main: "#3be0e8", deep: "#0f6e82", tint: [0.28, 0.92, 0.96], form: "memory"},
   wei:   {hot: "#ffffd8", main: "#ffdf38", deep: "#7e3ff2", tint: [1.00, 0.90, 0.32], form: "lightning"},
-  yun:   {hot: "#ffe6f5", main: "#ff78b4", deep: "#5cd6c8", tint: [1.00, 0.52, 0.76], form: "molecule"}
+  yun:   {hot: "#ffe6f5", main: "#ff78b4", deep: "#5cd6c8", tint: [1.00, 0.52, 0.76], form: "molecule"},
+  hy:    {hot: "#ebffff", main: "#3df2ff", deep: "#ffbe42", tint: [0.32, 0.94, 1.00], form: "electrochem"}
 };
 
 export const feedbackWeight = power => (power >= 6 ? 3 : power >= 4 ? 2 : 1);
@@ -193,6 +194,22 @@ function getBakedArt(id) {
         }
         break;
       }
+      case "electrochem": {
+        // Cyclic Voltammetry (CV) duck-shaped redox hysteresis curve + coin cell glint!
+        ctx.lineWidth = 4.5;
+        ctx.strokeStyle = t.main;
+        ctx.beginPath();
+        ctx.moveTo(-62, 18);
+        ctx.bezierCurveTo(-24, 14, -6, -8, 12, -52); // Anodic oxidation peak!
+        ctx.bezierCurveTo(26, -18, 48, -14, 66, -18);
+        ctx.bezierCurveTo(32, -4, 12, 16, -8, 48);   // Cathodic reduction peak!
+        ctx.bezierCurveTo(-26, 22, -46, 22, -62, 18);
+        ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = t.deep;
+        ctx.stroke();
+        break;
+      }
     }
   });
 
@@ -351,6 +368,22 @@ function getBakedArt(id) {
         }
         break;
       }
+      case "electrochem": {
+        // Lithium-ion +/- terminal discharge burst + voltage spikes
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = t.main;
+        ctx.strokeRect(-24, -14, 48, 28);
+        ctx.strokeStyle = t.deep;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + 0.25;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
+          ctx.lineTo(Math.cos(a + 0.14) * 34, Math.sin(a + 0.14) * 34);
+          ctx.lineTo(Math.cos(a) * 52, Math.sin(a) * 52);
+          ctx.stroke();
+        }
+        break;
+      }
     }
   });
 
@@ -487,11 +520,55 @@ export class EffectManager {
         r.y = ev.y;
         r.z = z;
         r.face = face;
-        r.radius = 58 + weight * 18;
-        r.life = weight >= 3 ? 0.24 : 0.17;
+        r.radius = ev.vfxKind === "cvcurve" ? 118 : 58 + weight * 18;
+        r.life = ev.vfxKind === "cvcurve" ? 0.46 : (weight >= 3 ? 0.24 : 0.17);
         r.color = t.main;
         r.core = t.hot;
-        r.style = t.form;
+        r.style = ev.vfxKind ?? t.form;
+
+        if (ev.vfxKind === "paper") {
+          const sheets = this.quality <= 1 ? 4 : 8;
+          for (let i = 0; i < sheets; i++) {
+            const r1 = this._rand(), r2 = this._rand();
+            this.spawnParticle({
+              x: ev.x + face * (r1 * 36),
+              y: ev.y + (r2 - 0.5) * 28,
+              z: z - 18 + r2 * 44,
+              vx: face * (185 + r1 * 165),
+              vy: (r2 - 0.5) * 60,
+              vz: 40 + r1 * 85,
+              size: 9,
+              endSize: 8,
+              gravity: 210,
+              life: 0.44 + r1 * 0.18,
+              color: "#f7fbff",
+              core: "#ff3b4e",
+              shape: "paper",
+              additive: false
+            });
+          }
+        } else if (ev.vfxKind === "battery" || ev.vfxKind === "coincell" || ev.vfxKind === "cell18650") {
+          const cells = this.quality <= 1 ? 3 : 5;
+          for (let i = 0; i < cells; i++) {
+            const r1 = this._rand();
+            this.spawnParticle({
+              x: ev.x,
+              y: ev.y + (this._rand() - 0.5) * 20,
+              z: z + (r1 - 0.5) * 32,
+              vx: face * (160 + r1 * 150),
+              vy: (this._rand() - 0.5) * 45,
+              vz: 70 + r1 * 90,
+              size: 7.5,
+              endSize: 6.5,
+              gravity: 340,
+              life: 0.34 + r1 * 0.12,
+              color: "#dce8f5",
+              core: "#3df2ff",
+              shape: "coincell",
+              additive: false
+            });
+          }
+        }
 
         if (weight >= 2 && this.quality > 1) {
           const d = this.pools.decals.acquire();
@@ -504,7 +581,7 @@ export class EffectManager {
           d.kind = t.form;
         }
 
-        if (players && (weight >= 2 || id === "xiang" || id === "wei")) {
+        if (players && (weight >= 2 || id === "xiang" || id === "wei" || id === "hy")) {
           const owner = players[ev.sourceSlot];
           if (owner) this.spawnAfterimage(owner, {pose: "action_main"}, null);
         }
@@ -534,11 +611,15 @@ export class EffectManager {
         sw.ground = false;
         sw.kind = blocked ? "guard" : t.form;
 
-        // Bespoke directional sparks
+        // Bespoke directional sparks (plus flying papers or coin cells on Boss HY hits!)
+        const pShape = ev.vfxKind === "paper"
+          ? "paper"
+          : (ev.vfxKind === "coincell" || ev.vfxKind === "battery") ? "coincell" : t.form;
         const sparkCount = this.quality <= 1 ? 4 : 5 + weight * 3;
         for (let i = 0; i < sparkCount; i++) {
           const spread = (this._rand() - 0.5) * 1.5;
           const speed = 130 + this._rand() * (110 + weight * 65);
+          const isSolid = pShape === "paper" || pShape === "coincell";
           this.spawnParticle({
             x: ev.x,
             y: ev.y,
@@ -546,14 +627,15 @@ export class EffectManager {
             vx: face * Math.cos(spread) * speed,
             vy: Math.sin(spread) * speed * 0.35,
             vz: 65 + this._rand() * 165,
-            size: 3.2 + weight * 1.1,
-            endSize: 0.6,
-            gravity: 540,
-            life: 0.18 + this._rand() * 0.14,
-            color: blocked ? "#8ce6ff" : t.main,
-            core: "#ffffff",
-            shape: t.form,
-            angle: spread
+            size: isSolid ? 8.2 : 3.2 + weight * 1.1,
+            endSize: isSolid ? 7.0 : 0.6,
+            gravity: isSolid ? 280 : 540,
+            life: (isSolid ? 0.36 : 0.18) + this._rand() * 0.14,
+            color: blocked ? "#8ce6ff" : (pShape === "paper" ? "#ffffff" : t.main),
+            core: pShape === "paper" ? "#ff3348" : "#ffffff",
+            shape: pShape,
+            angle: spread,
+            additive: !isSolid
           });
         }
 
@@ -687,12 +769,151 @@ export class EffectManager {
   }
 
   projectile(ctx, p) {
+    const dir = Math.sign(p.vx) || 1;
+    const spin = (p.age ?? 0) * 0.32;
+    ctx.save();
+    ctx.translate(p.x, p.y - p.z);
+
+    // 1. CR2032 Coin Cell Projectile (gleaming metallic silver button cell + '+' stamp + Li-ion arc)
+    if (p.kind === "coincell") {
+      ctx.save();
+      ctx.rotate(spin * dir);
+      // Outer lithium-ion glow
+      ctx.strokeStyle = "#48f2ff";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 20, 13, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Stainless metallic casing
+      const g = ctx.createLinearGradient(-16, -12, 16, 12);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.45, "#cfdbe8");
+      g.addColorStop(0.8, "#7e90a6");
+      g.addColorStop(1, "#e2edf7");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#3a4b60";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Inner sealing ring & '+' mark
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 12.5, 7.5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "#5c7088";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#223247";
+      ctx.font = "800 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("+2032", 0, 2.5);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // 2. 18650 Cylindrical Lithium-Ion Battery Projectile
+    if (p.kind === "cell18650") {
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.rotate(-0.12 + Math.sin(spin) * 0.08);
+      // Positive terminal cap ('+' button top)
+      ctx.fillStyle = "#e3edf7";
+      ctx.fillRect(22, -6, 5, 12);
+      // Negative flat metallic base
+      ctx.fillRect(-26, -10, 4, 20);
+      // Cobalt-blue & cyan 18650 shrink-wrap cylinder
+      const bg = ctx.createLinearGradient(0, -11, 0, 11);
+      bg.addColorStop(0, "#6ceeff");
+      bg.addColorStop(0.35, "#1982e8");
+      bg.addColorStop(0.85, "#0b3d8c");
+      bg.addColorStop(1, "#3ba6ff");
+      ctx.fillStyle = bg;
+      ctx.fillRect(-22, -11, 44, 22);
+      ctx.strokeStyle = "#bef8ff";
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-22, -11, 44, 22);
+      // Printed '18650' label (un-mirrored so text reads cleanly left-to-right in both directions)
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("18650+", 0, 3);
+      ctx.restore();
+      // Crackling electric plasma arc
+      ctx.strokeStyle = "#8cfaff";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-24, -14);
+      ctx.lineTo(-6, -18 + (p.age % 2) * 5);
+      ctx.lineTo(10, -13);
+      ctx.lineTo(26, -16);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // 3. Flying Academic Manuscript / Paper Storm Projectile
+    if (p.kind === "paper") {
+      for (let k = -1; k <= 1; k++) {
+        ctx.save();
+        ctx.translate(k * -11 * dir, k * 8);
+        ctx.rotate(dir * (0.22 + k * 0.28) + Math.sin(spin + k) * 0.18);
+        ctx.fillStyle = "#f9fcff";
+        ctx.strokeStyle = "#6c829e";
+        ctx.lineWidth = 1.3;
+        ctx.fillRect(-14, -18, 28, 36);
+        ctx.strokeRect(-14, -18, 28, 36);
+        // Miniature paper title & text lines
+        ctx.fillStyle = "#24364d";
+        ctx.fillRect(-10, -13, 20, 2.5);
+        for (let ln = 0; ln < 4; ln++) {
+          ctx.fillStyle = "#6c7f96";
+          ctx.fillRect(-10, -7 + ln * 4, 18, 1.4);
+        }
+        // Miniature CV/bar figure + bright RED revision circle & slash!
+        ctx.strokeStyle = "#1c88e5";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-9, 8, 12, 7);
+        ctx.strokeStyle = "#ff2b45";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(4, 4, 6, 0, Math.PI * 2);
+        ctx.moveTo(-8, 12);
+        ctx.lineTo(10, -4);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 4. Traveling CV / Charge-Discharge Waveform Projectile
+    if (p.kind === "cvcurve") {
+      ctx.scale(dir, 1);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#3df2ff";
+      ctx.beginPath();
+      ctx.moveTo(-42, 16);
+      ctx.bezierCurveTo(-16, 12, -4, -6, 10, -38);
+      ctx.bezierCurveTo(22, -12, 34, -10, 46, -14);
+      ctx.bezierCurveTo(22, 0, 8, 14, -6, 36);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffd257";
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     const ownerId = p.id ?? p.owner?.id ?? "xiang";
     const art = getBakedArt(ownerId);
-    ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.translate(p.x, p.y - p.z);
-    ctx.scale(Math.sign(p.vx) || 1, 1);
+    ctx.scale(dir, 1);
     ctx.globalAlpha = 0.90;
     if (art.slashTex) {
       ctx.drawImage(art.slashTex, -p.radius * 1.25, -p.radius * 1.1, p.radius * 2.5, p.radius * 2.2);
@@ -700,10 +921,101 @@ export class EffectManager {
     ctx.restore();
   }
 
+  _drawLiveCvPlot(ctx, r, t, fade) {
+    // Live-traced Cyclic Voltammetry (CV) Redox Hysteresis + Galvanostatic Charge-Discharge (GCD) Plot!
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.translate(r.x + r.face * 68, r.y - r.z - 14);
+    ctx.globalAlpha = Math.min(0.95, fade * 1.25);
+
+    const pw = 210, ph = 128;
+    const x0 = -pw * 0.5, y0 = -ph * 0.5;
+
+    // Holographic dark-cyan grid panel
+    ctx.fillStyle = "rgba(6, 22, 38, 0.62)";
+    ctx.strokeStyle = "#3df2ff";
+    ctx.lineWidth = 2;
+    ctx.fillRect(x0, y0, pw, ph);
+    ctx.strokeRect(x0, y0, pw, ph);
+
+    // Subtle internal grid lines
+    ctx.strokeStyle = "rgba(61, 242, 255, 0.20)";
+    ctx.lineWidth = 1;
+    for (let gx = 1; gx < 4; gx++) {
+      const lx = x0 + (pw * gx) / 4;
+      ctx.beginPath(); ctx.moveTo(lx, y0); ctx.lineTo(lx, y0 + ph); ctx.stroke();
+    }
+    for (let gy = 1; gy < 3; gy++) {
+      const ly = y0 + (ph * gy) / 3;
+      ctx.beginPath(); ctx.moveTo(x0, ly); ctx.lineTo(x0 + pw, ly); ctx.stroke();
+    }
+
+    // Coordinate Axes: E (V vs. Li/Li+) & I (mA)
+    const axX = x0 + 20, axY = y0 + ph - 18;
+    ctx.strokeStyle = "#b8f8ff";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(axX, y0 + 12);
+    ctx.lineTo(axX, axY);
+    ctx.lineTo(x0 + pw - 12, axY);
+    ctx.stroke();
+
+    ctx.fillStyle = "#d8ffff";
+    ctx.font = "700 9px monospace";
+    ctx.fillText("I / mA", axX + 4, y0 + 18);
+    ctx.fillText("E (V vs Li/Li+)", x0 + pw - 92, axY + 12);
+
+    // Parametric CV Duck-Shaped Redox Curve (Anodic Peak Ox -> Cathodic Peak Red)
+    const cvPts = [
+      [-72, 18], [-44, 14], [-18, 4], [2, -16], [18, -46], // Anodic Oxidation Peak!
+      [34, -20], [58, -14], [78, -16],                     // Switching potential
+      [52, -2], [24, 12], [2, 42],                         // Cathodic Reduction Peak!
+      [-18, 24], [-48, 20], [-72, 18]
+    ];
+    const progress = Math.min(1, 0.35 + t * 0.95);
+    const maxIdx = Math.max(2, Math.floor(cvPts.length * progress));
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "#3df2ff";
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    for (let i = 0; i < maxIdx; i++) {
+      const [cx, cy] = cvPts[i];
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+
+    // Golden Galvanostatic Charge-Discharge (GCD) Voltage Plateau Curve
+    const gcdPts = [
+      [-72, 34], [-52, 6], [-18, -4], [14, -12], [32, -38], // Charge plateau -> 4.2V cutoff
+      [44, -10], [64, -2], [82, 32]                         // Discharge plateau -> cutoff
+    ];
+    const gcdMax = Math.max(2, Math.floor(gcdPts.length * progress));
+    ctx.strokeStyle = "#ffca48";
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    for (let i = 0; i < gcdMax; i++) {
+      const [gx, gy] = gcdPts[i];
+      if (i === 0) ctx.moveTo(gx, gy);
+      else ctx.lineTo(gx, gy);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "#ffdf78";
+    ctx.font = "800 10px monospace";
+    ctx.fillText("Ox 4.2V", 8, -48);
+    ctx.fillStyle = "#6cf6ff";
+    ctx.fillText("Red", -12, 54);
+    ctx.restore();
+  }
+
   draw(ctx, delta) {
     this.step(delta);
 
-    // 1. Additive Slash Ribbons & Bespoke Hit Sparks
+    // 1. Additive Slash Ribbons, Live CV Plots & Bespoke Hit Sparks
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
@@ -712,6 +1024,10 @@ export class EffectManager {
       const r = ribbons[i];
       const t = r.age / r.life;
       const fade = 1 - t;
+      if (r.style === "cvcurve") {
+        this._drawLiveCvPlot(ctx, r, t, fade);
+        continue;
+      }
       const art = getBakedArt(r.id);
       if (!art.slashTex) continue;
       const w = (r.radius * 2.1) * (0.92 + t * 0.24);
@@ -730,7 +1046,6 @@ export class EffectManager {
       const t = s.age / s.life;
       const fade = 1 - t;
       const y = s.y - s.z;
-      // Find matching character spark geometry
       let sparkOwner = "xiang";
       for (const [cid, th] of Object.entries(CHAR_VFX_THEMES)) {
         if (th.form === s.kind) { sparkOwner = cid; break; }
@@ -738,7 +1053,6 @@ export class EffectManager {
       const art = getBakedArt(sparkOwner);
       const size = (s.r0 + (s.r1 - s.r0) * t) * 1.85;
       if (s.kind === "guard") {
-        // Crisp geometric parry chevron (NOT a round bubble!)
         ctx.save();
         ctx.translate(s.x, y);
         ctx.globalAlpha = fade * 0.82;
@@ -759,7 +1073,7 @@ export class EffectManager {
       }
     }
 
-    // 2. Pooled Particles (sparks, shards, petals, memory glyphs, lightning arcs, dust)
+    // 2. Pooled Particles (sparks, shards, petals, memory glyphs, papers, coin cells, dust)
     const parts = this.pools.particles.active;
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
@@ -769,13 +1083,34 @@ export class EffectManager {
       const py = p.y - p.z;
       ctx.save();
       ctx.globalCompositeOperation = p.additive ? "lighter" : "source-over";
-      ctx.globalAlpha = fade * (p.shape === "dust" ? 0.36 : 0.88);
+      ctx.globalAlpha = fade * (p.shape === "dust" ? 0.36 : 0.92);
       ctx.translate(p.x, py);
       if (p.shape === "dust") {
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(0, 0, sz, 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.shape === "paper") {
+        ctx.rotate(t * 5.5 + (p.angle ?? 0));
+        ctx.fillStyle = "#f8fbff";
+        ctx.strokeStyle = "#6c829e";
+        ctx.lineWidth = 1;
+        ctx.fillRect(-sz * 0.8, -sz * 1.1, sz * 1.6, sz * 2.2);
+        ctx.strokeRect(-sz * 0.8, -sz * 1.1, sz * 1.6, sz * 2.2);
+        ctx.strokeStyle = p.core;
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.5, sz * 0.4);
+        ctx.lineTo(sz * 0.5, -sz * 0.4);
+        ctx.stroke();
+      } else if (p.shape === "coincell") {
+        ctx.rotate(t * 7);
+        ctx.fillStyle = "#d9e6f2";
+        ctx.strokeStyle = "#3df2ff";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sz, sz * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       } else if (p.shape === "memory" || p.shape === "crystal") {
         ctx.rotate(t * 4);
         ctx.strokeStyle = p.core;

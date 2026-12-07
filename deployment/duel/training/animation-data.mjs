@@ -52,5 +52,12 @@ export const visuals = {
     "idleFoot": 115,
     "attackFoot": 140,
     "placeholder": true
+  },
+  "hy": {
+    "number": "B01",
+    "idleFoot": 230,
+    "attackFoot": 340,
+    "placeholder": false,
+    "boss": true
   }
 };

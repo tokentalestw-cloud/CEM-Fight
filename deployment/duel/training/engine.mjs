@@ -171,7 +171,7 @@ export function hitbox(f) {
 }
 
 export function projectileHitbox(p) {
-  const half = p.move.projectile.depth / 2;
+  const half = (p.depth ?? p.move?.projectile?.depth ?? 56) / 2;
   return [p.x - p.radius, p.x + p.radius, p.y - half, p.y + half, p.z - 23, p.z + 23];
 }
 
@@ -717,6 +717,9 @@ function applyHit(a, b, move, point, game) {
     if (a.id === "fu" && moveKey === "HeavyAttack") {
       a.energy = Math.min(a.maxEnergy, a.energy + 8);
     }
+    if (a.id === "hy") {
+      a.energy = Math.min(a.maxEnergy, a.energy + 6);
+    }
     const reaction = react(a, b, move.tag, game.tick);
     if (reaction) {
       if (a.id === "yun") a.energy = Math.min(a.maxEnergy, a.energy + 9);
@@ -728,6 +731,7 @@ function applyHit(a, b, move, point, game) {
     kind: block ? "block" : "hit",
     stage: "impact",
     tier,
+    vfxKind: move.vfxKind ?? null,
     x: point[0],
     y: point[1],
     z: point[2],
@@ -748,6 +752,10 @@ function applyHit(a, b, move, point, game) {
 }
 
 function trainingOpponentInput(a, b, tick, mode) {
+  if (mode === "boss_hy") {
+    b.aiStyle = "boss_hy";
+    return aiCommand(b, a, tick, "hard");
+  }
   if (mode === "dummy") return {x: 0, y: 0, held: {trainingDummy: true}};
   const dx = a.x - b.x, dy = a.y - b.y;
   const inRange = Math.abs(dx) < 115 && Math.abs(dy) < 24;
@@ -771,7 +779,7 @@ export class GameLoop {
     this.mode = mode;
     this.level = config.level ?? "normal";
     this.tick = 0;
-    this.opponent = "dummy";
+    this.opponent = config.opponent ?? "dummy";
     this.inputBufferTicks = clamp(
       config.inputBufferTicks ?? combat.inputBufferTicks,
       combat.minInputBufferTicks,
@@ -812,6 +820,7 @@ export class GameLoop {
     this.soloStageIndex = index;
     this.map = wave.stage;
     this.stageTitle = wave.stageTitle;
+    this.isBossStage = Boolean(wave.isBoss);
     const hero = this.players[0];
     hero.x = 185;
     hero.y = 376;
@@ -824,17 +833,40 @@ export class GameLoop {
     }
     enter(hero, "Idle");
     this.players.length = 1;
-    const spawnCoords = [[650, 344], [745, 396], [825, 362]];
-    for (let i = 0; i < wave.count; i++) {
-      const [sx, sy] = spawnCoords[i % spawnCoords.length];
-      this.players.push(createFighter(wave.baseId, sx, -1, i + 1, 1, sy, {
+
+    if (wave.isBoss) {
+      this.players.push(createFighter(wave.baseId, 710, -1, 1, 1, 376, {
         displayName: wave.name,
-        enemyArt: wave.art,
+        enemyArt: null,
         hp: wave.hp,
         speed: wave.speed,
         visualScale: wave.scale,
         aiStyle: wave.style
       }));
+    } else {
+      const spawnCoords = [[650, 344], [745, 396], [825, 362]];
+      for (let i = 0; i < wave.count; i++) {
+        const [sx, sy] = spawnCoords[i % spawnCoords.length];
+        this.players.push(createFighter(wave.baseId, sx, -1, i + 1, 1, sy, {
+          displayName: wave.name,
+          enemyArt: wave.art,
+          hp: wave.hp,
+          speed: wave.speed,
+          visualScale: wave.scale,
+          aiStyle: wave.style
+        }));
+      }
+      if (wave.subEnemy) {
+        const sub = wave.subEnemy;
+        this.players.push(createFighter(sub.baseId, 825, -1, wave.count + 1, 1, 364, {
+          displayName: sub.name,
+          enemyArt: sub.art,
+          hp: sub.hp,
+          speed: sub.speed,
+          visualScale: sub.scale,
+          aiStyle: sub.style
+        }));
+      }
     }
     this.projectiles.length = 0;
     this.pending.length = 0;
@@ -873,7 +905,7 @@ export class GameLoop {
       aura: f.aura, auraUntil: f.auraUntil, invul: f.invul, freeze: f.freeze
     }));
     const projectiles = this.projectiles.map(p => ({
-      owner: p.owner.slot, x: p.x, y: p.y, z: p.z, life: p.life, move: p.move.key
+      owner: p.owner.slot, x: p.x, y: p.y, z: p.z, life: p.life, move: p.move.key, kind: p.kind ?? null
     }));
     return {tick: this.tick, mode: this.mode, fighters, projectiles, result: this.result};
   }
@@ -941,9 +973,12 @@ export class GameLoop {
       if (!guardActiveStates.has(f.state) && !disabledStates.has(f.state)) {
         f.guard = Math.min(100, f.guard + 0.39);
       }
+      const regenRate = f.id === "xuan" && f.state === "Idle"
+        ? 0.33
+        : (f.aiStyle === "boss_hy" && f.hp < f.maxHp * 0.55 ? 0.28 : 0.14);
       f.energy = (this.freeEnergy && f === hero)
         ? f.maxEnergy
-        : Math.min(f.maxEnergy, f.energy + (f.id === "xuan" && f.state === "Idle" ? 0.33 : 0.12));
+        : Math.min(f.maxEnergy, f.energy + regenRate);
 
       f.age++;
       transitionState(f, command, this);
@@ -986,6 +1021,8 @@ export class GameLoop {
         this.events.push({
           kind: "slash",
           stage: "release",
+          vfxKind: attacker.move.vfxKind ?? null,
+          pulse,
           x: anchor.x,
           y: anchor.y,
           z: anchor.z,
@@ -1023,21 +1060,28 @@ export class GameLoop {
       }
 
       const move = attacker.move;
-      const spec = move.projectile;
-      if (spec?.pulse === pulse && !attacker.emitted.has(pulse)) {
-        attacker.emitted.add(pulse);
-        this.projectiles.push({
-          owner: attacker,
-          id: attacker.id,
-          color: profiles[attacker.id].color,
-          x: attacker.x + attacker.face * spec.offset,
-          y: attacker.y,
-          z: attacker.z + spec.height,
-          radius: spec.radius,
-          vx: attacker.face * spec.speed,
-          life: spec.life,
-          move: {...move, key: attacker.moveKey, damage: spec.damage}
-        });
+      const projSpecs = move.projectiles ?? (move.projectile ? [move.projectile] : null);
+      if (projSpecs && !attacker.emitted.has(pulse)) {
+        for (let sIdx = 0; sIdx < projSpecs.length; sIdx++) {
+          const spec = projSpecs[sIdx];
+          if (spec.pulse !== pulse) continue;
+          attacker.emitted.add(pulse);
+          this.projectiles.push({
+            owner: attacker,
+            id: attacker.id,
+            kind: spec.kind ?? null,
+            age: 0,
+            color: profiles[attacker.id].color,
+            x: attacker.x + attacker.face * spec.offset,
+            y: attacker.y,
+            z: attacker.z + spec.height,
+            depth: spec.depth ?? 56,
+            radius: spec.radius,
+            vx: attacker.face * spec.speed,
+            life: spec.life,
+            move: {...move, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
+          });
+        }
       }
 
       const box = hitbox(attacker);
@@ -1067,6 +1111,7 @@ export class GameLoop {
     // Step projectiles with swap-pop compaction (zero array allocation)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
+      proj.age = (proj.age ?? 0) + 1;
       const lastX = proj.x;
       proj.x += proj.vx * STEP;
       const box = projectileHitbox(proj);

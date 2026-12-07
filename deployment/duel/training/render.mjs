@@ -27,7 +27,8 @@ const AUDIO_PROFILES = {
   chi:   {wave: "sawtooth", swing: 410, hit: 590, end: 195},
   min:   {wave: "sine",     swing: 390, hit: 510, end: 280},
   wei:   {wave: "sawtooth", swing: 580, hit: 860, end: 170},
-  yun:   {wave: "sine",     swing: 350, hit: 490, end: 620}
+  yun:   {wave: "sine",     swing: 350, hit: 490, end: 620},
+  hy:    {wave: "triangle", swing: 440, hit: 690, end: 240}
 };
 
 export class AudioManager {
@@ -554,14 +555,10 @@ export class CameraController {
       this._drawFighterCard(ctx, a, 24, 248, delta, `${profiles[a.id].name} · 你`);
       const leadEnemy = aliveEnemies[0] ?? game.players[1];
       if (leadEnemy) {
-        this._drawFighterCard(
-          ctx,
-          leadEnemy,
-          646,
-          248,
-          delta,
-          `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`
-        );
+        const cardTitle = game.isBossStage
+          ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`
+          : `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`;
+        this._drawFighterCard(ctx, leadEnemy, 646, 248, delta, cardTitle);
       }
     } else {
       const compact = game.players.length > 2;

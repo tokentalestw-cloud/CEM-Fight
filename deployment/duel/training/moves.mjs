@@ -168,7 +168,90 @@ for (const [id, p] of Object.entries(additions)) {
   };
 }
 
-// 6 NTHU Solo Campaign Fantasy Opponents (distinct archetypes, zero mechanical devices!)
+// Chapter 1 Final Boss — HY (Electrochemistry Principal Investigator)
+profiles.hy = {
+  name: "HY",
+  role: "第一章最終 Boss · 電化學主持",
+  isBoss: true,
+  color: "#4be8ff",
+  hp: 560,
+  mp: 135,
+  mass: 1.16,
+  speed: 224,
+  runSpeed: 332,
+  walkRate: 9,
+  accel: 2500,
+  decel: 2850,
+  jumpVel: 590,
+  airControl: 0.62,
+  guardMitigation: 0.78,
+  style: "electrochem",
+  passive: ["redox", "電位過載", "電芯與 CV 曲線命中時回復能量並強化氧化還原衝擊。"],
+  labels: ["雙芯電池", "狂丟論文", "CV充放電"],
+  skills: [
+    "連續投射 CR2032 鈕扣電池與 18650 圓柱鋰電池轟擊。",
+    "甩出滿佈紅字批註的論文風暴，連續打擊並使對手減速。",
+    "描繪大型 CV 氧化還原峰與充放電曲線，三段電位掃描引爆全場。"
+  ],
+  moves: {
+    Attack1: strike(6, 20, 12, [18, 138, 40, 36, 158], {stop: 3, drive: 140, push: 155, tag: "electric", vfxKind: "coincell"}),
+    Attack2: strike(7, 23, 15, [18, 152, 44, 34, 168], {stop: 3, drive: 175, push: 195, tag: "metal", vfxKind: "cell18650"}),
+    Attack3: strike(10, 30, 20, [14, 168, 50, 28, 182], {lift: 320, push: 245, stop: 5, drive: 200, jumpCancel: true, tag: "electric", vfxKind: "cell18650"}),
+    DashAttack: strike(6, 22, 16, [14, 156, 44, 32, 166], {drive: 410, push: 240, stop: 4, tag: "electric", vfxKind: "coincell"}),
+    HeavyAttack: strike(13, 37, 28, [10, 174, 54, 24, 178], {push: 380, stop: 6, down: true, armor: true, break: 64, tag: "impact", vfxKind: "cell18650"}),
+    AirAttack: strike(6, 22, 15, [6, 146, 44, -92, 102], {lift: 220, stop: 3, tag: "electric", vfxKind: "coincell"}),
+    // Skill 1: Coin Cell (CR2032) + 18650 Cylindrical Cell dual battery barrage!
+    skill1: strike(9, 36, 20, [10, 168, 56, 20, 174], {
+      activeEnd: 24,
+      windows: [[9, 14], [18, 24]],
+      push: 290,
+      stop: 6,
+      cost: 24,
+      cooldown: 165,
+      tag: "electric",
+      vfxKind: "battery",
+      skillChain: true,
+      projectiles: [
+        {pulse: 0, kind: "coincell", offset: 34, height: 86, depth: 56, radius: 26, speed: 510, life: 36, damage: 18},
+        {pulse: 1, kind: "cell18650", offset: 38, height: 74, depth: 64, radius: 34, speed: 430, life: 40, damage: 26}
+      ]
+    }),
+    // Skill 2: 丟論文攻擊 (Flying red-marked thesis/manuscript barrage!)
+    skill2: strike(10, 39, 17, [8, 186, 68, 16, 180], {
+      activeEnd: 26,
+      windows: [[10, 15], [19, 26]],
+      push: 220,
+      slow: 150,
+      stop: 6,
+      cost: 28,
+      cooldown: 220,
+      tag: "memory",
+      vfxKind: "paper",
+      skillChain: true,
+      projectiles: [
+        {pulse: 0, kind: "paper", offset: 32, height: 92, depth: 68, radius: 32, speed: 465, life: 38, damage: 17},
+        {pulse: 1, kind: "paper", offset: 36, height: 68, depth: 68, radius: 34, speed: 495, life: 38, damage: 19}
+      ]
+    }),
+    // Skill 3: 畫 CV 充放電曲線攻擊 (3-stage Anodic Peak -> Cathodic Peak -> Overcharge GCD Wave!)
+    awaken: strike(11, 52, 18, [-96, 228, 112, 0, 198], {
+      activeEnd: 39,
+      windows: [[11, 16], [22, 27], [33, 39]],
+      lift: 310,
+      down: true,
+      push: 320,
+      stop: 7,
+      armor: true,
+      cost: 48,
+      cooldown: 360,
+      tag: "crystal",
+      vfxKind: "cvcurve",
+      projectile: {pulse: 2, kind: "cvcurve", offset: 42, height: 84, depth: 96, radius: 52, speed: 420, life: 32, damage: 24}
+    })
+  }
+};
+
+// Chapter 1 Solo Campaign — 6 NTHU Landmarks culminating in Final Boss HY!
 export const soloWaveRoster = [
   {
     stage: "lawn", stageTitle: "清華大草坪", enemyId: "squirrel", baseId: "wei",
@@ -192,12 +275,13 @@ export const soloWaveRoster = [
   },
   {
     stage: "materials", stageTitle: "清大材料館前", enemyId: "golem", baseId: "sheng",
-    name: "晶相岩脈巨靈", count: 3, hp: 385, speed: 172, scale: 1.12,
-    art: "enemy-golem.png", color: "#c59cff", style: "vanguard"
+    name: "晶相岩脈巨靈", count: 2, hp: 390, speed: 176, scale: 1.10,
+    art: "enemy-golem.png", color: "#c59cff", style: "vanguard",
+    subEnemy: {baseId: "qi", name: "赤曜靈羽炎凰", hp: 340, speed: 232, scale: 1.04, art: "enemy-phoenix.png", style: "crystal"}
   },
   {
-    stage: "delta", stageTitle: "台達館前面", enemyId: "phoenix", baseId: "qi",
-    name: "赤曜靈羽炎凰", count: 3, hp: 360, speed: 236, scale: 1.06,
-    art: "enemy-phoenix.png", color: "#ff6680", style: "crystal"
+    stage: "delta", stageTitle: "第一章最終戰 · 台達館前", enemyId: "hy", baseId: "hy",
+    name: "第一章最終 Boss · HY", count: 1, hp: 980, speed: 234, scale: 1.05,
+    art: null, color: "#4be8ff", style: "boss_hy", isBoss: true
   }
 ];

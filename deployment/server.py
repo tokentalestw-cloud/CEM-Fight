@@ -37,16 +37,17 @@ ENEMIES = {
     "swordsman": dict(name="寒梅劍客", hp=360, dmg=15, speed=122.0, mass=0.95, color="#ff7ca3"),
     "golem": dict(name="晶核巨像", hp=540, dmg=19, speed=74.0, mass=1.85, color="#c47aff"),
     "phoenix": dict(name="紫電鳳凰", hp=780, dmg=18, speed=114.0, mass=1.25, color="#e39eff"),
+    "hy": dict(name="第一章最終 Boss · HY", hp=980, dmg=20, speed=126.0, mass=1.16, color="#4be8ff"),
 }
 
-# Six iconic NTHU landmarks with themed multi-enemy squads
+# Six iconic NTHU landmarks culminating in Chapter 1 Final Boss HY at Delta Building
 STAGES = (
     ("清華大草坪", "lawn", ("squirrel", "squirrel")),
     ("清華小吃部", "cafeteria", ("squirrel", "chef", "squirrel")),
     ("清華圖書館", "library", ("scholar", "squirrel", "scholar")),
     ("清大梅園", "plum", ("swordsman", "squirrel", "swordsman", "squirrel")),
-    ("清大材料館前", "materials", ("golem", "scholar", "golem", "scholar")),
-    ("台達館前面", "delta", ("phoenix", "swordsman", "golem", "chef", "squirrel")),
+    ("清大材料館前", "materials", ("golem", "phoenix", "golem")),
+    ("第一章最終戰 · 台達館前", "delta", ("hy",)),
 )
 STAGE_KEYS = {s[1]: s[0] for s in STAGES}
 

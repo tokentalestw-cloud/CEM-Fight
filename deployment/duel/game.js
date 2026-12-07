@@ -23,14 +23,15 @@ addEventListener("scroll", () => { if (inMatch() && (scrollX || scrollY)) scroll
 
 const solo = location.pathname.replace(/\/$/, "") === "/solo";
 if (solo) {
-  $("heading").textContent = "單人闖關";
-  document.title = "CEM FIGHT｜單人闖關";
-  $("create").textContent = "開始闖關";
+  $("heading").textContent = "單人闖關 · 第一章";
+  document.title = "CEM FIGHT｜單人闖關 · 第一章";
+  $("create").textContent = "開始第一章闖關（1–6 關）";
+  if ($("boss-rush")) $("boss-rush").hidden = false;
   $("join-row").hidden = true;
   $("stage-row").hidden = true;
   $("copy").hidden = true;
   $("solo-summary").hidden = false;
-  $("status").textContent = "六大清大著名地標 · 迎戰原創校園奇幻對手 · 過關回復 140 生命。";
+  $("status").textContent = "六大清大著名地標 · 最終迎戰第一章 Boss「HY」（Coin/18650 電芯、論文風暴、CV 充放電曲線）！";
 }
 
 const skillIcons = {
@@ -40,7 +41,9 @@ const skillIcons = {
 };
 
 // Populate researcher selector in canonical R01..R09 order
-const rosterIds = Object.keys(kitProfiles).sort((a, b) => visuals[a].number.localeCompare(visuals[b].number));
+const rosterIds = Object.keys(kitProfiles)
+  .filter(id => !kitProfiles[id].isBoss)
+  .sort((a, b) => visuals[a].number.localeCompare(visuals[b].number));
 for (const id of rosterIds) {
   $("fighter").append(new Option(`${visuals[id].number} ${kitProfiles[id].name} — ${kitProfiles[id].role}`, id));
 }
@@ -116,9 +119,9 @@ function snapCoords(players, out) {
   }
 }
 
-async function startSoloCampaign() {
+async function startSoloCampaign(startStage = 0) {
   const heroId = $("fighter").value || "xiang";
-  soloGame = new GameLoop(heroId, {mode: "solo", level: "normal"});
+  soloGame = new GameLoop(heroId, {mode: "solo", level: "normal", stageIndex: startStage});
   effects = new EffectManager();
   try {
     const savedShake = localStorage.getItem("cem.alpha.shake");
@@ -129,8 +132,11 @@ async function startSoloCampaign() {
   $("room").hidden = false;
   $("touch").hidden = false;
   $("keys").hidden = false;
-  $("roomCode").textContent = `1/6 ${soloGame.stageTitle}`;
-  $("status").textContent = "";
+  $("roomCode").textContent = `${startStage + 1}/6 ${soloGame.stageTitle}`;
+  $("status").textContent = soloGame.isBossStage ? "⚠ 第一章最終首領「HY」登場！" : "";
+  if (soloGame.isBossStage) {
+    setTimeout(() => { if (soloActive && soloGame?.result === null) $("status").textContent = ""; }, 2200);
+  }
   camera.resize();
   await camera.preloadLineup(soloGame.players);
   snapCoords(soloGame.players, soloPrev);
@@ -394,7 +400,7 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
 $("create").addEventListener("click", () => {
   audio.unlock();
   if (solo) {
-    startSoloCampaign();
+    startSoloCampaign(0);
   } else {
     effects = new EffectManager();
     camera.damageBars.clear();
@@ -404,6 +410,11 @@ $("create").addEventListener("click", () => {
       stage: $("stage")?.value || "lawn"
     });
   }
+});
+
+$("boss-rush")?.addEventListener("click", () => {
+  audio.unlock();
+  if (solo) startSoloCampaign(5);
 });
 
 $("join")?.addEventListener("click", () => {

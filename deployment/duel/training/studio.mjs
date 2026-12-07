@@ -41,8 +41,15 @@ const snapshotCoords = (game, out) => {
 };
 
 const alphaMode = location.pathname.replace(/\/$/, "") === "/alpha";
-const roster = Object.keys(profiles).sort((a, b) => visuals[a].number.localeCompare(visuals[b].number));
-for (const id of roster) $("character").append(new Option(visuals[id].number + " " + profiles[id].name, id));
+const allCharacterIds = Object.keys(profiles).sort((a, b) => {
+  if (Boolean(profiles[a].isBoss) !== Boolean(profiles[b].isBoss)) return profiles[a].isBoss ? 1 : -1;
+  return visuals[a].number.localeCompare(visuals[b].number);
+});
+const roster = alphaMode ? allCharacterIds.filter(id => !profiles[id].isBoss) : allCharacterIds;
+for (const id of roster) {
+  const prefix = profiles[id].isBoss ? "BOSS " : visuals[id].number + " ";
+  $("character").append(new Option(prefix + profiles[id].name, id));
+}
 
 const urlParams = new URLSearchParams(location.search);
 const initialP1 = profiles[urlParams.get("p1")] ? urlParams.get("p1") : "xiang";
@@ -57,12 +64,13 @@ function syncShakePref() {
 
 function reset() {
   const chosen = $("character").value;
-  const p2 = urlParams.get("p2");
+  const oppMode = $("opponent").value;
+  const p2 = oppMode === "boss_hy" ? "hy" : urlParams.get("p2");
   const baseCfg = !alphaMode && profiles[p2] ? {...config, lineup: [chosen, p2]} : config;
   game = new GameLoop(chosen, baseCfg);
-  game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? "lawn");
+  game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? (oppMode === "boss_hy" ? "delta" : "lawn"));
   camera.preloadLineup(game.players);
-  game.opponent = $("opponent").value;
+  game.opponent = oppMode;
   camera.damageBars.clear();
   effects = new EffectManager();
   syncShakePref();

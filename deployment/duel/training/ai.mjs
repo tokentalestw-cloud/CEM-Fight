@@ -7,6 +7,47 @@ const settings = {
 const emptyPressed = Object.freeze(new Set());
 
 export function aiCommand(f, target, tick, level) {
+  const style = f.aiStyle ?? "";
+  // Dedicated Chapter 1 Final Boss HY AI: cycles Coin/18650 Battery, Paper Barrage, and CV Charge-Discharge Curve!
+  if (style === "boss_hy") {
+    const x = target.x - f.x;
+    const y = target.y - f.y;
+    const absX = Math.abs(x);
+    const absY = Math.abs(y);
+    const inLane = absY < 54;
+    const overdrive = f.hp < f.maxHp * 0.55;
+    const cadence = overdrive ? 8 : 11;
+    const due = (tick + f.slot * 5) % cadence === 0;
+
+    if (due && absX < 145 && inLane && target.move && target.age < target.move.activeEnd) {
+      if (tick % 3 === 0) {
+        return {x: -Math.sign(x || 1), y: 0, held: {run: false}, pressed: new Set(["dash"])};
+      }
+      f.aiGuardUntil = tick + 14;
+    }
+    const guarding = f.aiGuardUntil > tick;
+    let action = null;
+    if (due && !guarding) {
+      if (inLane && absX < 235 && f.cooldown.awaken === 0 && f.energy >= 48) {
+        action = "awaken"; // 畫 CV 充放電曲線攻擊
+      } else if (inLane && absX > 95 && absX < 410 && f.cooldown.skill1 === 0 && f.energy >= 24) {
+        action = "skill1"; // Coin Cell + 18650 Cell 電池攻擊
+      } else if (inLane && absX < 390 && f.cooldown.skill2 === 0 && f.energy >= 28) {
+        action = "skill2"; // 丟論文攻擊
+      } else if (absX < 138 && absY < 42) {
+        action = tick % 4 === 0 ? "heavy" : "attack";
+      }
+    }
+    const idealDist = (f.cooldown.skill1 === 0 || f.cooldown.skill2 === 0) ? 195 : 108;
+    const moveX = absX > idealDist + 28 ? Math.sign(x) : (absX < 72 && !action ? -Math.sign(x || 1) : 0);
+    return {
+      x: moveX,
+      y: absY > 16 ? Math.sign(y) : 0,
+      held: {guard: guarding, run: absX > 250},
+      pressed: action ? new Set([action]) : emptyPressed
+    };
+  }
+
   const rule = settings[level] ?? settings.easy;
   const x = target.x - f.x;
   const y = target.y - f.y;
@@ -15,7 +56,6 @@ export function aiCommand(f, target, tick, level) {
   const close = absX < 130 && absY < 39;
   const near = absX < 198 && absY < 56;
   const due = (tick + f.slot * 7) % rule.reaction === 0;
-  const style = f.aiStyle ?? "";
 
   const defense = rule.guard && Boolean(f.aiGuardUntil > tick);
   if (due && near && rule.guard && target.move && target.age >= rule.reaction / 2 && target.age < target.move.activeEnd) {

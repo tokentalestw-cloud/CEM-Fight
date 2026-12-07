@@ -273,3 +273,50 @@ test("Scenario 10: Extended 36,000-tick (10 simulated minutes) endurance run sta
   // Without forced GC, V8 young/old gen fluctuates slightly, must stay well below runaway leak threshold (< 24 MB over 34,000 frames)
   assert.ok(growthMB < 24, `Unexpected heap growth over 36,000 ticks: ${growthMB.toFixed(2)} MB`);
 });
+
+test("Chapter 1 Final Boss HY: spawns on Stage 6 and executes Coin Cell, 18650 Cell, Paper Throw & CV Curve attacks", () => {
+  // 1. Verify Stage 6 (stageIndex 5) spawns Final Boss HY at Delta Building
+  const soloBoss = new GameLoop("xiang", {mode: "solo", stageIndex: 5});
+  assert.equal(soloBoss.map, "delta");
+  assert.equal(soloBoss.isBossStage, true);
+  assert.equal(soloBoss.players[1].id, "hy");
+  assert.ok(soloBoss.players[1].maxHp >= 900);
+
+  // 2. Verify Skill 1 fires BOTH CR2032 Coin Cell and 18650 Cylindrical Cell projectiles
+  const g1 = new GameLoop("hy");
+  g1.players[1].x = 760; // Far enough so both projectiles stay airborne for inspection
+  const seenKinds = new Set();
+  g1.step(cmd(0, 0, {}, ["skill1"]));
+  for (let t = 0; t < 35; t++) {
+    g1.step();
+    for (const p of g1.projectiles) if (p.kind) seenKinds.add(p.kind);
+  }
+  assert.ok(seenKinds.has("coincell"), "Expected CR2032 coincell projectile in HY skill1");
+  assert.ok(seenKinds.has("cell18650"), "Expected 18650 battery projectile in HY skill1");
+
+  // 3. Verify Skill 2 throws Research Papers and applies slow on hit
+  const g2 = new GameLoop("hy");
+  g2.players[1].x = g2.players[0].x + 150;
+  const paperSeen = new Set();
+  g2.step(cmd(0, 0, {}, ["skill2"]));
+  for (let t = 0; t < 40; t++) {
+    g2.step();
+    for (const p of g2.projectiles) if (p.kind) paperSeen.add(p.kind);
+  }
+  assert.ok(paperSeen.has("paper"), "Expected paper projectile in HY skill2");
+  assert.ok(g2.players[1].slowUntil > g2.tick, "Expected paper barrage to slow target");
+
+  // 4. Verify Skill 3 (Awaken) traces 3-pulse CV & Charge-Discharge Curve and launches CV wave
+  const g3 = new GameLoop("hy");
+  g3.players[1].x = g3.players[0].x + 120;
+  let cvPulses = 0;
+  const cvProjSeen = new Set();
+  g3.step(cmd(0, 0, {}, ["awaken"]));
+  for (let t = 0; t < 55; t++) {
+    const evs = g3.step();
+    for (const e of evs) if (e.kind === "slash" && e.vfxKind === "cvcurve") cvPulses++;
+    for (const p of g3.projectiles) if (p.kind) cvProjSeen.add(p.kind);
+  }
+  assert.equal(cvPulses, 3, `Expected 3 CV curve redox pulses, got ${cvPulses}`);
+  assert.ok(cvProjSeen.has("cvcurve"), "Expected cvcurve waveform projectile on pulse 3");
+});
