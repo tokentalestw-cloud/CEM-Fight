@@ -41,6 +41,12 @@ const shot=(page,name)=>output&&page.screenshot({path:output+"/CEM-Fight-Alpha-"
     await page.keyboard.press("i");
     await page.waitForTimeout(340);
     await shot(page,"FFA");
+    // Exercise the actual settlement and retry paths without waiting for a full AI match.
+    await page.evaluate(()=>{
+     for(const fighter of window.__cemEngine3.game.players.slice(1)){
+      fighter.hp=0;fighter.state="Defeat";
+     }
+    });
     await page.waitForFunction(()=>/作戰|平手/.test(document.querySelector("#match-message").textContent),{},{timeout:45000});
     await page.locator("#retry").click();
     await page.locator("#match-panel").waitFor({state:"hidden"});
