@@ -136,3 +136,5 @@ html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;bac
 .training .actions button{width:clamp(46px,12dvh,70px)}
 .training .actions .primary-attack{width:clamp(62px,16dvh,92px)}
 .alpha-live.alpha-paused .lab-settings{display:block}
+#mastery:not([hidden]){flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0;border:1px solid #527792;border-radius:8px}
+#mastery output{color:#9de2ff;font-variant-numeric:tabular-nums}

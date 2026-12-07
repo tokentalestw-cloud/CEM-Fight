@@ -15,6 +15,12 @@
 <select id="character" aria-label="研究員"></select><button id="pause" aria-label="暫停" hidden>Ⅱ</button></header>
 <details class="lab-settings"><summary>訓練設定</summary><section id="settings" aria-label="訓練設定">
 <select id="opponent" aria-label="對手"><option value="dummy">靜止木樁</option><option value="guard">自動防禦</option><option value="random">隨機防禦</option><option value="attack">自動攻擊</option><option value="counter">受擊後反擊</option><option value="cpu">電腦對手</option></select>
+<fieldset id="mastery" hidden><legend>阿祥｜戰鬥動畫比較</legend>
+<label>動畫<select id="mastery-source"><option value="legacy">原版</option><option value="production">新版</option></select></label>
+<label>速度<select id="mastery-rate"><option value="1">正常</option><option value=".25">0.25×</option><option value="0">暫停</option></select></label>
+<button id="mastery-attack" type="button">測試普攻</button>
+<button id="mastery-step" type="button">前進 1 tick</button>
+<output id="mastery-status"></output></fieldset>
 <label>場地<select id="map-select" aria-label="訓練場地"><option value="lawn">清華大草坪</option><option value="cafeteria">清華小吃部</option><option value="library">清華圖書館</option><option value="plum">清大梅園</option><option value="materials">清大材料館前</option><option value="delta">台達館前面</option></select></label>
 <label><input id="health" type="checkbox" checked>無限血量</label>
 <label><input id="energy" type="checkbox" checked>無限能量</label>

@@ -1,3 +1,4 @@
+import {productionManifest} from "./production-manifest.mjs";
 import {configureTouchLayout} from "./control-layout.mjs";
 import {createImpactHaptics} from "./impact.mjs";
 import {createTouchSkillDisplay} from "./touch-skills.mjs";
@@ -53,7 +54,18 @@ for (const id of roster) {
 }
 
 const urlParams = new URLSearchParams(location.search);
-const initialP1 = playable(urlParams.get("p1")) ? urlParams.get("p1") : "xiang";
+const mastery = !alphaMode && urlParams.has("mastery");
+const masterySource=$("mastery-source"), masteryRate=$("mastery-rate");
+let masteryTime=0, stepPending=false, attackPending=false;
+if(mastery){
+  $("mastery").hidden=false;
+  masterySource.querySelector('[value="production"]').disabled=!productionManifest.xiang?.Attack1;
+  masterySource.value=productionManifest.xiang?.Attack1?"production":"legacy";
+  $("mastery-status").textContent=productionManifest.xiang?.Attack1 ? "Attack1 新版已安裝" : "等待新版 Attack1 PNG";
+  $("mastery-attack").onclick=()=>{attackPending=true;};
+  $("mastery-step").onclick=()=>{ masteryRate.value="0"; stepPending=true; };
+}
+const initialP1 = mastery ? "xiang" : playable(urlParams.get("p1")) ? urlParams.get("p1") : "xiang";
 $("character").value = initialP1;
 
 let game, effects, previous = [], previousTime = 0, stats, config = {}, paused = false, loading = false, started = false;
@@ -298,16 +310,21 @@ function render(now) {
   const active = !document.body.classList.contains("portrait-blocked") && !document.hidden && (!alphaMode || started);
   audio.music(active && !paused && !loading && game.result === null && $("music").checked);
 
-  const alpha = clock.advance(now, () => {
+  const step = () => {
     if (!active || paused || loading || (alphaMode && game.result !== null)) return;
     snapshotCoords(game, previous);
     game.freeHealth = !alphaMode && $("health").checked;
     game.freeEnergy = !alphaMode && $("energy").checked;
     const command = input.read();
+    if(mastery && attackPending){
+      command.pressed.add("attack");
+      attackPending=false;
+    }
     if (command.pressed.size) {
       for (const act of command.pressed) stats.inputs.push(act);
       if (stats.inputs.length > 8) stats.inputs.splice(0, stats.inputs.length - 8);
     }
+    if(mastery)game.players[0].legacyAnimation=masterySource.value==="legacy";
     const events = game.step(command);
     const f = game.players[0];
     const move = f.move ? f.moveKey : null;
@@ -330,7 +347,15 @@ function render(now) {
     if (alphaMode && game.result !== null) {
       panel(game.result === -1 ? "平手" : game.result === f.team ? "作戰勝利" : "作戰失敗", {retry: true, exit: true});
     }
-  });
+  };
+  let alpha;
+  if(mastery){
+    masteryTime+=previousTime?Math.min(100,now-previousTime)*Number(masteryRate.value):0;
+    alpha=clock.advance(masteryTime,step);
+    if(stepPending){stepPending=false;step();alpha=1;}
+    game.players[0].legacyAnimation=masterySource.value==="legacy";
+    if(masteryRate.value==="0")alpha=1;
+  }else alpha=clock.advance(now,step);
 
   const f = game.players[0];
   updateTouchSkills(profiles[f.id], f.cooldown, f.energy, 60);
@@ -361,6 +386,12 @@ function render(now) {
     const elapsed = previousTime ? (now - previousTime) / 1000 : 1 / 60;
     if (!loading && !paused) camera.observeFrame(elapsed);
     camera.draw(game, previous, alpha, Math.min(0.05, Math.max(0.001, elapsed)), options, effects);
+    if(mastery){
+      const clip=camera.animation(f.id,f.enemyArt).debugInfo(f);
+      const availability=productionManifest.xiang?.Attack1 ? "" : "等待新版 PNG · ";
+      const text=`${availability}${clip.state} · ${clip.stage} · ${clip.frameIndex+1}/${clip.frameCount}`;
+      if($("mastery-status").textContent!==text)$("mastery-status").textContent=text;
+    }
   }
   previousTime = now;
   requestAnimationFrame(render);

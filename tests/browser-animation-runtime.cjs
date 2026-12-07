@@ -12,23 +12,41 @@ if(!fixture)throw Error("Set CEM_COMPILED_FIXTURE to the root of a disposable ch
     page.on("pageerror",error=>errors.push(error.message));
     await page.route("**/production-manifest.mjs",route=>route.fulfill({
       path:path.join(fixture,"deployment/duel/training/production-manifest.mjs"),contentType:"application/javascript"}));
-    await page.route("**/production/xiang-Attack1-0.webp",route=>route.fulfill({
-      path:path.join(fixture,"assets/production/xiang-Attack1-0.webp"),contentType:"image/webp"}));
-    await page.goto((process.env.CEM_TEST_URL||"http://localhost:3000")+"/training/");
-    await page.waitForFunction(()=>window.__cemEngine3?.game.tick>4);
+    await page.route(/\/production\/xiang-Attack1-\d+\.webp$/,route=>route.fulfill({
+      path:path.join(fixture,"assets/production",new URL(route.request().url()).pathname.split("/").at(-1)),contentType:"image/webp"}));
     const download=page.waitForResponse(response=>response.url().includes("xiang-Attack1-0.webp"));
-    await page.keyboard.press("j");
+    await page.goto((process.env.CEM_TEST_URL||"http://localhost:3000")+"/training/?mastery=1");
     assert.equal((await download).status(),200);
-    await page.waitForFunction(()=>{
-      const {camera,game}=window.__cemEngine3;
-      return game.players[0].state==="Idle"&&[...camera.animation("xiang").productionImages.values()]
-        .some(img=>img.complete&&img.naturalWidth>0);
+    const textures=await page.waitForFunction(()=>{
+      const env=window.__cemEngine3;
+      if(!env)return;
+      const images=[...env.camera.animation("xiang").productionImages.values()];
+      if(images.length && images.every(img=>img.complete&&img.naturalWidth>0)){
+        return images.map(img=>({width:img.naturalWidth,height:img.naturalHeight}));
+      }
     });
-    await page.keyboard.press("j");
-    await page.waitForFunction(()=>{
-      const {camera,game}=window.__cemEngine3;
-      return camera.animation("xiang").debugInfo(game.players[0]).authored?.image?.endsWith("xiang-Attack1-0.webp");
-    });
+    console.log("Preloaded atlas pages",await textures.jsonValue());
+    await page.getByText("訓練設定",{exact:true}).click();
+    await page.selectOption("#mastery-rate","0");
+    await page.locator("#mastery-rate").blur();
+    const tick=await page.evaluate(()=>window.__cemEngine3.game.tick);
+    await page.click("#mastery-step");
+    await page.waitForFunction(t=>window.__cemEngine3.game.tick===t+1,tick);
+    await page.selectOption("#mastery-rate",".25");
+    await page.locator("#mastery-rate").blur();
+    async function attackWith(source, authored){
+      await page.selectOption("#mastery-source",source);
+      await page.locator("#mastery-source").blur();
+      await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Idle");
+      await page.click("#mastery-attack");
+      await page.waitForFunction(expected=>{
+        const {camera,game}=window.__cemEngine3;
+        const info=camera.animation("xiang").debugInfo(game.players[0]);
+        return info.state==="Attack1" && Boolean(info.authored)===expected;
+      },authored);
+    }
+    await attackWith("legacy",false);
+    await attackWith("production",true);
     assert.deepEqual(errors,[]);
     console.log("PASS browser attack selected and decoded compiler-produced R03 clip");
   }finally{await browser.close();}

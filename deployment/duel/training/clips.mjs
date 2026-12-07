@@ -106,7 +106,7 @@ export function choosePose(f, limited = false) {
     };
   }
 
-  const produced = productionManifest[f.id]?.[state];
+  const produced = !f.legacyAnimation && productionManifest[f.id]?.[state];
   if (produced) {
     const result = productionPose(produced,f,state,stage,pulse);
     if(result)return result;

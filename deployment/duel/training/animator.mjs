@@ -1,4 +1,5 @@
 // Combat Engine 3.0 — Hybrid 2D Skeletal Rig (50-120ms Pose Blending) + Texture Atlas Keypose Animator
+import {productionManifest} from "./production-manifest.mjs";
 import {atlasManifest, animationManifest} from "./atlas-manifest.mjs";
 import {choosePose, canonicalState} from "./clips.mjs";
 
@@ -93,11 +94,24 @@ export class AnimationController {
     this.productionImages = new Map();
   }
 
+  productionImage(path) {
+    if (!this.productionImages.has(path)) {
+      this.productionImages.set(path,makeImage("/duel/art/"+path));
+    }
+    return this.productionImages.get(path);
+  }
+
   preload() {
     const imgs = [this.atlasImage];
     if (this.enemyImage) imgs.push(this.enemyImage);
     if (this.enemyStrike) imgs.push(this.enemyStrike);
     if (this.fallbackIdle) imgs.push(this.fallbackIdle);
+    const opening = productionManifest[this.id]?.Attack1;
+    if (!this.enemyImage && opening) {
+      for (const path of new Set(opening.frames.map(frame=>frame.image))) {
+        imgs.push(this.productionImage(path));
+      }
+    }
     return Promise.all(imgs.map(waitForImage));
   }
 
@@ -323,10 +337,7 @@ export class AnimationController {
     const info = this.resolve(f, dtSeconds, tick);
     const stature = this.stature(f);
     const authored = info.authored;
-    if (authored && !this.productionImages.has(authored.image)) {
-      this.productionImages.set(authored.image, makeImage("/duel/art/" + authored.image));
-    }
-    const productionImage = authored && this.productionImages.get(authored.image);
+    const productionImage = authored && this.productionImage(authored.image);
     const productionReady = productionImage?.complete && productionImage.naturalWidth > 0;
     const img = productionReady ? productionImage : this.atlasImage;
     if (!img.complete || !img.naturalWidth) {

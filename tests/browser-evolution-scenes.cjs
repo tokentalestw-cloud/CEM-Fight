@@ -42,7 +42,7 @@ try{
   }
   await page.waitForFunction(()=>window.__cemEngine3?.game?.tick>10);
   const loadMs=Date.now()-start;
-  await page.evaluate(scenario=>{
+  await page.evaluate(({scenario,profile})=>{
    const env=window.__cemEngine3;
    if(scenario==="C"){
     for(const [i,f] of env.game.players.entries()){
@@ -51,6 +51,16 @@ try{
     }
    }
    window.evo={frames:[],particles:0,casts:new Set(),startHeap:performance.memory.usedJSHeapSize};
+   if(profile){
+    window.evo.draw=[];
+    const original=env.camera.draw;
+    env.camera.draw=function(...args){
+     const began=performance.now();
+     const result=original.apply(this,args);
+     window.evo.draw.push(performance.now()-began);
+     return result;
+    };
+   }
    let last=performance.now();
    requestAnimationFrame(function sample(now){
     window.evo.frames.push(now-last);last=now;
@@ -58,7 +68,7 @@ try{
     for(const f of env.game.players)if(f.moveKey==="awaken"&&f.move)window.evo.casts.add(f.slot);
     requestAnimationFrame(sample);
    });
-  },scenario);
+  },{scenario,profile:process.env.CEM_PROFILE_DRAW==="1"});
   if(scenario==="C"){
    await page.waitForFunction(()=>window.evo.casts.size===4);
    await page.waitForTimeout(240);
@@ -79,7 +89,10 @@ try{
    const canvas=window.__cemEngine3.camera.canvas;
    const atlasImages=window.__cemEngine3.camera?.prepare?.(window.__cemEngine3.game.players)??[];
    const atlasBytes=[...new Set(atlasImages)].reduce((n,img)=>n+img.naturalWidth*img.naturalHeight*4,0);
-   return {renderer:canvas.dataset.renderer,atlasBytes,over33ms:all.filter(t=>t>33.34).length,fps:1000/avg,avgMs:avg,p95Ms:all[Math.ceil(all.length*.95)-1],particles,casts:casts.size,
+   const draw=window.evo.draw?.sort((a,b)=>a-b);
+   const drawProfile=draw?.length?{avg:draw.reduce((a,b)=>a+b,0)/draw.length,
+    p95:draw[Math.ceil(draw.length*.95)-1],max:draw.at(-1)}:undefined;
+   return {drawProfile,renderer:canvas.dataset.renderer,atlasBytes,over33ms:all.filter(t=>t>33.34).length,fps:1000/avg,avgMs:avg,p95Ms:all[Math.ceil(all.length*.95)-1],particles,casts:casts.size,
     startHeap,endHeap:performance.memory.usedJSHeapSize};
   });
   assert.deepEqual(errors,[]);
