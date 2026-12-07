@@ -53,3 +53,25 @@ test("CEM skeleton overlay interpolates reference points and rejects invalid par
   assert.deepEqual(sampleRig(rig,5).get("hand"),[10,10]);
   assert.throws(()=>readRig({bones:[{name:"hand",parent:"unlisted",x:0,y:5}]}),/父節點/);
 });
+
+test("R03 Attack1 plays all ten authored slots inside the existing combat windows",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const {profiles}=await import("../deployment/duel/training/moves.mjs");
+  const spec=JSON.parse(readFileSync(new URL("../art-production/R03/attack1/spec.json",import.meta.url),"utf8"));
+  const phases=["startup","startup","startup","startup","active","active","recovery","recovery","recovery","recovery"];
+  assert.deepEqual(spec.frames.map(frame=>frame.phase),phases);
+  const original=productionManifest.xiang;
+  productionManifest.xiang={Attack1:{frames:spec.frames.map(frame=>({...frame,frame:frame.file}))}};
+  try{
+    const move=profiles.xiang.moves.Attack1;
+    const visited=new Set();
+    for(let age=0;age<move.end;age++){
+      const pose=choosePose({id:"xiang",state:"Attack1",move,age});
+      assert.equal(phases[pose.frameIndex],age<move.start?"startup":age<move.activeEnd?"active":"recovery");
+      visited.add(pose.frameIndex);
+    }
+    assert.deepEqual([...visited],[0,1,2,3,4,5,6,7,8,9]);
+  }finally{
+    if(original)productionManifest.xiang=original;else delete productionManifest.xiang;
+  }
+});
