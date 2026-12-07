@@ -104,6 +104,10 @@ class Fighter:
         self.dash_dir_x = self.dash_dir_y = 0.0
         self.cooldowns = {"skill1": 0.0, "skill2": 0.0, "awaken": 0.0}
         self.last_input = 0.0
+        self.disconnected_at = None
+        self.core_pressed = set()
+        self.core_run = False
+        self.core_heavy = False
         self.moving = False
         self.combo = 0
         self.combo_until = 0.0
@@ -135,6 +139,9 @@ class Fighter:
 class Room:
     def __init__(self, code, solo=False, stage_key="lawn"):
         self.code = code
+        self.core_key = secrets.token_hex(12)
+        self.shared_state = None
+        self.paused_at = None
         self.solo = solo
         self.stage = 0
         self.stage_key = stage_key if stage_key in STAGE_KEYS else "lawn"
@@ -417,7 +424,7 @@ class Room:
             enemy.attack = abs(dx) <= 132 and abs(dy) <= 50
 
     def step(self, now):
-        if not self.started or self.winner is not None:
+        if not self.started or self.winner is not None or self.paused_at is not None:
             return
         if now < self.resume or now < self.hitstop_until:
             return
@@ -643,6 +650,7 @@ class Room:
             events=events,
             left=max(0, math.ceil(self.deadline - now)),
             winner=self.winner,
+            peerPaused=self.paused_at is not None,
             stage=self.stage + 1 if self.solo else None,
             totalStages=len(STAGES) if self.solo else None,
             stageKey=self.stage_key,
@@ -651,18 +659,37 @@ class Room:
             enemiesRemaining=sum(1 for p in self.players[1:] if p.hp > 0) if self.solo else None,
             enemiesTotal=len(self.players) - 1 if self.solo else None,
         )
+        if self.shared_state:
+            state.update(self.shared_state,sharedCore=True)
         for player in tuple(self.players):
-            if player.socket is None:
+            socket = player.socket
+            if socket is None:
                 continue
             try:
-                await asyncio.wait_for(player.socket.send_json(state), 0.12)
+                await asyncio.wait_for(socket.send_json(state), 0.12)
             except (ConnectionError, TimeoutError):
-                await player.socket.close()
+                await socket.close()
 
 
-async def simulate(app):
+def core_request(room, now):
+    inputs = []
+    for player in room.players:
+        if player.socket is not None and now < player.input_until:
+            inputs.append(dict(x=player.dx, y=player.dy,
+                held=dict(attack=player.attack, guard=player.guard, run=player.core_run, heavy=player.core_heavy),
+                pressed=sorted(player.core_pressed)))
+        else:
+            inputs.append(None)
+        player.core_pressed.clear()
+    return dict(key=room.core_key, lineup=[p.character for p in room.players],
+                map=room.stage_key, inputs=inputs, expired=now >= room.deadline,
+                paused=room.paused_at is not None or room.winner is not None)
+
+
+async def simulate(app, worker=None):
     while True:
         start = time.monotonic()
+        rooms = []
         for code, room in tuple(ROOMS.items()):
             if start > room.deadline + 60:
                 ROOMS.pop(code, None)
@@ -670,16 +697,43 @@ async def simulate(app):
                     if player.socket is not None:
                         await player.socket.close()
                 continue
-            room.step(start)
+            if worker and room.started and not room.solo:
+                rooms.append(room)
+            elif not worker or room.solo:
+                room.step(start)
+        if worker:
+            worker.stdin.write((json.dumps([core_request(room,start) for room in rooms])+"\n").encode())
+            await worker.stdin.drain()
+            line = await asyncio.wait_for(worker.stdout.readline(), 1.0)
+            if not line:
+                raise RuntimeError("shared duel core stopped")
+            packet = json.loads(line)
+            for room in rooms:
+                if ROOMS.get(room.code) is room:
+                    state = packet[room.core_key]
+                    room.shared_state = state
+                    if room.winner is None:
+                        room.winner = state["winner"]
+                    else:
+                        state["winner"] = room.winner
         await asyncio.gather(*(room.publish(start) for room in tuple(ROOMS.values())))
         await asyncio.sleep(max(0, STEP - (time.monotonic() - start)))
 
 
 async def engine(app):
-    task = asyncio.create_task(simulate(app))
+    worker = None
+    if os.environ.get("CEM_DUEL_CORE") == "shared":
+        worker = await asyncio.create_subprocess_exec(
+            "node", str(PROJECT / "deployment/duel-core.mjs"),
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=1024*1024)
+    task = asyncio.create_task(simulate(app, worker))
+    app["combat_task"] = task
     yield
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
+    if worker and worker.returncode is None:
+        worker.terminate()
+        await worker.wait()
 
 
 async def _close_room_peers(room, leaver):
@@ -696,9 +750,9 @@ async def _close_room_peers(room, leaver):
             pass
 
 
-async def _grace_expire(room, leaver):
+async def _grace_expire(room, leaver, disconnected_at):
     await asyncio.sleep(RECONNECT_GRACE_SECONDS)
-    if room.code in ROOMS and leaver.socket is None:
+    if ROOMS.get(room.code) is room and leaver.socket is None and leaver.disconnected_at == disconnected_at:
         await _close_room_peers(room, leaver)
 
 
@@ -728,7 +782,17 @@ async def socket_handler(request):
                             raise ValueError("重連憑證無效")
                         room = cand_room
                         player = matched
+                        stale_socket = player.socket
                         player.socket = ws
+                        if stale_socket is not None and stale_socket is not ws:
+                            asyncio.create_task(stale_socket.close())
+                        player.dx = player.dy = player.input_until = 0
+                        player.attack = player.guard = player.dash_req = player.jump_req = False
+                        player.core_pressed.clear()
+                        player.disconnected_at = None
+                        if room.paused_at is not None and all(p.socket is not None for p in room.players):
+                            room.deadline += time.monotonic()-room.paused_at
+                            room.paused_at = None
                         await ws.send_json(dict(
                             type="room", code=room.code, slot=player.slot,
                             solo=room.solo, stageKey=room.stage_key,
@@ -776,6 +840,8 @@ async def socket_handler(request):
                     explicit_leave = True
                     break
                 elif data.get("type") == "input":
+                    if player.socket is not ws:
+                        break
                     now = time.monotonic()
                     if now - player.last_input < 0.010:
                         continue
@@ -786,16 +852,24 @@ async def socket_handler(request):
                     player.dx, player.dy = dx / magnitude, dy / magnitude
                     player.guard = data.get("guard") is True
                     player.attack = data.get("attack") is True
-                    if data.get("attackTap") is True:
+                    player.core_run = data.get("run") is True
+                    player.core_heavy = data.get("heavy") is True
+                    if data.get("heavyTap") is True:
+                        player.core_pressed.add("heavy")
+                    if data.get("attackTap") is True or (os.getenv("CEM_DUEL_CORE") != "shared" and data.get("heavyTap") is True):
                         player.attack_tap_until = now + .16
+                        player.core_pressed.add("attack")
                     if data.get("dash") is True:
                         player.dash_req = True
+                        player.core_pressed.add("dash")
                     if data.get("jump") is True:
                         player.jump_req = True
+                        player.core_pressed.add("jump")
                     skill = data.get("skill")
                     if skill in SKILLS:
                         player.skill_req = skill
                         player.skill_req_until = now + .16
+                        player.core_pressed.add(skill)
                     player.last_input, player.input_until = now, now + 0.25
             except (ValueError, TypeError) as exc:
                 await ws.send_json(dict(type="error", message=str(exc) if player is None else "輸入錯誤"))
@@ -803,13 +877,20 @@ async def socket_handler(request):
         if room is not None and player is not None and player.socket is ws:
             player.socket = None
             if not room.solo and room.started and room.winner is None and not explicit_leave:
+                player.dx = player.dy = player.input_until = 0
+                player.attack = player.guard = player.dash_req = player.jump_req = False
+                player.skill_req = None
+                player.core_pressed.clear()
+                player.disconnected_at = time.monotonic()
+                if room.paused_at is None:
+                    room.paused_at = player.disconnected_at
+                asyncio.create_task(_grace_expire(room, player, player.disconnected_at))
                 for peer in tuple(room.players):
                     if peer is not player and peer.socket is not None:
                         try:
                             await peer.socket.send_json({"type": "reconnecting", "slot": player.slot})
                         except Exception:
                             pass
-                asyncio.create_task(_grace_expire(room, player))
             else:
                 await _close_room_peers(room, player)
     return ws
@@ -832,7 +913,8 @@ def application():
     app.cleanup_ctx.append(engine)
 
     async def health(_):
-        return web.json_response({"ok": True})
+        healthy = not app["combat_task"].done()
+        return web.json_response({"ok": healthy}, status=200 if healthy else 503)
 
     app.router.add_get("/health", health)
     app.router.add_get("/duel/ws", socket_handler)
@@ -841,7 +923,17 @@ def application():
         return web.FileResponse(PROJECT / "deployment/duel/index.html")
 
     app.router.add_get("/duel/", duel_page)
-    app.router.add_get("/solo/", duel_page)
+    async def solo_page(_):
+        text = (PROJECT / "deployment/duel/index.html").read_text(encoding="utf-8")
+        text = text.replace("連線對戰", "單人闖關 · 第一章")
+        text = text.replace('<button id="create">建立房間</button>', '<button id="create">開始第一章闖關（1–6 關）</button>')
+        text = text.replace('<p id="solo-summary" hidden>', '<p id="solo-summary">')
+        for element in ('div id="join-row"', 'div id="stage-row"', 'button id="copy"'):
+            text = text.replace("<" + element + ">", "<" + element + " hidden>")
+        text = text.replace("兩位玩家共用同一個四位數房號。", "從清華大草坪出發，依序挑戰六個地標。")
+        return web.Response(text=text, content_type="text/html")
+
+    app.router.add_get("/solo/", solo_page)
 
     async def landing(_):
         return web.FileResponse(PROJECT / "deployment/duel/home.html", headers={"Cache-Control": "no-store"})

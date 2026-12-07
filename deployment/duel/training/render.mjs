@@ -107,6 +107,8 @@ export class CameraController {
     this._details = [];
     this._frameTimes = new Float32Array(60);
     this._ftIndex = 0;
+    this._ftSum = 0;
+    this._ftScratch = new Float32Array(this._frameTimes.length);
     this._ftCount = 0;
     this.fps = 60;
     this.frameTimeMs = 16.7;
@@ -175,23 +177,21 @@ export class CameraController {
   observeFrame(seconds) {
     if (seconds <= 0 || seconds > 0.25) return;
     const ms = seconds * 1000;
+    this._ftSum += ms - this._frameTimes[this._ftIndex];
     this._frameTimes[this._ftIndex] = ms;
     this._ftIndex = (this._ftIndex + 1) % this._frameTimes.length;
     if (this._ftCount < this._frameTimes.length) this._ftCount++;
-
-    let sum = 0, maxMs = 0;
-    for (let i = 0; i < this._ftCount; i++) {
-      const v = this._frameTimes[i];
-      sum += v;
-      if (v > maxMs) maxMs = v;
-    }
-    this.frameTimeMs = sum / Math.max(1, this._ftCount);
+    this.frameTimeMs = this._ftSum / this._ftCount;
     this.fps = Math.min(144, Math.round(1000 / Math.max(1, this.frameTimeMs)));
-    this.p95FrameMs = maxMs;
 
     this.frameBudget += seconds;
     if (++this.samples < 45) return;
+    const ordered = this._ftScratch.subarray(0,this._ftCount);
+    ordered.set(this._frameTimes.subarray(0,this._ftCount));
+    ordered.sort();
+    this.p95FrameMs=ordered[Math.ceil(ordered.length*.95)-1];
     const avg = this.frameBudget / this.samples;
+    if (avg >= 1/58) this.goodWindows = 0;
     this.frameBudget = 0;
     this.samples = 0;
     if (avg > 1 / 50 && this.resolutionScale > 0.75) {

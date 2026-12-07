@@ -99,7 +99,8 @@ function snapCoords(players, out) {
 async function startSoloCampaign() {
   input.clear();
   const heroId = $("fighter").value || "xiang";
-  soloGame = new GameLoop(heroId, {mode: "solo", level: "normal"});
+  const campaign = new GameLoop(heroId, {mode: "solo", level: "normal"});
+  soloGame = campaign;
   effects = new EffectManager();
   try {
     const savedShake = localStorage.getItem("cem.alpha.shake");
@@ -116,8 +117,9 @@ async function startSoloCampaign() {
     setTimeout(() => { if (soloActive && soloGame?.result === null) $("status").textContent = ""; }, 2200);
   }
   camera.resize();
-  await camera.preloadLineup(soloGame.players);
-  snapCoords(soloGame.players, soloPrev);
+  await camera.preloadLineup(campaign.players);
+  if (soloGame !== campaign) return;
+  snapCoords(campaign.players, soloPrev);
   soloActive = true;
   window.__cemEngine3 = {game: soloGame, camera, effects, input};
 }
@@ -138,7 +140,7 @@ function leaveSoloCampaign() {
 // ============================================================================
 let socket = null;
 let netSession = null; // {code, slot, token, character, stageKey}
-let reconnecting = false;
+let reconnecting = false, reconnectAttempts = 0;
 let netGameView = null;
 let netPrev = [];
 let lastNetSendAt = 0, lastSnapshotAt=0, snapshotInterval=1000/60;
@@ -174,11 +176,18 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
     state = speed > 240 ? "RunLoop" : "Walk";
   }
 
-  if (!prevF || prevF.state !== state) {
+  if (sf.combatState) {
+    state=sf.combatState;
+    age=sf.combatAge;
+    moveKey=sf.moveKey;
+    move=kitProfiles[id].moves[moveKey] ?? null;
+  }
+
+  if (!sf.combatState && (!prevF || prevF.state !== state)) {
     age = move ? move.start : 0;
   }
 
-  const walkPhase = (prevF?.walkPhase ?? 0) + (sf.moving ? 0.24 : 0);
+  const walkPhase = sf.walkPhase ?? ((prevF?.walkPhase ?? 0) + (sf.moving ? 0.24 : 0));
   return {
     id,
     displayName: kitProfiles[id]?.name ?? id,
@@ -190,20 +199,21 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
     y: sf.y,
     z: sf.z ?? 0,
     vx: sf.vx ?? 0,
-    vy: 0,
-    vz: 0,
+    vy: sf.vy ?? 0,
+    vz: sf.vz ?? 0,
     face: sf.facing ?? (slot === 0 ? 1 : -1),
     hp: sf.hp,
     maxHp: sf.maxHp ?? kitProfiles[id].hp,
-    guard: sf.guard ? 85 : 100,
+    guard: sf.guardValue ?? (sf.guard ? 85 : 100),
     energy: sf.energy ?? 100,
     maxEnergy: sf.maxEnergy ?? 100,
     state,
     age,
     move,
     moveKey,
-    freeze: 0,
-    invul: sf.dash ? 6 : 0,
+    freeze: sf.freeze ?? 0,
+    invul: sf.invul ?? (sf.dash ? 6 : 0),
+    immobilizedUntil: sf.immobilizedUntil ?? 0,
     queued: new Map(),
     combo: sf.combo ?? 0,
     cooldown: sf.cooldowns ?? {skill1: 0, skill2: 0, awaken: 0},
@@ -221,6 +231,7 @@ function connectDuelSocket(initialPayload) {
   });
 
   ws.addEventListener("message", ev => {
+    if (socket !== ws) return;
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
 
@@ -228,13 +239,14 @@ function connectDuelSocket(initialPayload) {
       $("status").textContent = msg.message || "連線發生錯誤";
       if (reconnecting) {
         reconnecting = false;
-        leaveDuelRoom();
+        leaveDuelRoom(msg.message || "無法恢復連線");
       }
       return;
     }
 
     if (msg.type === "room") {
-      reconnecting = false;
+      reconnecting = false; reconnectAttempts = 0;
+      input.clear();
       const charId = kitProfiles[$("fighter").value] ? $("fighter").value : "xiang";
       netSession = {
         code: msg.code,
@@ -300,7 +312,7 @@ function connectDuelSocket(initialPayload) {
       if (lastSnapshotAt && gap>4 && gap<80) snapshotInterval=snapshotInterval*.8+gap*.2;
       lastSnapshotAt=now;
       const wasWaiting = Boolean(netGameView?.waitingForPeer);
-      const tick = (netGameView?.tick ?? 0) + 1;
+      const tick = msg.tick ?? (netGameView?.tick ?? 0) + 1;
       if (netGameView && !wasWaiting) snapCoords(netGameView.players, netPrev);
       const prevPlayers = (!wasWaiting && netGameView?.players) ? netGameView.players : [];
       const mapped = msg.fighters.map((sf, idx) => mapServerFighterToEngine(sf, idx, prevPlayers[idx], tick));
@@ -309,6 +321,7 @@ function connectDuelSocket(initialPayload) {
       if (Array.isArray(msg.events) && msg.events.length) {
         const vfxEvents = [];
         for (const se of msg.events) {
+          if (msg.sharedCore) {vfxEvents.push(se);continue;}
           const owner = mapped[se.slot ?? 0] ?? mapped[0];
           if (se.kind === "hit" || se.kind === "block" || se.kind === "guard") {
             vfxEvents.push({
@@ -354,18 +367,19 @@ function connectDuelSocket(initialPayload) {
         });
         $("status").textContent = msg.winner === (netSession?.slot ?? 0) ? "作戰勝利！" : "作戰敗北！";
       } else {
-        $("status").textContent = "";
+        $("status").textContent = msg.peerPaused ? "等待對手重連…" : "";
       }
 
       netGameView = {
         mode: "versus",
+        sharedCore: Boolean(msg.sharedCore),
         waitingForPeer: false,
         focusSlot: netSession?.slot ?? 0,
         map: msg.stageKey ?? netSession?.stageKey ?? "lawn",
         tick,
         players: mapped,
         props: [],
-        projectiles: [],
+        projectiles: msg.sharedCore ? msg.projectiles : [],
         inputBufferTicks: 8
       };
       if (wasWaiting || netPrev.length !== mapped.length) {
@@ -385,16 +399,22 @@ function connectDuelSocket(initialPayload) {
 
   ws.addEventListener("close", () => {
     if (socket !== ws) return;
+    input.clear();
     socket = null;
     // Automatic disconnect recovery if match is still active!
-    if (netSession?.code && netSession?.token && !inMatchEnded() && !reconnecting) {
+    if (netSession?.code && netSession?.token && !inMatchEnded()) {
+      if (reconnectAttempts >= 5) {leaveDuelRoom("連線未能恢復，請重新建立或加入房間。");return;}
+      const session=netSession;
       reconnecting = true;
+      reconnectAttempts++;
       $("status").textContent = "連線中斷，正在自動重連…";
       setTimeout(() => {
-        if (reconnecting && netSession) {
-          connectDuelSocket({type: "rejoin", code: netSession.code, token: netSession.token});
+        if (reconnecting && netSession===session && !socket) {
+          connectDuelSocket({type:"rejoin",code:session.code,token:session.token});
         }
-      }, 350);
+      },reconnectAttempts===1 ? 350 : Math.min(2200,500*reconnectAttempts));
+    } else if (!netSession) {
+      $("status").textContent = "無法連上對戰服務，請再試一次。";
     }
   });
 }
@@ -406,7 +426,7 @@ function inMatchEnded() {
 
 function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號。") {
   input.clear();audio.music(false);
-  reconnecting = false;
+  reconnecting = false; reconnectAttempts = 0;
   netSession = null;
   netGameView = null;
   netPrev.length = 0;
@@ -496,7 +516,8 @@ document.addEventListener("visibilitychange",()=>{
 });
 
 function frameLoop(now) {
-  const dt = prevFrameMs ? Math.min(0.05, Math.max(0.001, (now - prevFrameMs) / 1000)) : 1 / 60;
+  const elapsed = prevFrameMs ? (now - prevFrameMs) / 1000 : 1 / 60;
+  const dt = Math.min(0.05,Math.max(0.001,elapsed));
   prevFrameMs = now;
   const debugOpts = debugEnabled ? {hit: true, hurt: true, push: true, projectile: true} : null;
 
@@ -546,7 +567,7 @@ function frameLoop(now) {
       },
       hero.energy
     );
-    camera.observeFrame(dt);
+    camera.observeFrame(elapsed);
     camera.draw(soloGame, soloPrev, alpha, dt, debugOpts, effects);
   } else if (!solo && inMatch()) {
     // Send inputs at ~50Hz to authoritative duel server
@@ -558,8 +579,11 @@ function frameLoop(now) {
         type: "input",
         x: Math.max(-1, Math.min(1, cmd.x)),
         y: Math.max(-1, Math.min(1, cmd.y)),
-        attack: Boolean(cmd.held.attack || cmd.held.heavy),
-        attackTap: cmd.pressed.has("attack") || cmd.pressed.has("heavy"),
+        run: Boolean(cmd.held.run),
+        heavy: Boolean(cmd.held.heavy),
+        heavyTap: cmd.pressed.has("heavy"),
+        attack: Boolean(cmd.held.attack),
+        attackTap: cmd.pressed.has("attack") || (!netGameView?.sharedCore && cmd.pressed.has("heavy")),
         guard: Boolean(cmd.held.guard),
         dash: Boolean(cmd.pressed.has("dash")),
         jump: Boolean(cmd.pressed.has("jump")),
@@ -568,7 +592,7 @@ function frameLoop(now) {
     }
     if (netGameView) {
       if (netGameView.waitingForPeer) netGameView.tick++;
-      camera.observeFrame(dt);
+      camera.observeFrame(elapsed);
       camera.draw(netGameView, netPrev, Math.min(1,.28+(now-lastSnapshotAt)/snapshotInterval), dt, debugOpts, effects);
     }
   }

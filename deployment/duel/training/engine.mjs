@@ -95,6 +95,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     slowUntil: 0,
     shieldUntil: 0,
     aiGuardUntil: 0,
+    shieldCounterUntil: 0,
     aiAttackCooldown: extra.initialAttackCooldown ?? 0,
     attackRecoveryMultiplier: extra.attackRecoveryMultiplier ?? 1,
     immobilizedUntil: 0,
@@ -241,7 +242,7 @@ function startMove(f, key, game) {
       f.energy = Math.max(0, f.energy - move.cost);
     }
   }
-  enter(f, skillStates[key] ?? key);
+  enter(f, key === "guardCounter" ? "HeavyAttack" : skillStates[key] ?? key);
   f.move = move;
   f.moveKey = key;
   if (move.evade) f.invul = Math.max(f.invul, move.evade);
@@ -418,6 +419,11 @@ function transitionState(f, input, game) {
       if (f.age < 15) return;
       break;
     case "GuardHit":
+      if (f.id === "sheng" && f.age >= 2 && f.shieldCounterUntil >= game.tick && takeBuffered(f,"attack")) {
+        f.shieldCounterUntil=0;
+        startMove(f,"guardCounter",game);
+        return;
+      }
       // Allow guard-roll / guard-jump out of blockstun so players are never pinned in corners!
       if (f.age >= 4 && f.z === 0) {
         if (takeBuffered(f, "dash")) {
@@ -711,7 +717,7 @@ function separateFighters(a, b) {
 
 function resolveHitTier(move, moveKey) {
   if (skillKeys.includes(moveKey)) return "skill";
-  if (moveKey === "HeavyAttack" || moveKey === "Attack3" || move.down || (move.stop ?? 3) >= 5) return "heavy";
+  if (moveKey === "HeavyAttack" || moveKey === "guardCounter" || moveKey === "Attack3" || move.down || (move.stop ?? 3) >= 5) return "heavy";
   return "light";
 }
 
@@ -763,6 +769,7 @@ function applyHit(a, b, move, point, game) {
   } else if (block && b.guard === 0) {
     enter(b, "GuardBreak");
   } else if (block) {
+    if (b.id === "sheng" && b.state === "GuardStart") b.shieldCounterUntil=game.tick+14;
     enter(b, "GuardHit");
     const push = impactImpulse(a,b,Math.min(175,Math.abs(move.push ?? 140)*.42),profiles[b.id].mass,1);
     b.vx=push.vx; b.vy=push.vy;
@@ -927,14 +934,14 @@ export class GameLoop {
     }
 
     const lineup = config.lineup ?? [id, id === "fu" ? "xiang" : "fu"];
-    const positions = lineup.length === 4
+    const positions = mode === "duel" ? [[240,376],[700,376]] : lineup.length === 4
       ? [[260, 355], [700, 355], [190, 420], [770, 420]]
       : [[337, 372], [505, 372]];
     this.players = lineup.map((name, i) =>
       createFighter(name, positions[i][0], i % 2 ? -1 : 1, i, mode === "teams" ? i % 2 : i, positions[i][1])
     );
     this.map = config.map ?? "lawn";
-    this.props = mode === "training" ? [] : [{x: 478, y: 320, hp: 28}, {x: 687, y: 432, hp: 28}];
+    this.props = mode === "training" || mode === "duel" ? [] : [{x: 478, y: 320, hp: 28}, {x: 687, y: 432, hp: 28}];
   }
 
   _spawnSoloStage(index) {
@@ -1075,13 +1082,14 @@ export class GameLoop {
       const canAiAttack = f.team === hero.team || this.aiGlobalAttackCooldown <= 0;
       const command = f === hero
         ? input
+        : this.mode === "duel" ? (remote ?? neutral)
         : !target
           ? neutral
           : this.mode === "training"
             ? (remote ?? trainingOpponentInput(target, f, this.tick, this.opponent))
             : aiCommand(f, target, this.tick, this.level, canAiAttack);
 
-      if (f !== hero && target && !f.move && !disabledStates.has(f.state) && f.state !== "Dodge") {
+      if (this.mode !== "duel" && f !== hero && target && !f.move && !disabledStates.has(f.state) && f.state !== "Dodge") {
         f.face = Math.sign(target.x - f.x) || f.face;
       }
 

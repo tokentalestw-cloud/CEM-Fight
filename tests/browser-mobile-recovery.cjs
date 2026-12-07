@@ -60,7 +60,16 @@ const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3000";
   await page.locator('[data-action="attack"]').tap();
   await page.waitForFunction(()=>window.cemAudioStarts.some(entry=>!entry.loop&&entry.duration>=.14&&entry.duration<.25));
   if(process.env.CEM_SCREENSHOT)await page.screenshot({path:process.env.CEM_SCREENSHOT});
+  await send("touchStart",[upRight]);
+  await page.waitForFunction(()=>window.__cemEngine3.input.axis.x>.4);
+  await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+  await page.waitForFunction(()=>window.__cemEngine3.input.axis.x===0&&window.__cemEngine3.input.axis.y===0);
+  await send("touchEnd");
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.body.classList.contains("portrait-blocked"));
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>!document.body.classList.contains("portrait-blocked"));
   assert.deepEqual(errors,[]);
-  console.log("PASS full-viewport solo, diagonal + jump, touch cancel, opposite direction, punch sample, looping music mute/resume");
+  console.log("PASS full-viewport solo, diagonal + jump, touch cancel, opposite direction, blur and rotation, punch sample, looping music mute/resume");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

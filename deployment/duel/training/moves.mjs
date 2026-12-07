@@ -170,6 +170,11 @@ for (const [id, p] of Object.entries(additions)) {
   };
 }
 
+// A timed R02 block opens a short shield counter window.
+profiles.sheng.moves.guardCounter = strike(6,25,24,[4,132,57,16,155],{
+  armor:true,break:42,push:290,drive:260,stop:5,tag:"impact"
+});
+
 for (const [id, profile] of Object.entries(profiles)) {
   for (const [key, index] of Object.entries(skillIndex)) {
     const move = upgradeSpecial(profile.moves[key], signatures[id][index][2]);
