@@ -634,7 +634,7 @@ export class CameraController {
       const leadEnemy = game.isBossStage ? game.players[1] : aliveEnemies[0] ?? game.players[1];
       if (a.immobilizedUntil > game.tick) {
         ctx.fillStyle = "#c5f6ff";ctx.font = "800 17px system-ui";
-        ctx.fillText(`❄ Industry 冷凍 · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 37);
+        ctx.fillText(`❄ Industry 冷凍 · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 100);
       }
       if (game.hyAlliesCalled) {
         ctx.font = "bold 12px system-ui";
