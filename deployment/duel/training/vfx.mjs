@@ -1,5 +1,4 @@
 import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} from "./cinematic.mjs";
-import {drawUltimate, prepareUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Independent 4-Stage VFX & Unified Impact Presentation System
 // Pooled emitters, additive slash trails, tinted afterimages, ground decals, shockwaves,
 // energy distortion & dissolve effects. Every researcher has bespoke visual geometry.
@@ -459,7 +458,7 @@ export class EffectManager {
 
       // Stage 1: Skill Anticipation / Prep
       if (ev.kind === "skill-prep") {
-        if(ev.move === "awaken"){ prepareUltimate(id,t.main,t.hot); preloadCinematic(id); }
+        if (ev.move === "awaken") preloadCinematic(id);
         const s = this.pools.shockwaves.acquire();
         s.x = ev.x - face * 18;
         s.y = ev.y;
@@ -540,7 +539,7 @@ export class EffectManager {
           r.life = .65;
           if(cinematics[id]){
             preloadCinematic(id);
-            this.cinematic={id,face,age:0,life:1.14};
+            this.cinematic={id,face,x:ev.originX ?? ev.x,y:ev.y,z:ev.z*.45,age:0,life:1.14};
           }
         } else if (r.signature) {
           r.radius *= 1.27;
@@ -1062,7 +1061,7 @@ export class EffectManager {
     ctx.restore();
   }
 
-  drawCinematicBackdrop(ctx,w,h) {drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality);}
+  drawCinematicBackdrop(ctx,w,h,matrix) {drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix);}
   drawCinematicTitle(ctx,w,h) {drawCinematicTitle(ctx,w,h,this.cinematic);}
 
   draw(ctx, delta) {
@@ -1081,10 +1080,7 @@ export class EffectManager {
         this._drawLiveCvPlot(ctx, r, t, fade);
         continue;
       }
-      if (r.ultimate) {
-        drawUltimate(ctx,r,t);
-        continue;
-      }
+      if (r.ultimate && cinematics[r.id]) continue;
       if (r.signature) drawSignature(ctx, r, t, r.signature);
       const art = getBakedArt(r.id);
       if (!art.slashTex) continue;

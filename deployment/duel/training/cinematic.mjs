@@ -21,44 +21,49 @@ export function preloadCinematic(id) {
   images.set(id,image);
 }
 
-function mist(ctx,w,h,color,opacity) {
-  const r=Math.max(w,h)*.7;
-  const pulse=ctx.createRadialGradient(w*.5,h*.42,0,w*.5,h*.42,r);
-  pulse.addColorStop(0,color+"ea");pulse.addColorStop(.38,color+"62");pulse.addColorStop(1,color+"00");
-  ctx.globalAlpha=opacity*.22;ctx.fillStyle=pulse;ctx.fillRect(0,0,w,h);
-  ctx.globalAlpha=opacity*.15;
-  for(let i=0;i<2;i++){
-    const band=ctx.createLinearGradient(0,h*i*.7,0,h*(.3+i*.7));
-    band.addColorStop(0,color+"00");band.addColorStop(.5,color+"a0");band.addColorStop(1,color+"00");
-    ctx.fillStyle=band;ctx.fillRect(0,h*i*.7,w,h*.3);
-  }
+export function cinematicTravel(scene,w,h,matrix) {
+  const t=clamp(scene.age/scene.life), dir=scene.face<0?-1:1;
+  const origin=Math.max(w*.07,Math.min(w*.93,scene.x*matrix.a+matrix.e));
+  const ground=Math.max(h*.34,Math.min(h*.8,(scene.y-scene.z)*matrix.d+matrix.f));
+  return {x:origin+dir*w*(.08+.47*(1-Math.pow(1-t,1.6))),y:ground,t,dir};
 }
 
-export function drawCinematicBackdrop(ctx,w,h,scene,quality){
+function wake(ctx,w,h,x,y,dir,color,opacity){
+  const length=w*.46;
+  const fade=ctx.createLinearGradient(x-dir*length,y,x,y);
+  fade.addColorStop(0,color+"00");fade.addColorStop(.47,color+"a0");fade.addColorStop(1,color+"15");
+  ctx.save();
+  ctx.translate(x-dir*length*.32,y);ctx.scale(1,.42);
+  ctx.translate(-x+dir*length*.32,-y);
+  ctx.globalAlpha=opacity*.46;ctx.fillStyle=fade;
+  ctx.beginPath();ctx.ellipse(x-dir*length*.32,y,length*.64,h*.28,0,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+export function drawCinematicBackdrop(ctx,w,h,scene,quality,matrix){
   if(!scene)return;
   const motif=cinematics[scene.id], img=images.get(scene.id);
-  const t=clamp(scene.age/scene.life);
-  const fade=ease(clamp(t/.13))*ease(clamp((1-t)/.42));
+  const {x,y,t,dir}=cinematicTravel(scene,w,h,matrix);
+  const fade=ease(clamp(t/.11))*ease(clamp((1-t)/.41));
   if (fade<=0) return;
   ctx.save();ctx.resetTransform();
-  ctx.globalAlpha=fade*.64;ctx.fillStyle="#091020";ctx.fillRect(0,0,w,h);
+  ctx.globalAlpha=fade*.70;ctx.fillStyle="#080e20";ctx.fillRect(0,0,w,h);
   ctx.globalCompositeOperation="screen";
-  mist(ctx,w,h,motif.color,fade);
+  wake(ctx,w,h,x,y,dir,motif.color,fade);
   if(img?.complete&&img.naturalWidth){
     const {layout}=motif;
-    const drift=layout==="sweep"?(t-.43)*w*.31*scene.face:
-      layout==="scan"?(t-.45)*w*.12*scene.face:0;
-    const rise=layout==="rise"?h*(.16-t*.23):0;
-    ctx.translate(w*.5+drift,h*.46+rise);
-    ctx.rotate(motif.angle+(layout==="spin"?t*.68:layout==="orbit"?t*.28:0));
-    // The artwork fills the arena vertically; a wider diffused copy reaches the edges.
+    const rise=layout==="rise"?h*(.1-t*.21):layout==="bloom"?-h*t*.055:0;
+    const middleY=Math.max(h*.31,y-h*.13)+rise;
     const scale=layout==="bloom"?.79+t*.19:1+t*.12;
-    const mainW=Math.min(w*.87,h*1.7)*scale, mainH=h*1.07*scale;
+    const mainW=Math.min(w*.91,h*1.78)*scale, mainH=h*1.08*scale;
     if(quality>1){
-      ctx.globalAlpha=fade*.31;
-      ctx.drawImage(img,-w*.59,-h*.49,w*1.18,h*.98);
+      ctx.globalAlpha=fade*.41;
+      ctx.drawImage(img,x-dir*w*.17-w*.56,middleY-h*.51,w*1.12,h*1.02);
     }
-    ctx.globalAlpha=fade*.92;
+    ctx.translate(x,middleY);
+    ctx.scale(scene.id==="fu"?-dir:dir,1);
+    ctx.rotate(motif.angle+(layout==="spin"?t*.68:layout==="orbit"?t*.28:0));
+    ctx.globalAlpha=fade*.96;
     ctx.drawImage(img,-mainW*.5,-mainH*.5,mainW,mainH);
   }
   ctx.restore();

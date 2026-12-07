@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {GameLoop} from "../deployment/duel/training/engine.mjs";
 import {EffectManager} from "../deployment/duel/training/vfx.mjs";
-import {cinematics} from "../deployment/duel/training/cinematic.mjs";
+import {cinematics,cinematicTravel} from "../deployment/duel/training/cinematic.mjs";
 import {impactImpulse} from "../deployment/duel/training/impact.mjs";
 import {overlapsControls} from "../deployment/duel/training/control-visibility.mjs";
 
@@ -39,4 +39,15 @@ test("touch buttons only dim near character overlap and hysteresis prevents flic
   assert.equal(overlapsControls(.8,.9,.05,.2,bounds),true);
   assert.equal(overlapsControls(.44,.9,.05,.2,bounds),false);
   assert.equal(overlapsControls(.7,.9,.01,.2,bounds,.035),true);
+});
+
+test("every cinematic moves from its caster towards the chosen facing",()=>{
+  const matrix={a:1,d:1,e:0,f:0};
+  for (const id of Object.keys(cinematics)) for(const face of [-1,1]){
+    const scene={id,x:face>0?200:800,y:300,z:40,face,age:0,life:1.14};
+    const start=cinematicTravel(scene,1000,460,matrix);
+    const finish=cinematicTravel({...scene,age:.8},1000,460,matrix);
+    assert.ok((finish.x-start.x)*face>350,id);
+    assert.equal(finish.y,start.y);
+  }
 });

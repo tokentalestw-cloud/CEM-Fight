@@ -350,11 +350,11 @@ export class CameraController {
       ctx.restore();
     }
 
-    effects.drawCinematicBackdrop(ctx,w,h);
+    const matrix = ctx.getTransform();
+    effects.drawCinematicBackdrop(ctx,w,h,matrix);
     this.stageLight.ambient(ctx, game.tick, this.quality);
     effects.drawFloor(ctx);
 
-    const matrix = ctx.getTransform();
     const order = this._renderOrder;
     const commands = this._commands;
     const details = this._details;

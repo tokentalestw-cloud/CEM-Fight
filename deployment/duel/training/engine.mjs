@@ -1179,6 +1179,7 @@ export class GameLoop {
           tag: attacker.move.tag,
           move: attacker.moveKey,
           range: attacker.move.box[1],
+          originX: attacker.x,
           face: attacker.face,
           color: profiles[attacker.id].color
         });

@@ -334,6 +334,7 @@ function connectDuelSocket(initialPayload) {
               power: 6,
               move: se.move,
               range: se.move === "awaken" ? 245 : undefined,
+              originX: owner.x,
               face: owner.face
             });
           }
