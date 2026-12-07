@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bounds,frameAt,packPages} from "../deployment/duel/animation-studio/format.mjs";
+import {bounds,frameAt,packPages,readRig,sampleRig} from "../deployment/duel/animation-studio/format.mjs";
 import {productionManifest} from "../deployment/duel/training/production-manifest.mjs";
 import {choosePose,swingSockets} from "../deployment/duel/training/clips.mjs";
 import {AnimationController} from "../deployment/duel/training/animator.mjs";
@@ -45,4 +45,11 @@ test("production frames render through the same mirrored foot anchor, timed by t
   }finally{
     if(original)productionManifest.xiang=original;else delete productionManifest.xiang;
   }
+});
+
+
+test("CEM skeleton overlay interpolates reference points and rejects invalid parents",()=>{
+  const rig=readRig({bones:[{name:"hand",x:0,y:5}],keyframes:[{tick:10,positions:{hand:[20,15]}}]});
+  assert.deepEqual(sampleRig(rig,5).get("hand"),[10,10]);
+  assert.throws(()=>readRig({bones:[{name:"hand",parent:"unlisted",x:0,y:5}]}),/父節點/);
 });

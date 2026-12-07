@@ -40,7 +40,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
     await page.waitForTimeout(250);
     await page.click("#play");
     await page.click("#onion");
-    await page.screenshot({path:process.env.CEM_STUDIO_SCREENSHOT||"/tmp/cem-studio.png"});
+    await page.locator("#files").setInputFiles({name:"rig.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({
+      bones:[{name:"hips",x:32,y:70},{name:"hand",parent:"hips",x:58,y:42}],
+      keyframes:[{tick:8,positions:{hand:[72,33]}}]
+    }))});
+    await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("CEM 骨骼"));
+    assert.equal(await page.locator("#rigOverlay").isChecked(),true);
+    await page.locator("#zoom").check();
+    await page.screenshot({path:process.env.CEM_STUDIO_SCREENSHOT||"/tmp/cem-studio.png",fullPage:true});
     const buffer=await page.evaluate(()=>{
       const canvas=document.createElement("canvas");
       canvas.width=80;canvas.height=50;
@@ -57,6 +64,6 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
     await page.waitForFunction(count=>document.querySelectorAll("#frames button").length===count,originalCount);
     assert.equal(await page.locator("#duration").inputValue(),"11");
     assert.deepEqual(errors,[]);
-    console.log("PASS nine researchers, timeline, socket, events, versions, PNG sheet crop, export and import");
+    console.log("PASS nine researchers, timeline, socket, events, versions, bone overlay, PNG sheet crop, export and import");
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

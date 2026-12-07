@@ -60,3 +60,30 @@ export function packPages(frames, limit = 2048) {
   if (batch.length) pages.push(layout);
   return pages;
 }
+
+export function readRig(data) {
+  if (!Array.isArray(data.bones) || !data.bones.length || data.bones.length>100) throw new Error("骨骼數量無效");
+  const names=new Set(data.bones.map(bone=>bone.name));
+  if(names.size!==data.bones.length||data.bones.some(bone=>typeof bone.name!=="string"||
+      !Number.isFinite(bone.x)||!Number.isFinite(bone.y)||bone.parent&&!names.has(bone.parent))) {
+    throw new Error("CEM 骨骼預覽需要唯一骨名、有效座標及父節點");
+  }
+  const keys=data.keyframes??[];
+  if(!Array.isArray(keys)||keys.some(key=>!Number.isInteger(key.tick)||key.tick<0||
+      Object.entries(key.positions??{}).some(([name,p])=>!names.has(name)||
+        !Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))) throw new Error("骨骼時間軸無效");
+  return {bones:data.bones,keyframes:[...keys].sort((a,b)=>a.tick-b.tick)};
+}
+
+export function sampleRig(rig,tick) {
+  const nextIndex=rig.keyframes.findIndex(key=>key.tick>tick);
+  const right=rig.keyframes[nextIndex];
+  const left=nextIndex<0 ? rig.keyframes.at(-1) : rig.keyframes[nextIndex-1];
+  const start=left?.tick??0;
+  const ratio=right?Math.max(0,(tick-start)/Math.max(1,right.tick-start)):0;
+  return new Map(rig.bones.map(bone=>{
+    const a=left?.positions?.[bone.name]??[bone.x,bone.y];
+    const b=right?.positions?.[bone.name]??a;
+    return [bone.name,[a[0]+(b[0]-a[0])*ratio,a[1]+(b[1]-a[1])*ratio]];
+  }));
+}

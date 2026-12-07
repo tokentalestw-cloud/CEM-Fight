@@ -1,6 +1,6 @@
 import {animationManifest,atlasManifest} from "../training/atlas-manifest.mjs";
 import {animationStates} from "../training/clips.mjs";
-import {anchors,bounds,eventTypes,frameAt,packPages,phases} from "./format.mjs";
+import {anchors,bounds,eventTypes,frameAt,packPages,phases,readRig,sampleRig} from "./format.mjs";
 
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(el=>[el.id,el]));
 const images = new Map();
@@ -111,6 +111,22 @@ function panel(node,frame,frames,index,editable){
     first=false;
   }
   ctx.stroke();
+  if(editable&&project.rig&&ui.rigOverlay.checked){
+    const points=sampleRig(project.rig,cursor);
+    ctx.strokeStyle="#ffb464";
+    ctx.fillStyle="#ffb464";
+    for(const bone of project.rig.bones){
+      const [bx,by]=points.get(bone.name);
+      const parent=points.get(bone.parent);
+      if(parent){
+        ctx.beginPath();
+        ctx.moveTo(x+parent[0]*scale,y+parent[1]*scale);
+        ctx.lineTo(x+bx*scale,y+by*scale);
+        ctx.stroke();
+      }
+      ctx.fillRect(x+bx*scale-2,y+by*scale-2,4,4);
+    }
+  }
 }
 function redraw(){
   const oldIndex=frameAt(reference,cursor);
@@ -169,7 +185,7 @@ ui.play.onclick=()=>{if(playing)stop();else{playing=true;ui.play.textContent="�
 ui.prev.onclick=()=>{stop();select(current-1);};
 ui.next.onclick=()=>{stop();select(current+1);};
 ui.scrub.oninput=()=>{stop();scrub(Number(ui.scrub.value));};
-ui.zoom.onchange=ui.onion.onchange=ui.nativeHeight.onchange=redraw;
+ui.zoom.onchange=ui.onion.onchange=ui.nativeHeight.onchange=ui.rigOverlay.onchange=redraw;
 function moveFrame(direction){
   const target=current+direction;
   if(target<0||target>=project.frames.length)return;
@@ -286,7 +302,7 @@ async function openProject(data){
   ui.loop.checked=Boolean(data.loop);
   ui.nativeHeight.value=data.nativeHeight??620;
   await loadReference(false);
-  project.rig=data.rig;
+  project.rig=data.rig ? readRig(data.rig) : undefined;
   project.frames=data.frames.map(frame=>({...frame,image:imported[frame.page??0],width:frame.rect.w,height:frame.rect.h}));
   select(0);
 }
@@ -341,9 +357,10 @@ ui.files.onchange=async()=>{
     const meta=metaFile?JSON.parse(await metaFile.text()):null;
     if(meta?.schema===1)await openProject(meta);
     else if(meta?.bones){
-      if(!Array.isArray(meta.bones))throw new Error("骨骼資料無效");
-      project.rig=meta;
-      ui.status.textContent="已讀取骨骼參考資料。可攜式骨骼播放仍需專用 runtime。";
+      project.rig=readRig(meta);
+      ui.rigOverlay.checked=true;
+      redraw();
+      ui.status.textContent="已讀取 CEM 骨骼時間軸與定位線。";
     }else{
       const pictures=files.filter(f=>f!==metaFile);
       if(!pictures.length)throw new Error("請同時選擇 Atlas 圖片與 JSON");
