@@ -3,16 +3,18 @@ const assert=require("node:assert/strict");
 const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3000";
 const art=process.env.CEM_ARTIFACTS;
 const video=process.env.CEM_VIDEO_DIR;
+const renderer=process.env.CEM_RENDERER;
+const query=renderer?"?renderer="+renderer:"";
 const seconds=Number(process.env.CEM_BENCH_SECONDS||10);
 
 (async()=>{
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info",...(renderer==="webgl"?["--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[])]});
 try{
  for(const scenario of ["C","D","layout"]){
   const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true,
    ...(video&&scenario==="C"?{recordVideo:{dir:video,size:{width:844,height:390}}}:{})});
   const errors=[];
-  page.on("pageerror",e=>errors.push(e.message));
+  page.on("pageerror",e=>{if(!errors.length)console.error(e.message);errors.push(e.message);});
   if(scenario==="layout"){
    await page.goto(base+"/training/");
    await page.locator(".lab-settings summary").click();
@@ -23,18 +25,18 @@ try{
    await page.reload();
    assert.equal(await page.locator("#quality").inputValue(),"2.5");
    assert.equal(await page.locator("#touch").evaluate(el=>el.style.getPropertyValue("--cem-action-size")),"1.15");
-   await page.goto(base+"/solo/");
+   await page.goto(base+"/solo/"+query);
    assert.equal(await page.locator("#touch").evaluate(el=>el.style.getPropertyValue("--cem-action-size")),"1.15");
    console.log("PASS extreme quality and persisted controls from training into campaign");
    await page.close();continue;
   }
   const start=Date.now();
   if(scenario==="C"){
-   await page.goto(base+"/alpha/");
+   await page.goto(base+"/alpha/"+query);
    await page.locator('[data-mode="free"]').click();await page.locator("#select-map").click();
    await page.locator('[data-map="delta"]').click();
   }else{
-   await page.goto(base+"/solo/");await page.locator("#create").click();
+   await page.goto(base+"/solo/"+query);await page.locator("#create").click();
    await page.waitForFunction(()=>window.__cemEngine3?.game?.tick>5);
    await page.evaluate(()=>window.__cemEngine3.game._spawnSoloStage(4));
   }
@@ -74,10 +76,14 @@ try{
   const result=await page.evaluate(()=>{
    const {frames,particles,casts,startHeap}=window.evo, all=frames.slice(2).sort((a,b)=>a-b);
    const avg=all.reduce((a,b)=>a+b,0)/all.length;
-   return {fps:1000/avg,avgMs:avg,p95Ms:all[Math.ceil(all.length*.95)-1],particles,casts:casts.size,
+   const canvas=window.__cemEngine3.camera.canvas;
+   const atlasImages=window.__cemEngine3.camera?.prepare?.(window.__cemEngine3.game.players)??[];
+   const atlasBytes=[...new Set(atlasImages)].reduce((n,img)=>n+img.naturalWidth*img.naturalHeight*4,0);
+   return {renderer:canvas.dataset.renderer,atlasBytes,over33ms:all.filter(t=>t>33.34).length,fps:1000/avg,avgMs:avg,p95Ms:all[Math.ceil(all.length*.95)-1],particles,casts:casts.size,
     startHeap,endHeap:performance.memory.usedJSHeapSize};
   });
   assert.deepEqual(errors,[]);
+  if(renderer)assert.equal(result.renderer,renderer);
   console.log(JSON.stringify({scenario,loadMs,...result}));
   await page.close();
   if(video&&scenario==="C")await page.video().saveAs(video+"/combat.webm");

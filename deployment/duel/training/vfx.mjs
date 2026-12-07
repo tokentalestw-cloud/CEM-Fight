@@ -428,6 +428,13 @@ export class EffectManager {
     Object.assign(p, cfg);
   }
 
+  attachTrail(id, y, face, from, to) {
+    const color = themeOf(id);
+    const ribbon = this.pools.ribbons.acquire();
+    Object.assign(ribbon,{id,y,face,style:"authoredTrail",life:.11,color:color.main,core:color.hot,
+      sockets:{from:{x:from.x,z:y-from.y},to:{x:to.x,z:y-to.y}},signature:null,ultimate:false});
+  }
+
   spawnAfterimage(f, animInfo, atlasFrame) {
     if (this.quality <= 1 && this.pools.afterimages.count >= 6) return;
     const t = themeOf(f.id);
@@ -1092,9 +1099,11 @@ export class EffectManager {
         ctx.globalAlpha=fade*.70;ctx.strokeStyle=grad;ctx.lineCap="round";
         ctx.lineWidth=r.id==="xiang"?7:12;
         ctx.beginPath();ctx.moveTo(from.x,y0);
-        ctx.quadraticCurveTo((from.x+to.x)/2+r.face*14,Math.min(y0,y1)-18,to.x,y1);
+        if(r.style==="authoredTrail")ctx.lineTo(to.x,y1);
+        else ctx.quadraticCurveTo((from.x+to.x)/2+r.face*14,Math.min(y0,y1)-18,to.x,y1);
         ctx.stroke();ctx.restore();
       }
+      if (r.style === "authoredTrail") continue;
       if (r.signature) drawSignature(ctx, r, t, r.signature);
       const art = getBakedArt(r.id);
       if (!art.slashTex) continue;

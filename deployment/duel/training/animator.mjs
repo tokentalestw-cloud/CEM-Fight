@@ -88,8 +88,9 @@ export class AnimationController {
     this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
     this.enemyStrike = enemyArtUrl && id === "strange_person" ? makeImage("/duel/art/enemy-strange-punch.webp") : null;
     this.fallbackIdle = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_idle.png");
-    this.fallbackAction = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_action.png");
+    this.fallbackAction = null;
     this.slotStates = new Map();
+    this.productionImages = new Map();
   }
 
   preload() {
@@ -271,7 +272,8 @@ export class AnimationController {
 
   weaponWorldAnchor(f, x, y, z) {
     const info = this.debugInfo(f);
-    const fr = this.atlas.frames[info.pose] ?? this.atlas.frames.idle_0;
+    const fr = info.authored ?? this.atlas.frames[info.pose]
+      ?? (info.stage === "active" ? this.atlas.frames.action_main : this.atlas.frames.idle_0);
     const stature = this.stature(f);
     const worldH = (fr?.worldH ?? 166) * stature;
     const worldW = fr ? (fr.w / Math.max(1, fr.h)) * worldH : 72;
@@ -320,9 +322,18 @@ export class AnimationController {
 
     const info = this.resolve(f, dtSeconds, tick);
     const stature = this.stature(f);
-    const img = this.atlasImage;
+    const authored = info.authored;
+    if (authored && !this.productionImages.has(authored.image)) {
+      this.productionImages.set(authored.image, makeImage("/duel/art/" + authored.image));
+    }
+    const productionImage = authored && this.productionImages.get(authored.image);
+    const productionReady = productionImage?.complete && productionImage.naturalWidth > 0;
+    const img = productionReady ? productionImage : this.atlasImage;
     if (!img.complete || !img.naturalWidth) {
       const useAction = Boolean(f.move) && info.stage === "active";
+      if (useAction && this.fallbackIdle && !this.fallbackAction) {
+        this.fallbackAction = makeImage("/duel/art/" + this.id + "_action.png");
+      }
       const fb = (useAction && this.fallbackAction?.complete && this.fallbackAction.naturalWidth)
         ? this.fallbackAction
         : (this.fallbackIdle?.complete && this.fallbackIdle.naturalWidth ? this.fallbackIdle : null);
@@ -408,7 +419,8 @@ export class AnimationController {
     }
 
     // Crisp authored/articulated keypose frame from Texture Atlas
-    const fr = this.atlas.frames[info.pose] ?? this.atlas.frames.idle_0;
+    const fr = productionReady ? authored : this.atlas.frames[info.pose]
+      ?? (info.stage === "active" ? this.atlas.frames.action_main : this.atlas.frames.idle_0);
     const worldH = fr.worldH * stature;
     const worldW = (fr.w / Math.max(1, fr.h)) * worldH;
     const left = x - f.face * worldW * fr.pivot[0];

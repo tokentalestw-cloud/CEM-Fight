@@ -950,6 +950,11 @@ def application():
     app.router.add_get("/training/", training)
     app.router.add_get("/alpha/", training)
 
+    async def animation_studio(_):
+        return web.FileResponse(PROJECT / "deployment/duel/animation-studio/index.html")
+
+    app.router.add_get("/duel/animation-studio/", animation_studio)
+
     async def characters(_):
         return web.json_response(list(PROFILES.values()))
 

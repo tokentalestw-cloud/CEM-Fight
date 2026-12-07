@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEM Animation Studio</title>
+<link rel="stylesheet" href="/duel/ui/animation-studio/studio.css">
+<main>
+<header><a href="/">CEM LAB</a><h1>Animation Studio</h1><p>角色時間軸與素材驗證</p></header>
+<section class="toolbar">
+<label>研究員<select id="fighter"></select></label><label>動作<select id="action"></select></label>
+<label>匯入 PNG／工作檔／Atlas<input id="files" type="file" multiple accept="image/png,image/webp,.json"></label>
+<label>Sheet 欄<input id="columns" type="number" min="1" max="16" value="1"></label><label>列<input id="rows" type="number" min="1" max="16" value="1"></label>
+<button id="snapshot">儲存版本</button><button id="restore">讀取版本</button><button id="export">匯出工作檔</button>
+</section>
+<section class="views">
+<div><h2>Before · 現有 Atlas</h2><canvas id="before" width="500" height="400"></canvas></div>
+<div><h2>After · 編輯預覽</h2><canvas id="after" width="500" height="400"></canvas></div>
+</section>
+<section class="toolbar">
+<button id="prev">上格</button><button id="play">播放</button><button id="next">下格</button>
+<label>速度<select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select></label>
+<label><input id="reverse" type="checkbox">倒放</label><label><input id="loop" type="checkbox" checked>循環</label>
+<label><input id="onion" type="checkbox">前後格</label><label><input id="zoom" type="checkbox">2×</label>
+<button id="transition">接續 Idle</button>
+<input id="scrub" type="range" min="0" max="0" aria-label="時間軸">
+</section>
+<div id="frames" aria-label="畫格清單"></div>
+<section class="toolbar">
+<label>命名批次前綴<input id="prefix" value="frame"></label><button id="rename">批次命名</button>
+<label>畫格名稱<input id="name"></label><label>時長（tick）<input id="duration" type="number" min="1" max="600"></label>
+<label>階段<select id="phase"></select></label><label>錨點<select id="anchor"></select></label>
+<label>位移 x,y<input id="root" placeholder="0,0"></label>
+<label>Hitbox x,y,w,h<input id="hitbox"></label><label>Hurtbox x,y,w,h<input id="hurtbox"></label>
+<label>事件 JSON<input id="events" placeholder='[{"type":"trail"}]'></label>
+</section>
+<output id="status" role="status" aria-live="polite"></output>
+</main>
+<script type="module" src="/duel/ui/animation-studio/editor.mjs"></script>
+</html>

@@ -1,4 +1,5 @@
 // Combat Engine 3.0 — Canonical 32-State Clip Resolver & Attack Anchor
+import {productionManifest} from "./production-manifest.mjs";
 import {animationManifest, atlasManifest} from "./atlas-manifest.mjs";
 
 export const animationStates = [
@@ -51,6 +52,43 @@ function timelinePhases(frames){
   return entry;
 }
 
+function productionFrame(frames, elapsed, window) {
+  const length = frames.reduce((sum, frame) => sum + frame.duration, 0);
+  let tick = window ? Math.floor(length * elapsed / window) : elapsed;
+  for (const frame of frames) {
+    if (tick < frame.duration) return frame;
+    tick -= frame.duration;
+  }
+  return frames.at(-1);
+}
+
+function productionPose(clip, f, state, stage, pulse) {
+  const frames = clip.frames;
+  let frame;
+  if (stage === "none") {
+    const length = frames.reduce((sum, frame) => sum + frame.duration, 0);
+    const age = f.age ?? 0;
+    frame = productionFrame(frames, clip.loop ? age % length : age);
+  } else if (stage === "active") {
+    const [start, end] = f.move.windows?.[pulse] ?? [f.move.start, f.move.activeEnd];
+    const active = frames.filter(frame => frame.phase === "active");
+    const tagged = active.filter(frame => frame.pulse === pulse);
+    frame = productionFrame(tagged.length ? tagged : active.filter(frame=>frame.pulse===undefined), f.age-start, end-start);
+  } else if (stage === "gap") {
+    const previous = f.move.windows?.filter(([,end])=>end<=f.age).length - 1;
+    frame = frames.findLast(frame=>frame.phase==="active"&&frame.pulse===previous)
+      ?? frames.findLast(frame=>frame.phase==="active"&&frame.pulse===undefined);
+  } else {
+    const recovery = stage === "recovery";
+    const start = recovery ? f.move.activeEnd : 0;
+    const end = recovery ? f.move.end : f.move.start;
+    frame = productionFrame(frames.filter(frame=>frame.phase===stage),f.age-start,end-start);
+  }
+  if(!frame)return null;
+  return {pose:frame.frame, state, stage, pulse, frameIndex:frames.indexOf(frame),frameCount:frames.length,
+    mode:"frames",blendMs:0,events:frame.events??[],authored:frame};
+}
+
 export function choosePose(f, limited = false) {
   const state = canonicalState(f.state);
   const {stage, pulse} = resolveMoveStage(f);
@@ -68,6 +106,11 @@ export function choosePose(f, limited = false) {
     };
   }
 
+  const produced = productionManifest[f.id]?.[state];
+  if (produced) {
+    const result = productionPose(produced,f,state,stage,pulse);
+    if(result)return result;
+  }
   const charDesc = animationManifest[f.id] ?? animationManifest.xiang;
   const clip = charDesc?.states?.[state] ?? charDesc?.states?.Idle;
   const frames = clip?.frames ?? [{frame: "idle_0", duration: 10}];
@@ -151,8 +194,9 @@ export function attackAnchor(f) {
 export function swingSockets(f) {
   if (!f.move || (f.id!=="xiang" && f.id!=="fu")) return null;
   const atlas=atlasManifest[f.id];
-  const start=atlas.frames[choosePose({...f,age:Math.max(0,f.move.start-1)}).pose];
-  const end=atlas.frames[choosePose(f).pose];
+  const sample = info => info.authored ?? atlas.frames[info.pose];
+  const start=sample(choosePose({...f,age:Math.max(0,f.move.start-1)}));
+  const end=sample(choosePose(f));
   const world=frame=>{
     if(!frame?.weaponTip||!frame.pivot)return null;
     const height=frame.worldH*2/3,width=frame.w/frame.h*height;

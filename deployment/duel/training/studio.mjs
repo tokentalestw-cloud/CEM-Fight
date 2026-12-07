@@ -74,7 +74,7 @@ function reset() {
   game = new GameLoop(chosen, baseCfg);
   game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? "lawn");
   camera.resize();
-  camera.preloadLineup(game.players);
+  camera.preloadLineup(game.players, game.map);
   game.opponent = oppMode;
   camera.damageBars.clear();
   effects = new EffectManager();
@@ -230,7 +230,7 @@ function begin() {
   reset();
   panel("正在預載戰鬥素材…");
   const ticket = ++stamp;
-  camera.preloadLineup(game.players).then(() => {
+  camera.preloadLineup(game.players, game.map).then(() => {
     if (ticket !== stamp) return;
     loading = false;
     panel("");

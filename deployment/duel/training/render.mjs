@@ -51,6 +51,8 @@ function drawDebugVolume(ctx, box, color) {
   ctx.globalAlpha = 1;
 }
 
+const mapAliases = {rift:"lawn",corridor:"materials",reactor:"delta"};
+const mapKeys = new Set(["lawn","cafeteria","library","plum","materials","delta"]);
 const hitFlashStates = new Set(["HitLight", "HitHeavy", "Launch", "AirHit", "GuardBreak"]);
 
 export class CameraController {
@@ -58,15 +60,8 @@ export class CameraController {
     this.canvas = canvas;
     this.updateControlVisibility=observeControlVisibility(canvas);
     this.ctx = canvas.getContext("2d");
-    this.back = sprite("nthu-lawn.jpg");
-    this.portraits = Object.fromEntries(Object.keys(profiles).filter(id => !profiles[id].encounterOnly).map(id => [id, sprite(id + "_portrait.png")]));
-    const lawn = this.back,
-      cafeteria = sprite("nthu-cafeteria.jpg"),
-      library = sprite("nthu-library.jpg"),
-      plum = sprite("nthu-plum.jpg"),
-      materials = sprite("nthu-materials.jpg"),
-      delta = sprite("nthu-delta.jpg");
-    this.maps = {lawn, cafeteria, library, plum, materials, delta, rift: lawn, corridor: materials, reactor: delta};
+    this.maps = {};
+    this.portraits = {};
     this.quality = 2;
     this.viewport = {width: canvas.clientWidth || 960, height: canvas.clientHeight || 500};
     this.damageBars = new Map();
@@ -105,6 +100,7 @@ export class CameraController {
     this._renderOrder = [];
     this._commands = [];
     this._details = [];
+    this._tips = new Map();
     this._frameTimes = new Float32Array(60);
     this._ftIndex = 0;
     this._ftSum = 0;
@@ -159,9 +155,17 @@ export class CameraController {
     return players.map(f => this.animation(f.id, f.enemyArt).atlasImage);
   }
 
-  preloadLineup(players) {
+  background(stage) {
+    const requested = mapAliases[stage] ?? stage;
+    const map = mapKeys.has(requested) ? requested : "lawn";
+    return (this.maps[map] ??= sprite(`nthu-${map}.jpg`));
+  }
+
+  preloadLineup(players, stage) {
     this.prepare(players);
-    return Promise.all(players.map(f => this.animation(f.id, f.enemyArt).preload()));
+    const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
+    if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
+    return Promise.all(lineup);
   }
 
   setQuality(value) {
@@ -232,7 +236,8 @@ export class CameraController {
     const spread = Math.max(0, maxX - minX);
     const damping = 1 - Math.exp(-delta * 9);
 
-    effects.quality = this.quality;
+    // Lower visual density after frame-budget pressure, without changing the simulation tick.
+    effects.quality = this.resolutionScale < .85 ? Math.min(this.quality,1.5) : this.quality;
     const highlight = effects.focal?.life ?? 0;
     const desiredZoom = Math.min(1.12, 1 + Math.max(0, 1 - spread / 490) * 0.10 + highlight * 0.16);
     // Guarantee wide fighter separation in 1v1 / Training never crops the player off-screen on 16:9 / 16:10 / 4:3 viewports
@@ -265,7 +270,7 @@ export class CameraController {
     );
 
     // Stage background
-    const back = this.maps[game.map ?? "lawn"] ?? this.back;
+    const back = this.background(game.map);
     if (back?.complete && back.naturalWidth) {
       const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
       ctx.save();
@@ -395,6 +400,22 @@ export class CameraController {
         }
       }
 
+      const authored = clipInfo?.authored;
+      if (authored?.weaponTip && clipInfo.stage === "active" && commands.length > beforeLen &&
+          commands[beforeLen].srcRect === authored) {
+        const q=commands[beforeLen].quad;
+        const [u,v]=authored.weaponTip;
+        const tip={x:(q[0]+u*(q[2]-q[0])-matrix.e)/scale,
+          y:(q[1]+v*(q[5]-q[1])-matrix.f)/scale,
+          frame:authored.frame,move:f.moveKey,age:f.age,face:f.face};
+        const last=this._tips.get(f.slot);
+        if(last && last.frame!==tip.frame && last.move===tip.move && last.age<tip.age && last.face===tip.face) {
+          effects.attachTrail(f.id,iy,f.face,last,tip);
+        }
+        this._tips.set(f.slot,tip);
+      } else {
+        this._tips.delete(f.slot);
+      }
       details.push({f, x: ix, y: iy, z: iz, clipInfo, drewSprite: commands.length > beforeLen});
     }
     ctx.restore();
@@ -648,7 +669,8 @@ export class CameraController {
     ctx.fillRect(x - 4, 9, 2.5, 59);
     const portrait = f.enemyArt
       ? this.animation(f.id, f.enemyArt).enemyImage
-      : this.portraits[f.id];
+      : (profiles[f.id] && !profiles[f.id].encounterOnly
+        ? (this.portraits[f.id] ??= sprite(f.id + "_portrait.png")) : null);
     if (portrait?.complete && portrait.naturalWidth) {
       ctx.drawImage(portrait, x, 12, 35, 47);
     }
