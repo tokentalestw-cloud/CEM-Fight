@@ -26,7 +26,6 @@ if (solo) {
   $("heading").textContent = "單人闖關 · 第一章";
   document.title = "CEM FIGHT｜單人闖關 · 第一章";
   $("create").textContent = "開始第一章闖關（1–6 關）";
-  if ($("boss-rush")) $("boss-rush").hidden = false;
   $("join-row").hidden = true;
   $("stage-row").hidden = true;
   $("copy").hidden = true;
@@ -42,7 +41,7 @@ const skillIcons = {
 
 // Populate researcher selector in canonical R01..R09 order
 const rosterIds = Object.keys(kitProfiles)
-  .filter(id => !kitProfiles[id].isBoss)
+  .filter(id => !kitProfiles[id].isBoss && !kitProfiles[id].encounterOnly)
   .sort((a, b) => visuals[a].number.localeCompare(visuals[b].number));
 for (const id of rosterIds) {
   $("fighter").append(new Option(`${visuals[id].number} ${kitProfiles[id].name} — ${kitProfiles[id].role}`, id));
@@ -119,9 +118,9 @@ function snapCoords(players, out) {
   }
 }
 
-async function startSoloCampaign(startStage = 0) {
+async function startSoloCampaign() {
   const heroId = $("fighter").value || "xiang";
-  soloGame = new GameLoop(heroId, {mode: "solo", level: "normal", stageIndex: startStage});
+  soloGame = new GameLoop(heroId, {mode: "solo", level: "normal"});
   effects = new EffectManager();
   try {
     const savedShake = localStorage.getItem("cem.alpha.shake");
@@ -132,7 +131,7 @@ async function startSoloCampaign(startStage = 0) {
   $("room").hidden = false;
   $("touch").hidden = false;
   $("keys").hidden = false;
-  $("roomCode").textContent = `${startStage + 1}/6 ${soloGame.stageTitle}`;
+  $("roomCode").textContent = `1/${soloWaveRoster.length} ${soloGame.stageTitle}`;
   $("status").textContent = soloGame.isBossStage ? "⚠ 第一章最終首領「HY」登場！" : "";
   if (soloGame.isBossStage) {
     setTimeout(() => { if (soloActive && soloGame?.result === null) $("status").textContent = ""; }, 2200);
@@ -350,6 +349,7 @@ function connectDuelSocket(initialPayload) {
               id: owner.id,
               sourceSlot: se.slot ?? 0,
               power: 6,
+              move: se.move,
               face: owner.face
             });
           }
@@ -438,7 +438,7 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
 $("create").addEventListener("click", () => {
   audio.unlock();
   if (solo) {
-    startSoloCampaign(0);
+    startSoloCampaign();
   } else {
     effects = new EffectManager();
     camera.damageBars.clear();
@@ -448,11 +448,6 @@ $("create").addEventListener("click", () => {
       stage: $("stage")?.value || "lawn"
     });
   }
-});
-
-$("boss-rush")?.addEventListener("click", () => {
-  audio.unlock();
-  if (solo) startSoloCampaign(5);
 });
 
 $("join")?.addEventListener("click", () => {
@@ -509,6 +504,9 @@ function frameLoop(now) {
       audio.play(events);
 
       for (let i = 0; i < events.length; i++) {
+        if (events[i].kind === "hy-reinforcements") {
+          $("status").textContent = "HY 緊急召援！George：呵斥擊退 · TR：Industry 冷凍";
+        }
         if (events[i].kind === "stage-clear") {
           $("status").textContent = `突破關卡！回復 140 生命 → 前往 ${events[i].nextStage}`;
           setTimeout(() => { if (soloActive && soloGame?.result === null) $("status").textContent = ""; }, 1800);
@@ -518,7 +516,8 @@ function frameLoop(now) {
         const badge = `${(soloGame.soloStageIndex ?? 0) + 1}/6 ${soloGame.stageTitle}`;
         if ($("roomCode").textContent !== badge) $("roomCode").textContent = badge;
       }
-      if (soloGame.players.length !== camera.lineupCount) {
+      if (soloGame.players.length !== camera.lineupCount || soloGame.map !== camera.lastCampaignMap) {
+        camera.lastCampaignMap = soloGame.map;
         camera.prepare(soloGame.players);
         camera.lineupCount = soloGame.players.length;
       }

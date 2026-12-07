@@ -2,6 +2,7 @@
 // Pooled emitters, additive slash trails, tinted afterimages, ground decals, shockwaves,
 // energy distortion & dissolve effects. Every researcher has bespoke visual geometry.
 
+import {signatures, skillIndex, drawSignature} from "./signature-skills.mjs";
 import {combat} from "./tuning.mjs";
 import {createVfxPools} from "./pool.mjs";
 
@@ -15,6 +16,8 @@ export const CHAR_VFX_THEMES = {
   min:   {hot: "#d8ffff", main: "#3be0e8", deep: "#0f6e82", tint: [0.28, 0.92, 0.96], form: "memory"},
   wei:   {hot: "#ffffd8", main: "#ffdf38", deep: "#7e3ff2", tint: [1.00, 0.90, 0.32], form: "lightning"},
   yun:   {hot: "#ffe6f5", main: "#ff78b4", deep: "#5cd6c8", tint: [1.00, 0.52, 0.76], form: "molecule"},
+  george:{hot:"#fff2b7", main:"#ff9c45", deep:"#754023", tint:[1,.76,.47], form:"fist"},
+  tr:    {hot:"#f4ffff", main:"#68deff", deep:"#387dc4", tint:[.64,.92,1], form:"crystal"},
   hy:    {hot: "#ebffff", main: "#3df2ff", deep: "#ffbe42", tint: [0.32, 0.94, 1.00], form: "electrochem"}
 };
 
@@ -525,6 +528,11 @@ export class EffectManager {
         r.color = t.main;
         r.core = t.hot;
         r.style = ev.vfxKind ?? t.form;
+        r.signature = signatures[id]?.[skillIndex[ev.move]] ?? null;
+        if (r.signature) {
+          r.radius *= 1.27;
+          r.life = .37;
+        }
 
         if (ev.vfxKind === "paper") {
           const sheets = this.quality <= 1 ? 4 : 8;
@@ -1028,6 +1036,7 @@ export class EffectManager {
         this._drawLiveCvPlot(ctx, r, t, fade);
         continue;
       }
+      if (r.signature) drawSignature(ctx, r, t, r.signature);
       const art = getBakedArt(r.id);
       if (!art.slashTex) continue;
       const w = (r.radius * 2.1) * (0.92 + t * 0.24);

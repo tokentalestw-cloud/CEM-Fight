@@ -126,7 +126,7 @@ export class CameraController {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.back = sprite("nthu-lawn.jpg");
-    this.portraits = Object.fromEntries(Object.keys(profiles).map(id => [id, sprite(id + "_portrait.png")]));
+    this.portraits = Object.fromEntries(Object.keys(profiles).filter(id => !profiles[id].encounterOnly).map(id => [id, sprite(id + "_portrait.png")]));
     const lawn = this.back,
       cafeteria = sprite("nthu-cafeteria.jpg"),
       library = sprite("nthu-library.jpg"),
@@ -407,7 +407,7 @@ export class CameraController {
       this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
 
       const anim = this.animation(f.id, f.enemyArt);
-      const flash = f.freeze > 0 && hitFlashStates.has(f.state) ? 0.52 : 0;
+      const flash = f.immobilizedUntil > game.tick ? .39 : f.freeze > 0 && hitFlashStates.has(f.state) ? 0.52 : 0;
       const opacity = f.hp === 0 && f.enemyArt ? 0.35 : 1;
 
       if (f.state === "Dodge" || (f.move?.drive ?? 0) > 480) {
@@ -540,6 +540,36 @@ export class CameraController {
         ctx.restore();
       }
 
+      if (f.immobilizedUntil > game.tick) {
+        ctx.save();
+        ctx.translate(x, y - z);
+        const ice = ctx.createLinearGradient(0, 0, 0, -128);
+        ice.addColorStop(0, "#2098d6b0");
+        ice.addColorStop(.67, "#9decff35");
+        ice.addColorStop(1, "#ecffffaa");
+        ctx.fillStyle = ice;
+        ctx.strokeStyle = "#a5f2ffe0";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-37,-5);ctx.lineTo(-31,-67);ctx.lineTo(-16,-119);
+        ctx.lineTo(13,-125);ctx.lineTo(34,-80);ctx.lineTo(42,-13);
+        ctx.lineTo(23,0);ctx.lineTo(-15,2);ctx.closePath();
+        ctx.fill();ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-31,-67);ctx.lineTo(-7,-78);ctx.lineTo(-15,2);
+        ctx.moveTo(-7,-78);ctx.lineTo(13,-125);
+        ctx.moveTo(-7,-78);ctx.lineTo(25,-44);ctx.lineTo(42,-13);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (profiles[f.id].encounterOnly && f.move && f.age < f.move.start) {
+        ctx.fillStyle = profiles[f.id].color;
+        ctx.font = "bold 13px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText(f.id === "tr" ? "Industry 冷凍" : "大聲呵斥", x, y - z - 184);
+        ctx.textAlign = "start";
+      }
+
       // Floating HP bar for Solo Campaign enemies
       if (game.mode === "solo" && f.slot > 0 && f.hp > 0) {
         const bw = 64;
@@ -601,7 +631,16 @@ export class CameraController {
     if (game.mode === "solo") {
       const aliveEnemies = game.players.slice(1).filter(e => e.hp > 0);
       this._drawFighterCard(ctx, a, 24, 248, delta, `${profiles[a.id].name} · 你`);
-      const leadEnemy = aliveEnemies[0] ?? game.players[1];
+      const leadEnemy = game.isBossStage ? game.players[1] : aliveEnemies[0] ?? game.players[1];
+      if (a.immobilizedUntil > game.tick) {
+        ctx.fillStyle = "#c5f6ff";ctx.font = "800 17px system-ui";
+        ctx.fillText(`❄ Industry 冷凍 · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 37);
+      }
+      if (game.hyAlliesCalled) {
+        ctx.font = "bold 12px system-ui";
+        ctx.fillStyle = "#d9edff";
+        ctx.fillText(game.players.slice(2).map(p => `${p.displayName} ${p.hp > 0 ? Math.ceil(p.hp) + " HP" : "已擊退"}`).join("　·　"), 659, 98);
+      }
       if (leadEnemy) {
         const cardTitle = game.isBossStage
           ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`

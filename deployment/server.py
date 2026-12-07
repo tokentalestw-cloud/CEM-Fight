@@ -551,13 +551,16 @@ class Room:
                     fighter.next_attack = now + sk["duration"]
                     fighter.action_until = now + sk["duration"]
                     fighter.active_skill = sk_name
+                    self.pending_events.append(dict(kind="skill", slot=slot, move=sk_name,
+                                                    x=round(fighter.x + fighter.face * 55, 1),
+                                                    y=round(fighter.y, 1), z=round(fighter.z, 1)))
                     fighter.x = min(ARENA_MAX_X, max(ARENA_MIN_X, fighter.x + fighter.face * sk["lunge"]))
                     for opp in targets:
                         dx = opp.x - fighter.x
                         in_front = (sk_name != "skill1") or (dx * fighter.face >= -48)
                         if in_front and abs(dx) <= sk["reach"] and abs(opp.y - fighter.y) <= sk["yrange"]:
                             opp_idx = self.players.index(opp)
-                            self._apply_hit(fighter, opp, opp_idx, sk["dmg"], sk["knock"], sk["lift"], True, now)
+                            self._apply_hit(fighter, opp, opp_idx, round(sk["dmg"] * 1.25), sk["knock"], sk["lift"], True, now)
                 fighter.skill_req = None
                 continue
 

@@ -41,18 +41,15 @@ const snapshotCoords = (game, out) => {
 };
 
 const alphaMode = location.pathname.replace(/\/$/, "") === "/alpha";
-const allCharacterIds = Object.keys(profiles).sort((a, b) => {
-  if (Boolean(profiles[a].isBoss) !== Boolean(profiles[b].isBoss)) return profiles[a].isBoss ? 1 : -1;
-  return visuals[a].number.localeCompare(visuals[b].number);
-});
-const roster = alphaMode ? allCharacterIds.filter(id => !profiles[id].isBoss) : allCharacterIds;
+const playable = id => Object.hasOwn(profiles, id) && !profiles[id].isBoss && !profiles[id].encounterOnly;
+const roster = Object.keys(profiles).filter(playable).sort((a, b) => visuals[a].number.localeCompare(visuals[b].number));
 for (const id of roster) {
   const prefix = profiles[id].isBoss ? "BOSS " : visuals[id].number + " ";
   $("character").append(new Option(prefix + profiles[id].name, id));
 }
 
 const urlParams = new URLSearchParams(location.search);
-const initialP1 = profiles[urlParams.get("p1")] ? urlParams.get("p1") : "xiang";
+const initialP1 = playable(urlParams.get("p1")) ? urlParams.get("p1") : "xiang";
 $("character").value = initialP1;
 
 let game, effects, previous = [], previousTime = 0, stats, config = {}, paused = false, loading = false, started = false;
@@ -65,10 +62,10 @@ function syncShakePref() {
 function reset() {
   const chosen = $("character").value;
   const oppMode = $("opponent").value;
-  const p2 = oppMode === "boss_hy" ? "hy" : urlParams.get("p2");
-  const baseCfg = !alphaMode && profiles[p2] ? {...config, lineup: [chosen, p2]} : config;
+  const p2 = urlParams.get("p2");
+  const baseCfg = !alphaMode && playable(p2) ? {...config, lineup: [chosen, p2]} : config;
   game = new GameLoop(chosen, baseCfg);
-  game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? (oppMode === "boss_hy" ? "delta" : "lawn"));
+  game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? "lawn");
   camera.resize();
   camera.preloadLineup(game.players);
   game.opponent = oppMode;

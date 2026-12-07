@@ -20,7 +20,7 @@ test("Engine 3.0: all 9 researchers define all 32 canonical states in JSON manif
   ];
   for (const s of required31) assert.ok(COMBAT_STATES.includes(s), `Missing state ${s}`);
 
-  for (const id of Object.keys(profiles)) {
+  for (const id of Object.keys(profiles).filter(id => !profiles[id].encounterOnly)) {
     assert.ok(atlasManifest[id], `Missing atlas for ${id}`);
     assert.ok(animationManifest[id], `Missing animation descriptor for ${id}`);
     const anim = new AnimationController(id);
@@ -77,7 +77,7 @@ test("Scenario 1: 100 consecutive normal attacks without state lock, coordinate 
 
 test("Scenario 2: Continuous skill casting while moving across all 9 researchers + 4-stage VFX events", () => {
   const skills = ["skill1", "skill2", "awaken"];
-  for (const id of Object.keys(profiles)) {
+  for (const id of Object.keys(profiles).filter(id => !profiles[id].encounterOnly)) {
     const g = new GameLoop(id);
     const vfx = new EffectManager();
     const [a, b] = g.players;
@@ -277,6 +277,13 @@ test("Scenario 10: Extended 36,000-tick (10 simulated minutes) endurance run sta
 test("Chapter 1 Final Boss HY: spawns on Stage 6 and executes Coin Cell, 18650 Cell, Paper Throw & CV Curve attacks", () => {
   // 1. Verify Stage 6 (stageIndex 5) spawns Final Boss HY at Delta Building
   const soloBoss = new GameLoop("xiang", {mode: "solo", stageIndex: 5});
+  assert.equal(soloBoss.map, "lawn", "a direct stage index must not bypass the campaign");
+  for (let stage = 0; stage < 5; stage++) {
+    soloBoss.players.slice(1).forEach(enemy => enemy.hp = 0);
+    soloBoss.step();
+    for (let i = 0; i < 45; i++) soloBoss.step();
+    assert.equal(soloBoss.soloStageIndex, stage + 1);
+  }
   assert.equal(soloBoss.map, "delta");
   assert.equal(soloBoss.isBossStage, true);
   assert.equal(soloBoss.players[1].id, "hy");

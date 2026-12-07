@@ -3,7 +3,7 @@
 // Configurable 100-150ms Input Buffer, Combo & Juggle Scaling, Zero-GC Tick Execution.
 
 import {attackAnchor} from "./clips.mjs";
-import {profiles, soloWaveRoster} from "./moves.mjs";
+import {profiles, soloWaveRoster, hyReinforcements} from "./moves.mjs";
 import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
 import {aiCommand} from "./ai.mjs";
@@ -94,6 +94,8 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     shieldUntil: 0,
     aiGuardUntil: 0,
     aiAttackCooldown: extra.initialAttackCooldown ?? 0,
+    attackRecoveryMultiplier: extra.attackRecoveryMultiplier ?? 1,
+    immobilizedUntil: 0,
     prevState: "Idle",
     state: "Idle",
     age: 0,
@@ -247,7 +249,7 @@ function startMove(f, key, game) {
     const baseCd = f.aiStyle === "boss_hy"
       ? (f.hp < f.maxHp * 0.45 ? 42 : recMap.boss)
       : (recMap[game.level] ?? recMap.normal);
-    f.aiAttackCooldown = Math.max(f.aiAttackCooldown ?? 0, baseCd);
+    f.aiAttackCooldown = Math.max(f.aiAttackCooldown ?? 0, baseCd * f.attackRecoveryMultiplier);
     if (hero && f.team !== hero.team) {
       game.aiGlobalAttackCooldown = Math.max(
         game.aiGlobalAttackCooldown ?? 0,
@@ -706,6 +708,13 @@ function resolveHitTier(move, moveKey) {
   return "light";
 }
 
+function damageFloor(f, game) {
+  if (game.mode === "solo" && game.isBossStage && f.id === "hy" && !game.hyAlliesCalled) {
+    return Math.ceil(f.maxHp * .2);
+  }
+  return game.freeHealth ? 1 : 0;
+}
+
 function applyHit(a, b, move, point, game) {
   const block = guardActiveStates.has(b.state) && b.face * (a.x - b.x) >= 0;
   const combo = a.combo + 1;
@@ -723,7 +732,7 @@ function applyHit(a, b, move, point, game) {
   );
   const armor = b.move?.armor && b.age < b.move.activeEnd;
 
-  b.hp = Math.max(game.freeHealth ? 1 : 0, b.hp - amount);
+  b.hp = Math.max(damageFloor(b, game), b.hp - amount);
 
   const moveKey = move.key ?? a.moveKey ?? "Attack1";
   const tier = resolveHitTier(move, moveKey);
@@ -799,6 +808,11 @@ function applyHit(a, b, move, point, game) {
   }
 
   if (!block) {
+    if (move.immobilize && !armor && b.hp > 0 && !b.knock && b.z <= 2) {
+      b.immobilizedUntil = game.tick + move.immobilize + stop;
+      b.vx = 0; b.vy = 0;
+      game.events.push({kind: "immobilized", x: b.x, y: b.y, z: 62, id: a.id, color: "#a9f6ff", power: 3});
+    }
     if (move.slow) b.slowUntil = game.tick + move.slow;
     if (a.id === "fu" && moveKey === "HeavyAttack") {
       a.energy = Math.min(a.maxEnergy, a.energy + 8);
@@ -894,7 +908,7 @@ export class GameLoop {
 
     if (mode === "solo") {
       this.heroId = id;
-      this.soloStageIndex = config.stageIndex ?? 0;
+      this.soloStageIndex = 0;
       this.soloTransitionTicks = 0;
       this.players = [createFighter(id, 210, 1, 0, 0, 376)];
       this.props = [];
@@ -919,11 +933,15 @@ export class GameLoop {
     this.map = wave.stage;
     this.stageTitle = wave.stageTitle;
     this.isBossStage = Boolean(wave.isBoss);
+    this.hyAlliesCalled = false;
+    this.pending.length = 0;
+    this.projectiles.length = 0;
     this.aiGlobalAttackCooldown = 18;
     const hero = this.players[0];
     hero.x = 185;
     hero.y = 376;
     hero.z = 0;
+    hero.immobilizedUntil = 0;
     hero.vx = 0; hero.vy = 0; hero.vz = 0;
     hero.face = 1;
     if (index > 0) {
@@ -1012,6 +1030,17 @@ export class GameLoop {
     return {tick: this.tick, mode: this.mode, fighters, projectiles, result: this.result};
   }
 
+  spawnHyAllies() {
+    this.hyAlliesCalled = true;
+    for (const ally of hyReinforcements) {
+      this.players.push(createFighter(ally.id, ally.x, -1, this.players.length, 1, ally.y, {
+        enemyArt: ally.art, visualScale: ally.scale, initialAttackCooldown: ally.cooldown,
+        attackRecoveryMultiplier: 3
+      }));
+    }
+    this.events.push({kind: "hy-reinforcements"});
+  }
+
   step(input = neutral, remote) {
     this.tick++;
     this.events = [];
@@ -1060,6 +1089,13 @@ export class GameLoop {
 
       if (f !== hero && target && !f.move && !disabledStates.has(f.state) && f.state !== "Dodge") {
         f.face = Math.sign(target.x - f.x) || f.face;
+      }
+
+      if (f.immobilizedUntil > this.tick) {
+        f.queued.clear();
+        f.vx = 0; f.vy = 0;
+        if (f.freeze > 0) f.freeze--;
+        continue;
       }
 
       // Capture inputs BEFORE hitstop check so Hitstop never drops buffered player inputs
@@ -1263,7 +1299,7 @@ export class GameLoop {
       if (event.at > this.tick) continue;
       const t = event.target;
       if (t.hp > 0) {
-        t.hp = Math.max(this.freeHealth ? 1 : 0, t.hp - event.amount);
+        t.hp = Math.max(damageFloor(t, this), t.hp - event.amount);
         if (!t.hp) enter(t, "Defeat");
         this.events.push({
           kind: "reaction",
@@ -1281,6 +1317,11 @@ export class GameLoop {
       const tail = this.pending.length - 1;
       if (i !== tail) this.pending[i] = this.pending[tail];
       this.pending.pop();
+    }
+
+    if (this.mode === "solo" && this.isBossStage && !this.hyAlliesCalled) {
+      const boss = this.players[1];
+      if (hero.hp > 0 && boss.hp <= Math.ceil(boss.maxHp * .2)) this.spawnHyAllies();
     }
 
     // Mode victory / Solo wave progression

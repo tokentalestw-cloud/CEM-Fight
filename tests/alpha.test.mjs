@@ -13,7 +13,7 @@ const practice=(id,other="fu")=>{
   return g;
 };
 
-for(const [id,p] of Object.entries(profiles)){
+for(const [id,p] of Object.entries(profiles).filter(([,p]) => !p.encounterOnly)){
   test(id+" moves, jumps, chains, dodges and uses all three abilities",()=>{
     const g=practice(id),[a,b]=g.players;
     const {x,y}=a;

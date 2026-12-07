@@ -1,5 +1,6 @@
 // Combat Engine 3.0 — Authoritative Move Timelines, Physics Profiles & Combo Cancel Rules
 // Frame counts at fixed 60Hz. Box format: [frontMinX, frontMaxX, halfDepthY, minZ, maxZ].
+import {signatures, skillIndex, upgradeSpecial} from "./signature-skills.mjs";
 import {additions} from "./roster-data.mjs";
 
 const strike = (active, end, damage, box, extra = {}) => {
@@ -168,6 +169,12 @@ for (const [id, p] of Object.entries(additions)) {
   };
 }
 
+for (const [id, profile] of Object.entries(profiles)) {
+  for (const [key, index] of Object.entries(skillIndex)) {
+    profile.moves[key] = upgradeSpecial(profile.moves[key], signatures[id][index][2]);
+  }
+}
+
 // Chapter 1 Final Boss — HY (Electrochemistry Principal Investigator)
 profiles.hy = {
   name: "HY",
@@ -250,6 +257,23 @@ profiles.hy = {
     })
   }
 };
+
+// Reinforcements are encounter-only; they never enter the playable roster.
+export const hyReinforcements = [
+  {id: "george", name: "George", color: "#ffb65f", hp: 95, x: 815, y: 416, scale: .79,
+    art: "enemy-george.webp", cooldown: 75,
+    move: strike(24, 49, 12, [12, 226, 58, 0, 164], {push: 540, stop: 4, vfxKind: "shout"})},
+  {id: "tr", name: "TR", color: "#abf2ff", hp: 85, x: 825, y: 327, scale: .92,
+    art: "enemy-tr.webp", cooldown: 114,
+    move: strike(30, 54, 9, [8, 215, 52, 0, 137], {push: 0, stop: 3, immobilize: 78, vfxKind: "industry-freeze"})}
+];
+for (const ally of hyReinforcements) {
+  profiles[ally.id] = {
+    ...profiles.hy, name: ally.name, color: ally.color, hp: ally.hp, speed: 155,
+    runSpeed: 210, isBoss: false, encounterOnly: true, style: "hy_support",
+    moves: {skill1: ally.move}
+  };
+}
 
 // Chapter 1 Solo Campaign — 6 NTHU Landmarks culminating in Final Boss HY!
 export const soloWaveRoster = [

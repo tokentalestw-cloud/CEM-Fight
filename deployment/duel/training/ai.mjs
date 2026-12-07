@@ -21,6 +21,17 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
   // Direction away from the player toward open center stage (prevents corner body-blocking!)
   const retreatDir = x !== 0 ? -Math.sign(x) : (target.x < 480 ? 1 : -1);
 
+  if (style === "hy_support") {
+    const range = f.id === "tr" ? 190 : 205;
+    const canCast = attackReady && absX < range && absY < 35 && target.z < 45;
+    return {
+      x: absX > range - 12 ? Math.sign(x) : 0,
+      y: absY > 20 ? Math.sign(target.y - f.y) : 0,
+      held: {},
+      pressed: canCast ? new Set(["skill1"]) : emptyPressed
+    };
+  }
+
   // Dedicated Chapter 1 Final Boss HY AI: cycles Coin/18650 Battery, Paper Barrage, and CV Charge-Discharge Curve with fair punish windows!
   if (style === "boss_hy") {
     const inLane = absY < 54;
