@@ -1,0 +1,108 @@
+{
+  "status": "requested",
+  "character": "R04",
+  "action": "hit",
+  "runtimeState": "HitHeavy",
+  "frameCount": 8,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R04_hit_001.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "局部接觸",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R04_hit_002.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "局部接觸",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R04_hit_003.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "上身傳遞",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R04_hit_004.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "上身傳遞",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R04_hit_005.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "彎膝受力",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R04_hit_006.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "彎膝受力",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R04_hit_007.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "恢復平衡",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R04_hit_008.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "恢復平衡",
+      "phaseProgress": 0.5,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。阿棋，紫色結晶陣與原有施法裝備；手勢聚晶、晶體生長與破裂。動作為hit。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

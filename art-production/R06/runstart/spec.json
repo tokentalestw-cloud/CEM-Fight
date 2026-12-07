@@ -1,0 +1,76 @@
+{
+  "status": "requested",
+  "character": "R06",
+  "action": "runstart",
+  "runtimeState": "RunStart",
+  "frameCount": 4,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R06_runstart_001.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "壓低重心",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R06_runstart_002.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "後腳推出",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R06_runstart_003.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "前腳跨出",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R06_runstart_004.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "接續奔跑",
+      "phaseProgress": 0.0,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。小綺，原有服裝及金色金屬碎片；收引、懸浮、聚集後釋放。動作為runstart。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

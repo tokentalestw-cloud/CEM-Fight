@@ -1,0 +1,108 @@
+{
+  "status": "requested",
+  "character": "R01",
+  "action": "walk",
+  "runtimeState": "Walk",
+  "frameCount": 8,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R01_walk_001.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "左腳接觸",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R01_walk_002.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "左腳接觸",
+      "phaseProgress": 0.75,
+      "event": null
+    },
+    {
+      "file": "R01_walk_003.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "左腳承重",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R01_walk_004.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "右腳跨步",
+      "phaseProgress": 0.25,
+      "event": null
+    },
+    {
+      "file": "R01_walk_005.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "右腳接觸",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R01_walk_006.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "右腳接觸",
+      "phaseProgress": 0.75,
+      "event": null
+    },
+    {
+      "file": "R01_walk_007.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "右腳承重",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R01_walk_008.png",
+      "duration": 5,
+      "phase": "",
+      "pose": "左腳跨步",
+      "phaseProgress": 0.25,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。福哥，劉世福；拳套、橘色外衣；膝蓋下沉、後腳推地、腰肩發力，再收拳護臉。動作為walk。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

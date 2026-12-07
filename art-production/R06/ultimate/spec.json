@@ -1,0 +1,309 @@
+{
+  "status": "requested",
+  "character": "R06",
+  "action": "ultimate",
+  "runtimeState": "Skill3",
+  "frameCount": 32,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R06_ultimate_001.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_002.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.16,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_003.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.31,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_004.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.47,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_005.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.62,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_006.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.78,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_007.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "角色特寫預備",
+      "phaseProgress": 0.94,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_008.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "力量聚集",
+      "phaseProgress": 0.09,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_009.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "力量聚集",
+      "phaseProgress": 0.25,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_010.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "力量聚集",
+      "phaseProgress": 0.41,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_011.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "力量聚集",
+      "phaseProgress": 0.56,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_012.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "力量聚集",
+      "phaseProgress": 0.72,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_013.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "力量聚集",
+      "phaseProgress": 0.88,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_014.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.03,
+      "event": "標記拳面／武器／施法接觸"
+    },
+    {
+      "file": "R06_ultimate_015.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.19,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_016.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.34,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_017.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_018.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.66,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_019.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.81,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_020.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "主攻釋放",
+      "phaseProgress": 0.97,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_021.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "跟進",
+      "phaseProgress": 0.12,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_022.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "跟進",
+      "phaseProgress": 0.28,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_023.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "跟進",
+      "phaseProgress": 0.44,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_024.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "跟進",
+      "phaseProgress": 0.59,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_025.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "跟進",
+      "phaseProgress": 0.75,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_026.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "跟進",
+      "phaseProgress": 0.91,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_027.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "收勢",
+      "phaseProgress": 0.06,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_028.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "收勢",
+      "phaseProgress": 0.22,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_029.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "收勢",
+      "phaseProgress": 0.38,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_030.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "收勢",
+      "phaseProgress": 0.53,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_031.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "收勢",
+      "phaseProgress": 0.69,
+      "event": null
+    },
+    {
+      "file": "R06_ultimate_032.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "收勢",
+      "phaseProgress": 0.84,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。小綺，原有服裝及金色金屬碎片；收引、懸浮、聚集後釋放。動作為ultimate。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": "Required together with Skill3 as the same state; use separate project versions for the two variants."
+}

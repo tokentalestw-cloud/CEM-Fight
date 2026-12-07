@@ -1,0 +1,37 @@
+{
+  "character": "R04",
+  "name": "阿棋",
+  "reference": {
+    "idle": "assets/qi_idle.png",
+    "action": "assets/qi_action.png",
+    "portrait": "assets/qi_portrait.png"
+  },
+  "style": "紫色結晶陣與原有施法裝備；手勢聚晶、晶體生長與破裂",
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "runstart",
+    "runstop",
+    "jump",
+    "jumprise",
+    "jumpapex",
+    "fall",
+    "land",
+    "attack1",
+    "attack2",
+    "attack3",
+    "heavy",
+    "guard",
+    "dodge",
+    "hit",
+    "knockdown",
+    "getup",
+    "skill1",
+    "skill2",
+    "skill3",
+    "ultimate"
+  ],
+  "originalTiles": 2,
+  "formalProductionFrames": 0
+}

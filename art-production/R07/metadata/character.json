@@ -1,0 +1,37 @@
+{
+  "character": "R07",
+  "name": "阿民",
+  "reference": {
+    "idle": "assets/min_idle.png",
+    "action": "assets/min_action.png",
+    "portrait": "assets/min_portrait.png"
+  },
+  "style": "眼鏡、青色記憶投影及魔法書；翻頁、投影重現、收書",
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "runstart",
+    "runstop",
+    "jump",
+    "jumprise",
+    "jumpapex",
+    "fall",
+    "land",
+    "attack1",
+    "attack2",
+    "attack3",
+    "heavy",
+    "guard",
+    "dodge",
+    "hit",
+    "knockdown",
+    "getup",
+    "skill1",
+    "skill2",
+    "skill3",
+    "ultimate"
+  ],
+  "originalTiles": 2,
+  "formalProductionFrames": 0
+}

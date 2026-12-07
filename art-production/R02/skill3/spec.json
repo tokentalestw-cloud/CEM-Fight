@@ -1,0 +1,243 @@
+{
+  "status": "requested",
+  "character": "R02",
+  "action": "skill3",
+  "runtimeState": "Skill3",
+  "frameCount": 24,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R02_skill3_001.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "構築範圍",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_002.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "構築範圍",
+      "phaseProgress": 0.17,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_003.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "構築範圍",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_004.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "構築範圍",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_005.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "構築範圍",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_006.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "構築範圍",
+      "phaseProgress": 0.83,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_007.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "分波釋放",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_008.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "分波釋放",
+      "phaseProgress": 0.17,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_009.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "分波釋放",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_010.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "分波釋放",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_011.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "分波釋放",
+      "phaseProgress": 0.67,
+      "event": "標記拳面／武器／施法接觸"
+    },
+    {
+      "file": "R02_skill3_012.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "分波釋放",
+      "phaseProgress": 0.83,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_013.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "最後一擊",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_014.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "最後一擊",
+      "phaseProgress": 0.17,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_015.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "最後一擊",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_016.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "最後一擊",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_017.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "最後一擊",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_018.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "最後一擊",
+      "phaseProgress": 0.83,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_019.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "退場",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_020.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "退場",
+      "phaseProgress": 0.17,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_021.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "退場",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_022.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "退場",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_023.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "退場",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R02_skill3_024.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "退場",
+      "phaseProgress": 0.83,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。阿盛，軍綠戰裝與實體盾；重心下沉、踏步承重、盾面反擊。動作為skill3。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

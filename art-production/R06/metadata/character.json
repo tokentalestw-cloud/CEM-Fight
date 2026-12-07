@@ -1,0 +1,37 @@
+{
+  "character": "R06",
+  "name": "小綺",
+  "reference": {
+    "idle": "assets/chi_idle.png",
+    "action": "assets/chi_action.png",
+    "portrait": "assets/chi_portrait.png"
+  },
+  "style": "原有服裝及金色金屬碎片；收引、懸浮、聚集後釋放",
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "runstart",
+    "runstop",
+    "jump",
+    "jumprise",
+    "jumpapex",
+    "fall",
+    "land",
+    "attack1",
+    "attack2",
+    "attack3",
+    "heavy",
+    "guard",
+    "dodge",
+    "hit",
+    "knockdown",
+    "getup",
+    "skill1",
+    "skill2",
+    "skill3",
+    "ultimate"
+  ],
+  "originalTiles": 2,
+  "formalProductionFrames": 0
+}

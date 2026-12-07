@@ -1,0 +1,37 @@
+{
+  "character": "R02",
+  "name": "阿盛",
+  "reference": {
+    "idle": "assets/sheng_idle.png",
+    "action": "assets/sheng_action.png",
+    "portrait": "assets/sheng_portrait.png"
+  },
+  "style": "軍綠戰裝與實體盾；重心下沉、踏步承重、盾面反擊",
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "runstart",
+    "runstop",
+    "jump",
+    "jumprise",
+    "jumpapex",
+    "fall",
+    "land",
+    "attack1",
+    "attack2",
+    "attack3",
+    "heavy",
+    "guard",
+    "dodge",
+    "hit",
+    "knockdown",
+    "getup",
+    "skill1",
+    "skill2",
+    "skill3",
+    "ultimate"
+  ],
+  "originalTiles": 2,
+  "formalProductionFrames": 0
+}

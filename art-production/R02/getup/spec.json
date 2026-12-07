@@ -1,0 +1,100 @@
+{
+  "status": "requested",
+  "character": "R02",
+  "action": "getup",
+  "runtimeState": "GetUp",
+  "frameCount": 7,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R02_getup_001.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "翻身",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R02_getup_002.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "翻身",
+      "phaseProgress": 0.57,
+      "event": null
+    },
+    {
+      "file": "R02_getup_003.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "支撐",
+      "phaseProgress": 0.14,
+      "event": null
+    },
+    {
+      "file": "R02_getup_004.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "支撐",
+      "phaseProgress": 0.71,
+      "event": null
+    },
+    {
+      "file": "R02_getup_005.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "單膝跪",
+      "phaseProgress": 0.29,
+      "event": null
+    },
+    {
+      "file": "R02_getup_006.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "單膝跪",
+      "phaseProgress": 0.86,
+      "event": null
+    },
+    {
+      "file": "R02_getup_007.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "站直",
+      "phaseProgress": 0.43,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。阿盛，軍綠戰裝與實體盾；重心下沉、踏步承重、盾面反擊。動作為getup。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

@@ -1,0 +1,37 @@
+{
+  "character": "R01",
+  "name": "福哥",
+  "reference": {
+    "idle": "assets/fu_idle.png",
+    "action": "assets/fu_action.png",
+    "portrait": "assets/fu_portrait.png"
+  },
+  "style": "劉世福；拳套、橘色外衣；膝蓋下沉、後腳推地、腰肩發力，再收拳護臉",
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "runstart",
+    "runstop",
+    "jump",
+    "jumprise",
+    "jumpapex",
+    "fall",
+    "land",
+    "attack1",
+    "attack2",
+    "attack3",
+    "heavy",
+    "guard",
+    "dodge",
+    "hit",
+    "knockdown",
+    "getup",
+    "skill1",
+    "skill2",
+    "skill3",
+    "ultimate"
+  ],
+  "originalTiles": 11,
+  "formalProductionFrames": 0
+}

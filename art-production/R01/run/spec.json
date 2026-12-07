@@ -1,0 +1,140 @@
+{
+  "status": "requested",
+  "character": "R01",
+  "action": "run",
+  "runtimeState": "RunLoop",
+  "frameCount": 12,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R01_run_001.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "左腳蹬地",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R01_run_002.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "左腳蹬地",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R01_run_003.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "離地",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R01_run_004.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "右膝前送",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R01_run_005.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "右膝前送",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R01_run_006.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "右腳接地",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R01_run_007.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "右腳蹬地",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R01_run_008.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "右腳蹬地",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R01_run_009.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "離地",
+      "phaseProgress": 0.33,
+      "event": null
+    },
+    {
+      "file": "R01_run_010.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "左膝前送",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R01_run_011.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "左膝前送",
+      "phaseProgress": 0.67,
+      "event": null
+    },
+    {
+      "file": "R01_run_012.png",
+      "duration": 4,
+      "phase": "",
+      "pose": "左腳接地",
+      "phaseProgress": 0.33,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。福哥，劉世福；拳套、橘色外衣；膝蓋下沉、後腳推地、腰肩發力，再收拳護臉。動作為run。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

@@ -1,0 +1,37 @@
+{
+  "character": "R08",
+  "name": "薇薇",
+  "reference": {
+    "idle": "assets/wei_idle.png",
+    "action": "assets/wei_action.png",
+    "portrait": "assets/wei_portrait.png"
+  },
+  "style": "原有服裝及黃色閃電雙刃；低重心蓄勢、高速交替踏步及雙刃收勢",
+  "actions": [
+    "idle",
+    "walk",
+    "run",
+    "runstart",
+    "runstop",
+    "jump",
+    "jumprise",
+    "jumpapex",
+    "fall",
+    "land",
+    "attack1",
+    "attack2",
+    "attack3",
+    "heavy",
+    "guard",
+    "dodge",
+    "hit",
+    "knockdown",
+    "getup",
+    "skill1",
+    "skill2",
+    "skill3",
+    "ultimate"
+  ],
+  "originalTiles": 2,
+  "formalProductionFrames": 0
+}

@@ -1,0 +1,127 @@
+{
+  "status": "requested",
+  "character": "R07",
+  "action": "attack1",
+  "runtimeState": "Attack1",
+  "frameCount": 10,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R07_attack1_001.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "收手預備",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_002.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "收手預備",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_003.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "踏步換重",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_004.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "踏步換重",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_005.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "接觸",
+      "phaseProgress": 0.0,
+      "event": "標記拳面／武器／施法接觸"
+    },
+    {
+      "file": "R07_attack1_006.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "接觸",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_007.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "穿過目標",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_008.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "穿過目標",
+      "phaseProgress": 0.5,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_009.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "復位",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R07_attack1_010.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "復位",
+      "phaseProgress": 0.5,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。阿民，眼鏡、青色記憶投影及魔法書；翻頁、投影重現、收書。動作為attack1。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。僅使用魔法書及投影。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [
+      5,
+      6
+    ],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}

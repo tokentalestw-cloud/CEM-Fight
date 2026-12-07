@@ -1,0 +1,127 @@
+{
+  "status": "requested",
+  "character": "R05",
+  "action": "attack2",
+  "runtimeState": "Attack2",
+  "frameCount": 10,
+  "canvas": [
+    768,
+    768
+  ],
+  "nativeVisibleHeight": [
+    512,
+    704
+  ],
+  "direction": "right",
+  "format": "RGBA PNG",
+  "foot": [
+    384,
+    704
+  ],
+  "anchors": [
+    "foot",
+    "center",
+    "head",
+    "leftHand",
+    "rightHand",
+    "grip",
+    "tip",
+    "contact",
+    "vfx"
+  ],
+  "anchorUnits": "source canvas pixels",
+  "fps": 60,
+  "frames": [
+    {
+      "file": "R05_attack2_001.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "反向蓄勢",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_002.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "反向蓄勢",
+      "phaseProgress": 0.4,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_003.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "反向蓄勢",
+      "phaseProgress": 0.8,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_004.png",
+      "duration": 2,
+      "phase": "startup",
+      "pose": "轉髖帶肩",
+      "phaseProgress": 0.2,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_005.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "轉髖帶肩",
+      "phaseProgress": 0.6,
+      "event": "標記拳面／武器／施法接觸"
+    },
+    {
+      "file": "R05_attack2_006.png",
+      "duration": 2,
+      "phase": "active",
+      "pose": "接觸",
+      "phaseProgress": 0.0,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_007.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "接觸",
+      "phaseProgress": 0.4,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_008.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "接觸",
+      "phaseProgress": 0.8,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_009.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "連段收勢",
+      "phaseProgress": 0.2,
+      "event": null
+    },
+    {
+      "file": "R05_attack2_010.png",
+      "duration": 2,
+      "phase": "recovery",
+      "pose": "連段收勢",
+      "phaseProgress": 0.6,
+      "event": null
+    }
+  ],
+  "prompt": "以核准參考圖為唯一外形來源。小萱，原有服裝及植物施法裝備；手勢帶動藤蔓，收勢柔和。動作為attack2。依畫格描述畫出獨立肢體姿勢，固定面向右方、同鏡位、同畫布與光向。保留臉、髮型、眼鏡、服裝及武器。背景透明，特效輸出至獨立圖層。",
+  "imports": {
+    "use": "PNG sequence",
+    "eventTiming": "align visual phases to existing combat windows",
+    "contactFrames": [
+      5,
+      6
+    ],
+    "integration": "python tools/import_animation.py <export.cem.json> --native-height <standing-height> --install"
+  },
+  "note": ""
+}
