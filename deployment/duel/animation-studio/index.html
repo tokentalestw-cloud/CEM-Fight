@@ -9,6 +9,7 @@
 <section class="toolbar">
 <label>研究員<select id="fighter"></select></label><label>動作<select id="action"></select></label>
 <label>匯入 PNG／工作檔／Atlas<input id="files" type="file" multiple accept="image/png,image/webp,.json"></label>
+<label><input id="append" type="checkbox">附加畫格</label>
 <label>Sheet 欄<input id="columns" type="number" min="1" max="16" value="1"></label><label>列<input id="rows" type="number" min="1" max="16" value="1"></label>
 <button id="snapshot">儲存版本</button><button id="restore">讀取版本</button><button id="export">匯出工作檔</button>
 </section>
@@ -22,13 +23,14 @@
 <label><input id="reverse" type="checkbox">倒放</label><label><input id="loop" type="checkbox" checked>循環</label>
 <label><input id="onion" type="checkbox">前後格</label><label><input id="zoom" type="checkbox">2×</label>
 <button id="transition">接續 Idle</button>
+<button id="moveLeft">畫格前移</button><button id="moveRight">畫格後移</button><button id="remove">移除畫格</button>
 <input id="scrub" type="range" min="0" max="0" aria-label="時間軸">
 </section>
 <div id="frames" aria-label="畫格清單"></div>
 <section class="toolbar">
 <label>命名批次前綴<input id="prefix" value="frame"></label><button id="rename">批次命名</button>
-<label>畫格名稱<input id="name"></label><label>時長（tick）<input id="duration" type="number" min="1" max="600"></label>
-<label>階段<select id="phase"></select></label><label>錨點<select id="anchor"></select></label>
+<label>站姿基準 px<input id="nativeHeight" type="number" min="1" max="2048" value="620"></label><label>畫格名稱<input id="name"></label><label>時長（tick）<input id="duration" type="number" min="1" max="600"></label>
+<label>階段<select id="phase"></select></label><label>有效段編號<input id="pulse" type="number" min="0" max="99" placeholder="共用"></label><label>錨點<select id="anchor"></select></label>
 <label>位移 x,y<input id="root" placeholder="0,0"></label>
 <label>Hitbox x,y,w,h<input id="hitbox"></label><label>Hurtbox x,y,w,h<input id="hurtbox"></label>
 <label>事件 JSON<input id="events" placeholder='[{"type":"trail"}]'></label>

@@ -306,9 +306,11 @@ export class CameraController {
     for (let i = 0; i < afters.length; i++) {
       const af = afters[i];
       const anim = this.animation(af.id);
-      const img = anim.atlasImage;
+      const candidate = af.authored && anim.productionImages.get(af.authored.image);
+      const useAuthored = candidate?.complete && candidate.naturalWidth > 0;
+      const img = useAuthored ? candidate : anim.atlasImage;
       if (!img.complete || !img.naturalWidth) continue;
-      const fr = anim.atlas.frames[af.frame] ?? anim.atlas.frames.action_main ?? anim.atlas.frames.idle_0;
+      const fr = useAuthored ? af.authored : (anim.atlas.frames[af.frame] ?? anim.atlas.frames.idle_0);
       const wh = fr.worldH * charScale;
       const ww = (fr.w / Math.max(1, fr.h)) * wh;
       const left = af.x - af.face * ww * fr.pivot[0];

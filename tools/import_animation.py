@@ -47,7 +47,9 @@ def compile_clip(data, pages, native_height=None):
     frames = data["frames"]
     if not frames or len(frames) > 512:
         raise ValueError("each action must have 1–512 frames")
-    scale_height = native_height or frames[0]["rect"]["h"]
+    scale_height = native_height or data.get("nativeHeight",frames[0]["rect"]["h"])
+    if type(scale_height) is not int or not 1 <= scale_height <= 2048:
+        raise ValueError("native height must be an integer between 1 and 2048")
     seen_phases = set()
     compiled = []
     foot_origin = None

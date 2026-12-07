@@ -5,6 +5,8 @@ import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} fr
 
 import {signatures, skillIndex, drawSignature} from "./signature-skills.mjs";
 import {combat} from "./tuning.mjs";
+import {choosePose} from "./clips.mjs";
+import {productionManifest} from "./production-manifest.mjs";
 import {createVfxPools} from "./pool.mjs";
 
 export const CHAR_VFX_THEMES = {
@@ -435,19 +437,17 @@ export class EffectManager {
       sockets:{from:{x:from.x,z:y-from.y},to:{x:to.x,z:y-to.y}},signature:null,ultimate:false});
   }
 
-  spawnAfterimage(f, animInfo, atlasFrame) {
+  spawnAfterimage(f) {
     if (this.quality <= 1 && this.pools.afterimages.count >= 6) return;
     const t = themeOf(f.id);
     const a = this.pools.afterimages.acquire();
     a.id = f.id;
-    a.frame = animInfo?.pose ?? "idle_0";
+    a.authored = productionManifest[f.id] ? (choosePose(f).authored ?? null) : null;
+    a.frame = "action_main";
     a.x = f.x;
     a.y = f.y;
     a.z = f.z;
     a.face = f.face;
-    a.worldH = atlasFrame?.worldH ?? 156;
-    a.pivotX = atlasFrame?.pivot?.[0] ?? 0.46;
-    a.pivotY = atlasFrame?.pivot?.[1] ?? 0.99;
     a.life = f.id === "wei" ? 0.24 : 0.19;
     a.alpha = 0.44;
     a.tint = t.tint;
@@ -611,7 +611,7 @@ export class EffectManager {
 
         if (players && (weight >= 2 || id === "xiang" || id === "wei" || id === "hy")) {
           const owner = players[ev.sourceSlot];
-          if (owner) this.spawnAfterimage(owner, {pose: "action_main"}, null);
+          if (owner) this.spawnAfterimage(owner);
         }
         continue;
       }

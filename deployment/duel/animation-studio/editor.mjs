@@ -65,7 +65,8 @@ async function loadReference(useAsDraft=true){
   }
 }
 function position(frame){
-  const scale=(frame.worldH??166)*2/3/frame.height*(ui.zoom.checked?2:1);
+  const referenceHeight=Math.max(1,Number(ui.nativeHeight.value)||620);
+  const scale=(frame.worldH ? frame.worldH/frame.height : 166/referenceHeight)*2/3*(ui.zoom.checked?2:1);
   const foot=frame.anchors.foot;
   return {scale,x:250-foot[0]*scale,y:322-foot[1]*scale};
 }
@@ -131,6 +132,7 @@ function fields(){
   if(!frame)return;
   for(const key of ["name","duration","phase"])ui[key].value=frame[key];
   for(const key of ["root","hitbox","hurtbox"])ui[key].value=frame[key].join(",");
+  ui.pulse.value=frame.pulse??"";
   ui.events.value=JSON.stringify(frame.events);
 }
 function select(index,seek=true){
@@ -167,7 +169,23 @@ ui.play.onclick=()=>{if(playing)stop();else{playing=true;ui.play.textContent="�
 ui.prev.onclick=()=>{stop();select(current-1);};
 ui.next.onclick=()=>{stop();select(current+1);};
 ui.scrub.oninput=()=>{stop();scrub(Number(ui.scrub.value));};
-ui.zoom.onchange=ui.onion.onchange=redraw;
+ui.zoom.onchange=ui.onion.onchange=ui.nativeHeight.onchange=redraw;
+function moveFrame(direction){
+  const target=current+direction;
+  if(target<0||target>=project.frames.length)return;
+  stop();
+  const [frame]=project.frames.splice(current,1);
+  project.frames.splice(target,0,frame);
+  select(target);
+}
+ui.moveLeft.onclick=()=>moveFrame(-1);
+ui.moveRight.onclick=()=>moveFrame(1);
+ui.remove.onclick=()=>{
+  if(!project.frames.length)return;
+  stop();
+  project.frames.splice(current,1);
+  select(current);
+};
 ui.fighter.onchange=ui.action.onchange=()=>{
   stop();
   project.frames=[];
@@ -196,13 +214,18 @@ ui.after.onpointerdown=event=>{
   ];
   redraw();
 };
-for(const key of ["name","duration","phase","root","hitbox","hurtbox","events"])ui[key].onchange=()=>{
+for(const key of ["name","duration","phase","pulse","root","hitbox","hurtbox","events"])ui[key].onchange=()=>{
   const frame=project.frames[current];
   if(!frame)return;
   const input=ui[key].value.trim();
   try{
     let value=input;
     if(key==="duration")value=Math.max(1,Math.min(600,Math.round(Number(input)||1)));
+    if(key==="pulse"){
+      value=input==="" ? undefined : Number(input);
+      if(value!==undefined&&(frame.phase!=="active"||!Number.isInteger(value)||value<0||value>99))throw new Error("段號限有效攻擊格，介於 0 到 99");
+    }
+    if(key==="phase"&&value!=="active")delete frame.pulse;
     if(["root","hitbox","hurtbox"].includes(key)){
       value=input?input.split(",").map(Number):[];
       if((key==="root"?value.length!==2:![0,4].includes(value.length))||!value.every(Number.isFinite))throw new Error("請輸入有效座標");
@@ -241,7 +264,7 @@ function serialize(){
     return {...meta,rect:dest,page};
   });
   ui.status.textContent=`${frames.length} 格 · ${duplicates} 重複 · ${small} 低於 512px · ${edge} 透明邊緣警告 · ${drift} 腳底偏移警告`;
-  return {schema:1,fighter:ui.fighter.value,action:ui.action.value,loop:ui.loop.checked,atlases:atlases.map(image=>image.toDataURL("image/png")),frames,rig:project.rig};
+  return {schema:1,fighter:ui.fighter.value,action:ui.action.value,loop:ui.loop.checked,nativeHeight:Number(ui.nativeHeight.value)||620,atlases:atlases.map(image=>image.toDataURL("image/png")),frames,rig:project.rig};
 }
 async function openProject(data){
   const pages=data.atlases??[data.atlas];
@@ -249,7 +272,11 @@ async function openProject(data){
     !atlasManifest[data.fighter]||!animationStates.includes(data.action)||!Array.isArray(data.frames)||!data.frames.length||
     data.frames.some(f=>!Number.isInteger(f.duration)||f.duration<1||f.duration>600||f.anchors?.foot?.length!==2||
       !f.anchors.foot.every(Number.isFinite)))throw new Error("工作檔格式無效");
-  const imported=await Promise.all(pages.map(bitmap));
+  const imported=await Promise.all(pages.map(async page=>{
+    const img=await bitmap(page);
+    images.delete(page);
+    return img;
+  }));
   for(const {rect:r,page=0} of data.frames) {
     const img=imported[page];
     if(!img||!r||![r.x,r.y,r.w,r.h].every(Number.isInteger)||r.x<0||r.y<0||r.w<1||r.h<1||r.x+r.w>img.width||r.y+r.h>img.height)throw new Error("工作檔 atlas 區域無效");
@@ -257,6 +284,7 @@ async function openProject(data){
   ui.fighter.value=data.fighter;
   ui.action.value=data.action;
   ui.loop.checked=Boolean(data.loop);
+  ui.nativeHeight.value=data.nativeHeight??620;
   await loadReference(false);
   project.rig=data.rig;
   project.frames=data.frames.map(frame=>({...frame,image:imported[frame.page??0],width:frame.rect.w,height:frame.rect.h}));
@@ -321,8 +349,9 @@ ui.files.onchange=async()=>{
       if(!pictures.length)throw new Error("請同時選擇 Atlas 圖片與 JSON");
       const frames=(await Promise.all(pictures.map(file=>inspectFile(file,meta)))).flat();
       if(!frames.length)throw new Error("沒有可見畫格");
-      project.frames=frames;
-      select(0);
+      const first=ui.append.checked?project.frames.length:0;
+      project.frames=first?[...project.frames,...frames]:frames;
+      select(first);
       ui.status.textContent=`已裁切及匯入 ${frames.length} 格`;
     }
   }catch(error){showError(error);}finally{ui.files.value="";busy=false;}
