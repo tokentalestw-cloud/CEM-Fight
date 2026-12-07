@@ -146,7 +146,8 @@ export function hurtbox(f) {
 }
 
 export function pushbox(f) {
-  return [f.x - 26, f.x + 26, f.y - 15, f.y + 15, f.z, f.z + 48];
+  const size = 2/3;
+  return [f.x - 26*size, f.x + 26*size, f.y - 15*size, f.y + 15*size, f.z, f.z + 48*size];
 }
 
 export function activePulse(f) {
@@ -692,17 +693,18 @@ function separateFighters(a, b) {
   const boxA = pushbox(a), boxB = pushbox(b);
   if (!intersects(boxA, boxB)) return;
   const sign = b.x >= a.x ? 1 : -1;
-  const xGap = 52 - Math.abs(a.x - b.x);
-  const yGap = 30 - Math.abs(a.y - b.y);
+  const xSpan = boxA[1] - boxA[0], ySpan = boxA[3] - boxA[2];
+  const xGap = xSpan - Math.abs(a.x - b.x);
+  const yGap = ySpan - Math.abs(a.y - b.y);
   if (xGap <= yGap * 1.65) {
     a.x = clamp(a.x - sign * xGap / 2, bounds.minX, bounds.maxX);
-    b.x = clamp(a.x + sign * 52, bounds.minX, bounds.maxX);
-    a.x = clamp(b.x - sign * 52, bounds.minX, bounds.maxX);
+    b.x = clamp(a.x + sign * xSpan, bounds.minX, bounds.maxX);
+    a.x = clamp(b.x - sign * xSpan, bounds.minX, bounds.maxX);
   } else {
     const direction = b.y >= a.y ? 1 : -1;
     a.y = clamp(a.y - direction * yGap / 2, bounds.minY, bounds.maxY);
-    b.y = clamp(a.y + direction * 30, bounds.minY, bounds.maxY);
-    a.y = clamp(b.y - direction * 30, bounds.minY, bounds.maxY);
+    b.y = clamp(a.y + direction * ySpan, bounds.minY, bounds.maxY);
+    a.y = clamp(b.y - direction * ySpan, bounds.minY, bounds.maxY);
   }
 }
 
@@ -1172,6 +1174,7 @@ export class GameLoop {
           power: attacker.move.stop,
           tag: attacker.move.tag,
           move: attacker.moveKey,
+          range: attacker.move.box[1],
           face: attacker.face,
           color: profiles[attacker.id].color
         });

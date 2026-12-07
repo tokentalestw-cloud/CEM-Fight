@@ -1,3 +1,4 @@
+import {amplifyUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Authoritative Move Timelines, Physics Profiles & Combo Cancel Rules
 // Frame counts at fixed 60Hz. Box format: [frontMinX, frontMaxX, halfDepthY, minZ, maxZ].
 import {signatures, skillIndex, upgradeSpecial} from "./signature-skills.mjs";
@@ -171,7 +172,8 @@ for (const [id, p] of Object.entries(additions)) {
 
 for (const [id, profile] of Object.entries(profiles)) {
   for (const [key, index] of Object.entries(skillIndex)) {
-    profile.moves[key] = upgradeSpecial(profile.moves[key], signatures[id][index][2]);
+    const move = upgradeSpecial(profile.moves[key], signatures[id][index][2]);
+    profile.moves[key] = key === "awaken" ? amplifyUltimate(move) : move;
   }
 }
 

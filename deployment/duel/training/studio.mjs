@@ -1,3 +1,4 @@
+import {createTouchSkillDisplay} from "./touch-skills.mjs";
 import {GameLoop, FixedClock, phase} from "./engine.mjs";
 import {profiles} from "./moves.mjs";
 import {visuals} from "./animation-data.mjs";
@@ -17,7 +18,7 @@ for (const type of ["gesturestart", "gesturechange"]) {
 addEventListener("scroll", () => { if (scrollX || scrollY) scrollTo(0, 0); });
 
 const buttons = [...document.querySelectorAll("[data-action]")];
-const skills = buttons.filter(button => ["skill1", "skill2", "awaken"].includes(button.dataset.action));
+const updateTouchSkills = createTouchSkillDisplay($("touch"));
 const skillIcons = {
   fire: ["◉", "∿", "✹"], impact: ["◆", "⌄", "✹"], metal: ["➤", "⟰", "⟡"], crystal: ["◇", "⬡", "❖"],
   plant: ["❧", "✿", "♧"], magnet: ["⟜", "⊕", "⟲"], memory: ["▣", "◫", "⟳"],
@@ -329,21 +330,7 @@ function render(now) {
   });
 
   const f = game.players[0];
-  const label = profiles[f.id].labels;
-  for (let i = 0; i < skills.length; i++) {
-    const button = skills[i], id = button.dataset.action;
-    const remaining = f.cooldown[id], seconds = remaining ? (remaining / 60).toFixed(1) : "";
-    button.classList.toggle("unavailable", f.energy < profiles[f.id].moves[id].cost);
-    if (button.querySelector("b").textContent !== label[i]) button.querySelector("b").textContent = label[i];
-    const icon = button.querySelector("span");
-    const glyph = skillIcons[profiles[f.id].moves[id].tag]?.[i] ?? ["➤", "⤒", "✦"][i];
-    if (icon.textContent !== glyph) icon.textContent = glyph;
-    if (button.querySelector("small").textContent !== seconds) {
-      button.querySelector("small").textContent = seconds;
-      button.classList.toggle("cooling", Boolean(remaining));
-      button.style.setProperty("--cooldown", (100 * remaining) / profiles[f.id].moves[id].cooldown + "%");
-    }
-  }
+  updateTouchSkills(profiles[f.id], f.cooldown, f.energy, 60);
 
   const debug = $("debug").checked;
   const options = debug ? {

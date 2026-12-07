@@ -118,3 +118,27 @@ body.fight{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
 .fight #keys{position:absolute;z-index:3;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;white-space:nowrap;font-size:.72rem;color:#b6c5d2;text-shadow:0 1px 3px #000;pointer-events:none}
 .fight:has(#room:not([hidden])) #status{position:fixed;z-index:4;top:calc(max(6px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);margin:0;padding:2px 10px;border-radius:8px;background:#071322b3;font-size:.8rem;white-space:nowrap;pointer-events:none}
 
+/* Six immediate touch actions. The shared skill button shows its current move. */
+body.fight #touch .actions,body.training #touch .actions{
+  grid-template-columns:repeat(3,auto);
+  justify-items:center;align-items:center;gap:clamp(5px,1.3dvh,9px);
+  right:max(2%,env(safe-area-inset-right));
+}
+body.fight #touch .actions button,body.training #touch .actions button{
+  width:clamp(49px,13.6dvh,78px);min-height:0;
+}
+body.fight #touch .actions .primary-attack,body.training #touch .actions .primary-attack{
+  width:clamp(57px,16dvh,89px);grid-area:2/2;
+}
+body.fight #touch .actions .ultimate-attack,body.training #touch .actions .ultimate-attack{
+  grid-area:2/3;width:clamp(63px,18dvh,96px);border:2px solid #a883e9;
+  background:#201735;color:#e5d9fb;
+}
+body #touch .actions .ultimate-attack.cooling{background:conic-gradient(#211631 var(--cooldown),#514072 0)}
+body #touch .actions .ultimate-attack.ultimate-ready{
+  background:radial-gradient(circle at 42% 35%,#fff6ca,#ffc86a 35%,#b94d32 84%);
+  box-shadow:0 0 16px #ffb75eb5,inset 0 0 0 2px #fff4c1;
+  border-color:#fff6cd;color:#281420;filter:none;
+}
+body #touch .actions .ultimate-attack.ultimate-ready span{color:#421e30}
+body #touch .actions .ultimate-attack.held{transform:scale(.92)}

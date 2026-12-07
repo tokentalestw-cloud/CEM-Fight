@@ -320,7 +320,7 @@ export class CameraController {
     }
     this.x = clampCam(nextCamX, halfViewW, 960 - halfViewW);
     this.y = clampCam(this.y + (followY - 60 - this.y) * damping, h / 2 / scale, 500 - h / 2 / scale);
-    const charScale = (this.characterHeight * h) / base / 166;
+    const charScale = (this.characterHeight * h) / base / 166 * (2 / 3);
 
     const shakeAmt = effects.shakeEnabled ? effects.shake : 0;
     ctx.translate(w / 2, h / 2);
@@ -582,7 +582,7 @@ export class CameraController {
       if (game.mode === "solo" && f.slot > 0 && f.hp > 0) {
         const bw = 64;
         const bx = x - bw * 0.5;
-        const by = y - z - (f.enemyArt ? Math.max(73, 148 * f.visualScale + 10) : 156);
+        const by = y - z - (f.enemyArt ? Math.max(45, 148 * f.visualScale * charScale + 11) : 166 * charScale + 12);
         ctx.fillStyle = "#081422cc";
         ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
         ctx.fillStyle = "#4be3d4";
@@ -673,7 +673,7 @@ export class CameraController {
         const label = (index === 1 && game.mode === "training" && game.opponent === "dummy"
           ? "靜止木樁"
           : (f.displayName ?? profiles[f.id].name)) + side;
-        this._drawFighterCard(ctx, f, x, wide, delta, label, compact);
+        this._drawFighterCard(ctx, f, x, wide, delta, label, compact, index === (game.focusSlot ?? 0));
       }
     }
 
@@ -700,11 +700,11 @@ export class CameraController {
     }
   }
 
-  _drawFighterCard(ctx, f, x, wide, delta, label, compact = false) {
+  _drawFighterCard(ctx, f, x, wide, delta, label, compact = false, local = f.slot === 0) {
     ctx.fillStyle = "#071321dc";
-    ctx.fillRect(x - 4, 9, wide + 49, 70);
+    ctx.fillRect(x - 4, 9, wide + 49, 59);
     ctx.fillStyle = f.slot === 0 ? "#73d5fd" : f.team === 0 ? "#8ce9c1" : "#ff9b73";
-    ctx.fillRect(x - 4, 9, 2.5, 70);
+    ctx.fillRect(x - 4, 9, 2.5, 59);
     const portrait = f.enemyArt
       ? this.animation(f.id, f.enemyArt).enemyImage
       : this.portraits[f.id];
@@ -722,11 +722,9 @@ export class CameraController {
     this.damageBars.set(f, trail);
     drawBevelBar(ctx, pos, 34, trail, "#ffb55d", wide);
     drawBevelBar(ctx, pos, 34, hp, hp < 28 ? "#ff706d" : profiles[f.id].color, wide);
-    drawBevelBar(ctx, pos, 48, (100 * f.energy) / Math.max(1, f.maxEnergy), "#67cdfd", wide * 0.87, 5);
-    drawBevelBar(ctx, pos, 59, f.guard, "#a6ec9e", wide * 0.71, 4);
     ctx.fillStyle = "#dbeeff";
     ctx.font = compact ? "bold 10px monospace" : "bold 12px monospace";
-    ctx.fillText(`HP ${Math.ceil(f.hp)}   EN ${Math.floor(f.energy)}   ◈ ${Math.floor(f.guard)}`, pos, 74);
+    ctx.fillText(local ? `HP ${Math.ceil(f.hp)}  ·  技能能量 ${Math.floor(f.energy)}` : `HP ${Math.ceil(f.hp)}`, pos, 59);
   }
 
   _drawDebugOverlay(ctx, game, p1Clip, effects, accelerated) {

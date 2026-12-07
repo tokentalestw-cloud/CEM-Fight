@@ -54,7 +54,7 @@ STAGE_KEYS = {s[1]: s[0] for s in STAGES}
 SKILLS = {
     "skill1": dict(cost=22, cd=2.8, dmg=36, reach=185, yrange=58, lunge=82, duration=0.28, knock=260.0, lift=170.0),
     "skill2": dict(cost=32, cd=4.6, dmg=50, reach=205, yrange=74, lunge=42, duration=0.34, knock=340.0, lift=360.0),
-    "awaken": dict(cost=50, cd=8.5, dmg=76, reach=265, yrange=98, lunge=28, duration=0.42, knock=460.0, lift=440.0),
+    "awaken": dict(cost=50, cd=8.5, dmg=103, reach=345, yrange=132, lunge=28, duration=0.42, knock=460.0, lift=440.0),
 }
 
 

@@ -1,3 +1,4 @@
+import {drawUltimate, prepareUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Independent 4-Stage VFX & Unified Impact Presentation System
 // Pooled emitters, additive slash trails, tinted afterimages, ground decals, shockwaves,
 // energy distortion & dissolve effects. Every researcher has bespoke visual geometry.
@@ -456,6 +457,7 @@ export class EffectManager {
 
       // Stage 1: Skill Anticipation / Prep
       if (ev.kind === "skill-prep") {
+        if(ev.move === "awaken") prepareUltimate(id,t.main,t.hot);
         const s = this.pools.shockwaves.acquire();
         s.x = ev.x - face * 18;
         s.y = ev.y;
@@ -530,7 +532,11 @@ export class EffectManager {
         r.core = t.hot;
         r.style = ev.vfxKind ?? t.form;
         r.signature = signatures[id]?.[skillIndex[ev.move]] ?? null;
-        if (r.signature) {
+        r.ultimate = ev.move === "awaken" && r.signature && (ev.pulse ?? 0) === 0;
+        if (r.ultimate) {
+          r.radius = Math.max(104,Math.min(134,(ev.range ?? 198)*.5));
+          r.life = .68;
+        } else if (r.signature) {
           r.radius *= 1.27;
           r.life = .37;
         }
@@ -1063,6 +1069,10 @@ export class EffectManager {
       const fade = 1 - t;
       if (r.style === "cvcurve") {
         this._drawLiveCvPlot(ctx, r, t, fade);
+        continue;
+      }
+      if (r.ultimate) {
+        drawUltimate(ctx,r,t);
         continue;
       }
       if (r.signature) drawSignature(ctx, r, t, r.signature);

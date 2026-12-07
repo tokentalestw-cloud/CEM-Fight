@@ -1,3 +1,4 @@
+import {createTouchSkillDisplay} from "./training/touch-skills.mjs";
 // CEM Fight — Combat Engine 3.0 Unified Solo Campaign & Online Room-Code Duel Client
 // Drives Solo Campaign directly on the 60Hz client-side Combat Engine 3.0,
 // and renders Online Room-Code Duels through the same CameraController, Skeletal/Atlas Animator & 4-Stage VFX System
@@ -33,12 +34,6 @@ if (solo) {
   $("status").textContent = "六大清大著名地標 · 最終迎戰第一章 Boss「HY」（Coin/18650 電芯、論文風暴、CV 充放電曲線）！";
 }
 
-const skillIcons = {
-  fire: ["◉", "∿", "✹"], impact: ["◆", "⌄", "✹"], metal: ["➤", "⟰", "⟡"],
-  crystal: ["◇", "⬡", "❖"], plant: ["❧", "✿", "♧"], magnet: ["⟜", "⊕", "⟲"],
-  memory: ["▣", "◫", "⟳"], electric: ["ϟ", "↯", "⟐"], molecule: ["⟗", "⊙", "⬢"]
-};
-
 // Populate researcher selector in canonical R01..R09 order
 const rosterIds = Object.keys(kitProfiles)
   .filter(id => !kitProfiles[id].isBoss && !kitProfiles[id].encounterOnly)
@@ -49,7 +44,7 @@ for (const id of rosterIds) {
 $("fighter").value = "xiang";
 
 const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
-const skillButtons = actionButtons.filter(b => ["skill1", "skill2", "awaken"].includes(b.dataset.action));
+const updateTouchSkills = createTouchSkillDisplay($("touch"));
 const input = new InputManager($("stick"), actionButtons);
 const audio = new AudioManager();
 const camera = new CameraController($("arena"));
@@ -78,28 +73,7 @@ addEventListener("keydown", e => {
 });
 
 function updateSkillButtons(charId, cooldownSecMap, currentEnergy) {
-  const p = kitProfiles[charId] ?? kitProfiles.xiang;
-  for (let i = 0; i < skillButtons.length; i++) {
-    const btn = skillButtons[i];
-    const key = btn.dataset.action;
-    const move = p.moves[key];
-    const remSec = cooldownSecMap[key] ?? 0;
-    const text = remSec > 0.05 ? remSec.toFixed(1) : "";
-    btn.classList.toggle("unavailable", currentEnergy < move.cost);
-    if (btn.querySelector("b").textContent !== p.labels[i]) {
-      btn.querySelector("b").textContent = p.labels[i];
-    }
-    const glyph = skillIcons[move.tag]?.[i] ?? ["➤", "⤒", "✦"][i];
-    if (btn.querySelector("span").textContent !== glyph) {
-      btn.querySelector("span").textContent = glyph;
-    }
-    if (btn.querySelector("small").textContent !== text) {
-      btn.querySelector("small").textContent = text;
-      btn.classList.toggle("cooling", remSec > 0.05);
-      const maxSec = (move.cooldown || 180) / 60;
-      btn.style.setProperty("--cooldown", Math.min(100, (100 * remSec) / maxSec) + "%");
-    }
-  }
+  updateTouchSkills(kitProfiles[charId] ?? kitProfiles.xiang, cooldownSecMap, currentEnergy);
 }
 
 // ============================================================================
@@ -350,6 +324,7 @@ function connectDuelSocket(initialPayload) {
               sourceSlot: se.slot ?? 0,
               power: 6,
               move: se.move,
+              range: se.move === "awaken" ? 245 : undefined,
               face: owner.face
             });
           }
@@ -542,7 +517,7 @@ function frameLoop(now) {
     camera.draw(soloGame, soloPrev, alpha, dt, debugOpts, effects);
   } else if (!solo && inMatch()) {
     // Send inputs at ~50Hz to authoritative duel server
-    if (socket?.readyState === WebSocket.OPEN && now - lastNetSendAt >= 18) {
+    if (socket?.readyState === WebSocket.OPEN && now - lastNetSendAt >= 15) {
       lastNetSendAt = now;
       const cmd = input.read();
       const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k) || cmd.held[k]) ?? null;

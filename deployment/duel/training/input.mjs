@@ -82,21 +82,20 @@ export class InputManager {
       zone.addEventListener(evName, pointer => releaseStick(pointer.pointerId));
     }
 
+    const clearPointers = [];
     for (const button of buttons) {
-      const action = button.dataset.action;
+      const activePointers = new Set();
+      clearPointers.push(() => activePointers.clear());
       const stop = event => {
-        if (this.buttons.get(event.pointerId) === action) {
-          this.buttons.delete(event.pointerId);
-        }
-        let stillHeld = false;
-        for (const act of this.buttons.values()) {
-          if (act === action) { stillHeld = true; break; }
-        }
-        if (!stillHeld) button.classList.remove("held");
+        if (!activePointers.delete(event.pointerId)) return;
+        this.buttons.delete(event.pointerId);
+        if (!activePointers.size) button.classList.remove("held");
       };
       button.addEventListener("pointerdown", event => {
         event.preventDefault();
         try { button.setPointerCapture(event.pointerId); } catch {}
+        const action = button.dataset.inputAction || button.dataset.action;
+        activePointers.add(event.pointerId);
         this.buttons.set(event.pointerId, action);
         this._pressedWrite.add(action);
         button.classList.add("held");
@@ -137,6 +136,7 @@ export class InputManager {
 
     this.clear = () => {
       this.buttons.clear();
+      for (const reset of clearPointers) reset();
       this._pressedWrite.clear();
       this._pressedRead.clear();
       releaseStick(this.finger);
