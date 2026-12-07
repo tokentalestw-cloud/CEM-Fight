@@ -69,6 +69,7 @@ function reset() {
   const baseCfg = !alphaMode && profiles[p2] ? {...config, lineup: [chosen, p2]} : config;
   game = new GameLoop(chosen, baseCfg);
   game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? (oppMode === "boss_hy" ? "delta" : "lawn"));
+  camera.resize();
   camera.preloadLineup(game.players);
   game.opponent = oppMode;
   camera.damageBars.clear();

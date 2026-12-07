@@ -181,6 +181,9 @@ export class CameraController {
   }
 
   resize() {
+    if (this.canvas.clientWidth > 0 && this.canvas.clientHeight > 0) {
+      this.viewport = {width: this.canvas.clientWidth, height: this.canvas.clientHeight};
+    }
     const {width, height} = this.viewport;
     if (!width || !height) return;
     const density = Math.min(
@@ -209,9 +212,12 @@ export class CameraController {
     if (keys !== this.lineup) {
       this.gpu?.clearAtlas();
       this.lineup = keys;
-      const keep = new Set(players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)));
-      for (const k of Object.keys(this.animations)) {
-        if (!keep.has(k)) delete this.animations[k];
+      const animKeys = Object.keys(this.animations);
+      if (animKeys.length > 18) {
+        const keep = new Set(players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)));
+        for (const k of animKeys) {
+          if (!keep.has(k)) delete this.animations[k];
+        }
       }
     }
     return players.map(f => this.animation(f.id, f.enemyArt).atlasImage);
@@ -271,20 +277,21 @@ export class CameraController {
     ctx.save();
     ctx.clearRect(0, 0, w, h);
     const [a] = game.players;
+    const focusFighter = game.players[game.focusSlot ?? 0] ?? a;
     const base = Math.max(w / 960, h / 500);
 
-    // Compute camera framing without allocating filter arrays
-    let minX = Infinity, maxX = -Infinity, sumY = 0, aliveCount = 0;
+    // Compute camera framing without allocating filter arrays (always include focus player!)
+    let minX = focusFighter.x, maxX = focusFighter.x, sumY = 0, aliveCount = 0;
     for (let i = 0; i < game.players.length; i++) {
       const p = game.players[i];
-      if (p.hp <= 0 && game.players.length > 1) continue;
+      if (p !== focusFighter && p.hp <= 0 && game.players.length > 1) continue;
       if (p.x < minX) minX = p.x;
       if (p.x > maxX) maxX = p.x;
       sumY += p.y;
       aliveCount++;
     }
     if (!aliveCount) {
-      minX = a.x; maxX = a.x; sumY = a.y; aliveCount = 1;
+      minX = focusFighter.x; maxX = focusFighter.x; sumY = focusFighter.y; aliveCount = 1;
     }
     const followX = (minX + maxX) * 0.5;
     const followY = sumY / aliveCount;
@@ -293,12 +300,25 @@ export class CameraController {
 
     effects.quality = this.quality;
     const highlight = effects.focal?.life ?? 0;
-    const targetZoom = Math.min(1.12, 1 + Math.max(0, 1 - spread / 490) * 0.10 + highlight * 0.22);
+    const desiredZoom = Math.min(1.12, 1 + Math.max(0, 1 - spread / 490) * 0.10 + highlight * 0.16);
+    // Guarantee wide fighter separation in 1v1 / Training never crops the player off-screen on 16:9 / 16:10 / 4:3 viewports
+    const requiredWorldW = Math.min(960, Math.max(520, spread + 210));
+    const maxFitZoom = (w / requiredWorldW) / base;
+    const targetZoom = Math.max((w / 960) / base, Math.min(desiredZoom, maxFitZoom));
     this.zoom += (targetZoom - this.zoom) * damping;
     const scale = base * this.zoom;
     const clampCam = (v, lo, hi) => (lo > hi ? (lo + hi) * 0.5 : Math.max(lo, Math.min(hi, v)));
-    const focalX = aliveCount === 2 && highlight ? followX + (effects.focal.x - followX) * highlight * 0.6 : followX;
-    this.x = clampCam(this.x + (focalX - this.x) * damping, w / 2 / scale, 960 - w / 2 / scale);
+    const focalX = aliveCount === 2 && highlight ? followX + (effects.focal.x - followX) * highlight * 0.45 : followX;
+    let nextCamX = clampCam(this.x + (focalX - this.x) * damping, w / 2 / scale, 960 - w / 2 / scale);
+    // Ironclad invariant: keep the controlled player comfortably inside the horizontal viewport!
+    const halfViewW = w / 2 / scale;
+    const marginX = Math.min(68, halfViewW * 0.35);
+    if (focusFighter.x < nextCamX - halfViewW + marginX) {
+      nextCamX = focusFighter.x + halfViewW - marginX;
+    } else if (focusFighter.x > nextCamX + halfViewW - marginX) {
+      nextCamX = focusFighter.x - halfViewW + marginX;
+    }
+    this.x = clampCam(nextCamX, halfViewW, 960 - halfViewW);
     this.y = clampCam(this.y + (followY - 60 - this.y) * damping, h / 2 / scale, 500 - h / 2 / scale);
     const charScale = (this.characterHeight * h) / base / 166;
 
@@ -379,9 +399,10 @@ export class CameraController {
         continue;
       }
       const old = previous?.[f.slot] ?? f;
-      const ix = old.x + (f.x - old.x) * alpha;
-      const iy = old.y + (f.y - old.y) * alpha;
-      const iz = old.z + (f.z - old.z) * alpha;
+      const safeAlpha = Number.isFinite(alpha) ? alpha : 1;
+      const ix = Number.isFinite(old?.x) ? old.x + (f.x - old.x) * safeAlpha : f.x;
+      const iy = Number.isFinite(old?.y) ? old.y + (f.y - old.y) * safeAlpha : f.y;
+      const iz = Number.isFinite(old?.z) ? old.z + (f.z - old.z) * safeAlpha : f.z;
 
       this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
 
@@ -435,7 +456,7 @@ export class CameraController {
         }
       }
 
-      details.push({f, x: ix, y: iy, z: iz, clipInfo});
+      details.push({f, x: ix, y: iy, z: iz, clipInfo, drewSprite: commands.length > beforeLen});
     }
     ctx.restore();
 
@@ -478,7 +499,34 @@ export class CameraController {
     ctx.setTransform(matrix);
 
     for (let i = 0; i < details.length; i++) {
-      const {f, x, y, z, clipInfo} = details[i];
+      const {f, x, y, z, clipInfo, drewSprite} = details[i];
+
+      // Zero-latency silhouette fallback if neither atlas nor PNG fallback has decoded yet on frame 0
+      if (!drewSprite) {
+        const accent = profiles[f.id]?.color ?? "#6abaff";
+        const sh = 148 * charScale;
+        ctx.save();
+        ctx.translate(x, y - z);
+        ctx.globalAlpha = 0.86;
+        ctx.fillStyle = "#0e2238";
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, -sh * 0.84, sh * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(-sh * 0.14, -sh * 0.71, sh * 0.28, sh * 0.44, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-sh * 0.08, -sh * 0.27);
+        ctx.lineTo(-sh * 0.11, 0);
+        ctx.moveTo(sh * 0.08, -sh * 0.27);
+        ctx.lineTo(sh * 0.11, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // R07 Min psychic tome glyph barrier on Guard (explicitly NO physical shield or round bubble!)
       if (f.id === "min" && (f.state === "GuardStart" || f.state === "GuardLoop" || f.state === "GuardHit")) {

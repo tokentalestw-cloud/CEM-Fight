@@ -256,11 +256,12 @@ function connectDuelSocket(initialPayload) {
 
     if (msg.type === "room") {
       reconnecting = false;
+      const charId = kitProfiles[$("fighter").value] ? $("fighter").value : "xiang";
       netSession = {
         code: msg.code,
         slot: msg.slot,
         token: msg.token ?? netSession?.token ?? "",
-        character: $("fighter").value,
+        character: charId,
         stageKey: msg.stageKey ?? "lawn"
       };
       $("lobby").hidden = true;
@@ -272,6 +273,35 @@ function connectDuelSocket(initialPayload) {
         ? "已成功恢復連線！"
         : msg.slot === 0 ? `等待對手加入房號 ${msg.code}…` : "對戰開始！";
       camera.resize();
+      if (!netGameView) {
+        const previewFighter = mapServerFighterToEngine({
+          character: charId,
+          x: msg.slot === 0 ? 330 : 630,
+          y: 398,
+          z: 0,
+          vx: 0,
+          facing: msg.slot === 0 ? 1 : -1,
+          hp: kitProfiles[charId].hp,
+          maxHp: kitProfiles[charId].hp,
+          energy: 100,
+          maxEnergy: 100
+        }, 0, null, 1);
+        netGameView = {
+          mode: "versus",
+          waitingForPeer: true,
+          focusSlot: 0,
+          map: netSession.stageKey,
+          tick: 1,
+          players: [previewFighter],
+          props: [],
+          projectiles: [],
+          inputBufferTicks: 8
+        };
+        snapCoords(netGameView.players, netPrev);
+        camera.preloadLineup(netGameView.players);
+        updateSkillButtons(charId, previewFighter.cooldown, previewFighter.energy);
+        window.__cemEngine3 = {game: netGameView, camera, effects, input, netSession};
+      }
       return;
     }
 
@@ -287,9 +317,10 @@ function connectDuelSocket(initialPayload) {
     }
 
     if (msg.type === "state") {
+      const wasWaiting = Boolean(netGameView?.waitingForPeer);
       const tick = (netGameView?.tick ?? 0) + 1;
-      if (netGameView) snapCoords(netGameView.players, netPrev);
-      const prevPlayers = netGameView?.players ?? [];
+      if (netGameView && !wasWaiting) snapCoords(netGameView.players, netPrev);
+      const prevPlayers = (!wasWaiting && netGameView?.players) ? netGameView.players : [];
       const mapped = msg.fighters.map((sf, idx) => mapServerFighterToEngine(sf, idx, prevPlayers[idx], tick));
 
       // Emit Engine 3.0 VFX & Audio for server combat events
@@ -340,6 +371,8 @@ function connectDuelSocket(initialPayload) {
 
       netGameView = {
         mode: "versus",
+        waitingForPeer: false,
+        focusSlot: netSession?.slot ?? 0,
         map: msg.stageKey ?? netSession?.stageKey ?? "lawn",
         tick,
         players: mapped,
@@ -347,8 +380,12 @@ function connectDuelSocket(initialPayload) {
         projectiles: [],
         inputBufferTicks: 8
       };
-      if (!netPrev.length) snapCoords(mapped, netPrev);
-      camera.prepare(mapped);
+      if (wasWaiting || netPrev.length !== mapped.length) {
+        snapCoords(mapped, netPrev);
+        camera.preloadLineup(mapped);
+      } else {
+        camera.prepare(mapped);
+      }
 
       const me = mapped[netSession?.slot ?? 0] ?? mapped[0];
       if (me) {
@@ -383,6 +420,7 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
   reconnecting = false;
   netSession = null;
   netGameView = null;
+  netPrev.length = 0;
   if (socket) {
     const ws = socket;
     socket = null;
@@ -521,6 +559,7 @@ function frameLoop(now) {
       }));
     }
     if (netGameView) {
+      if (netGameView.waitingForPeer) netGameView.tick++;
       camera.observeFrame(dt);
       camera.draw(netGameView, netPrev, 0.75, dt, debugOpts, effects);
     }

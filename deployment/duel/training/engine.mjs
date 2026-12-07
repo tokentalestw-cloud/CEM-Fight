@@ -93,6 +93,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     slowUntil: 0,
     shieldUntil: 0,
     aiGuardUntil: 0,
+    aiAttackCooldown: extra.initialAttackCooldown ?? 0,
     prevState: "Idle",
     state: "Idle",
     age: 0,
@@ -139,7 +140,7 @@ export function hurtbox(f) {
 }
 
 export function pushbox(f) {
-  return [f.x - 26, f.x + 26, f.y - 15, f.y + 15, f.z, f.z + 98];
+  return [f.x - 26, f.x + 26, f.y - 15, f.y + 15, f.z, f.z + 48];
 }
 
 export function activePulse(f) {
@@ -203,6 +204,23 @@ function takeBuffered(f, key) {
   return f.queued.delete(key);
 }
 
+const dodgeInvulTicks = f => (f.id === "wei" ? 18 : 16);
+
+function repelNearbyOpponents(center, game, radiusX = 110, pushSpeed = 240) {
+  const nearLeftWall = center.x < bounds.minX + 105;
+  const nearRightWall = center.x > bounds.maxX - 105;
+  for (let i = 0; i < game.players.length; i++) {
+    const other = game.players[i];
+    if (other === center || other.team === center.team || other.hp <= 0) continue;
+    const dx = other.x - center.x;
+    const dy = other.y - center.y;
+    if (Math.abs(dx) < radiusX && Math.abs(dy) < 48) {
+      const dir = nearLeftWall ? 1 : nearRightWall ? -1 : (Math.sign(dx) || -center.face || 1);
+      other.vx = dir * pushSpeed;
+    }
+  }
+}
+
 function startMove(f, key, game) {
   const profile = profiles[f.id];
   const move = profile.moves[key];
@@ -221,6 +239,22 @@ function startMove(f, key, game) {
   if (move.evade) f.invul = Math.max(f.invul, move.evade);
   f.vx *= 0.28;
   f.vy *= 0.28;
+
+  // Enforce fair AI post-attack recovery window & global multi-enemy stagger token
+  const hero = game.players[0];
+  if (f !== hero && !move.self) {
+    const recMap = combat.aiRecoveryTicks ?? {easy: 96, normal: 72, hard: 52, boss: 54};
+    const baseCd = f.aiStyle === "boss_hy"
+      ? (f.hp < f.maxHp * 0.45 ? 42 : recMap.boss)
+      : (recMap[game.level] ?? recMap.normal);
+    f.aiAttackCooldown = Math.max(f.aiAttackCooldown ?? 0, baseCd);
+    if (hero && f.team !== hero.team) {
+      game.aiGlobalAttackCooldown = Math.max(
+        game.aiGlobalAttackCooldown ?? 0,
+        combat.aiMultiAttackStaggerTicks ?? 38
+      );
+    }
+  }
 
   const anchor = attackAnchor(f);
   game.events.push({
@@ -319,7 +353,7 @@ function transitionState(f, input, game) {
     if (age >= move.activeEnd && f.z === 0 && takeBuffered(f, "dash")) {
       if (input.x) f.face = Math.sign(input.x);
       enter(f, "Dodge");
-      f.invul = f.id === "wei" ? 14 : 10;
+      f.invul = dodgeInvulTicks(f);
       return;
     }
 
@@ -358,7 +392,7 @@ function transitionState(f, input, game) {
         if (takeBuffered(f, "dash")) {
           if (input.x) f.face = Math.sign(input.x);
           enter(f, "Dodge");
-          f.invul = f.id === "wei" ? 14 : 10;
+          f.invul = dodgeInvulTicks(f);
           return;
         }
         if (takeBuffered(f, "heavy")) { startMove(f, "HeavyAttack", game); return; }
@@ -373,9 +407,24 @@ function transitionState(f, input, game) {
         startMove(f, "DashAttack", game);
         return;
       }
-      if (f.age < 14) return;
+      if (f.age < 15) return;
       break;
     case "GuardHit":
+      // Allow guard-roll / guard-jump out of blockstun so players are never pinned in corners!
+      if (f.age >= 4 && f.z === 0) {
+        if (takeBuffered(f, "dash")) {
+          if (input.x) f.face = Math.sign(input.x);
+          enter(f, "Dodge");
+          f.invul = dodgeInvulTicks(f);
+          game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
+          return;
+        }
+        if (takeBuffered(f, "jump")) {
+          if (input.x) f.face = Math.sign(input.x);
+          enter(f, "JumpStart");
+          return;
+        }
+      }
       if (f.age < 9) return;
       if (held.guard && f.z === 0) { enter(f, "GuardLoop"); return; }
       break;
@@ -419,6 +468,7 @@ function transitionState(f, input, game) {
       if (f.age < combat.knockdownTicks) return;
       enter(f, "GetUp");
       f.invul = combat.wakeInvulTicks;
+      repelNearbyOpponents(f, game, 108, 235);
       return;
     case "GetUp":
       if (f.age < combat.getUpTicks) return;
@@ -431,7 +481,22 @@ function transitionState(f, input, game) {
     return;
   }
 
+  // Allow Dodge or Jump directly out of an active Guard stance so cornered players can escape smoothly
   if (held.guard && f.z === 0) {
+    if (guardActiveStates.has(f.state)) {
+      if (takeBuffered(f, "dash")) {
+        if (input.x) f.face = Math.sign(input.x);
+        enter(f, "Dodge");
+        f.invul = dodgeInvulTicks(f);
+        game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
+        return;
+      }
+      if (takeBuffered(f, "jump")) {
+        if (input.x) f.face = Math.sign(input.x);
+        enter(f, "JumpStart");
+        return;
+      }
+    }
     if (f.state === "GuardStart") {
       if (f.age >= combat.guardStartTicks) enter(f, "GuardLoop");
     } else if (f.state !== "GuardLoop") {
@@ -443,7 +508,7 @@ function transitionState(f, input, game) {
   if (f.z === 0 && takeBuffered(f, "dash")) {
     if (input.x) f.face = Math.sign(input.x);
     enter(f, "Dodge");
-    f.invul = f.id === "wei" ? 14 : 10;
+    f.invul = dodgeInvulTicks(f);
     game.events.push({kind: "dust", x: f.x, y: f.y, color: "#dcebf5", face: -f.face});
     return;
   }
@@ -548,9 +613,9 @@ function stepPhysics(f, input, events, tick) {
   const decelStep = (profile.decel ?? combat.groundDecel) * STEP;
 
   if (f.state === "Dodge") {
-    const dodgeSpeed = f.id === "wei" ? 545 : 465;
-    f.vx = f.face * (f.age < 10 ? dodgeSpeed : dodgeSpeed * 0.45);
-    f.vy = clamp(input.y, -1, 1) * 105;
+    const dodgeSpeed = f.id === "wei" ? 565 : 505;
+    f.vx = f.face * (f.age < 11 ? dodgeSpeed : dodgeSpeed * 0.45);
+    f.vy = clamp(input.y, -1, 1) * 115;
   } else if (f.move) {
     if (f.age <= f.move.activeEnd && f.move.drive) {
       f.vx = f.face * f.move.drive;
@@ -607,6 +672,17 @@ function stepPhysics(f, input, events, tick) {
 }
 
 function separateFighters(a, b) {
+  // Never trap dodging, jumping, knocked-down, waking-up, or corner-invulnerable fighters!
+  if (
+    a.state === "Dodge" || b.state === "Dodge" ||
+    a.state === "GetUp" || b.state === "GetUp" ||
+    a.state === "Knockdown" || b.state === "Knockdown" ||
+    a.z > 22 || b.z > 22 ||
+    (a.invul > 0 && (a.x < bounds.minX + 105 || a.x > bounds.maxX - 105)) ||
+    (b.invul > 0 && (b.x < bounds.minX + 105 || b.x > bounds.maxX - 105))
+  ) {
+    return;
+  }
   const boxA = pushbox(a), boxB = pushbox(b);
   if (!intersects(boxA, boxB)) return;
   const sign = b.x >= a.x ? 1 : -1;
@@ -679,13 +755,18 @@ function applyHit(a, b, move, point, game) {
     if (move.lift > 0 && wasAirborne) b.airLaunches++;
     else if (move.lift > 0) b.airLaunches = 1;
 
+    const isAiVsPlayer = b.slot === 0 && a.slot !== 0;
+    const playerAntiGang = isAiVsPlayer && b.hitsTaken >= (combat.playerAntiGangMaxHits ?? 3);
+
     b.knock = Boolean(
       move.down ||
+      playerAntiGang ||
       b.hitsTaken >= combat.maximumChain ||
       b.airLaunches > combat.maximumAirLaunches ||
       b.airHits > combat.maximumAirHits
     );
-    b.stun = b.knock ? 20 : move.stun;
+    const adjustedStun = isAiVsPlayer ? Math.max(9, Math.round((move.stun ?? 16) * 0.72)) : move.stun;
+    b.stun = b.knock ? 18 : adjustedStun;
 
     let hitState = "HitLight";
     if (move.lift > 0 && !wasAirborne) {
@@ -709,7 +790,12 @@ function applyHit(a, b, move, point, game) {
       b.vz = 235;
       b.z = 0.05;
     }
-    if (b.knock) b.invul = 56;
+    if (b.knock) {
+      b.invul = 56;
+      if (playerAntiGang) {
+        repelNearbyOpponents(b, game, 128, 260);
+      }
+    }
   }
 
   if (!block) {
@@ -754,22 +840,33 @@ function applyHit(a, b, move, point, game) {
 function trainingOpponentInput(a, b, tick, mode) {
   if (mode === "boss_hy") {
     b.aiStyle = "boss_hy";
-    return aiCommand(b, a, tick, "hard");
+    return aiCommand(b, a, tick, "hard", true);
+  }
+  if (mode === "cpu") {
+    return aiCommand(b, a, tick, "normal", true);
   }
   if (mode === "dummy") return {x: 0, y: 0, held: {trainingDummy: true}};
   const dx = a.x - b.x, dy = a.y - b.y;
-  const inRange = Math.abs(dx) < 115 && Math.abs(dy) < 24;
+  const absX = Math.abs(dx), absY = Math.abs(dy);
+  const inRange = absX < 115 && absY < 26;
+  const cooling = (b.aiAttackCooldown ?? 0) > 0;
+  const targetCornered = a.x < 138 || a.x > 822;
   const guarding = mode === "guard" ||
-    (mode === "random" && (((Math.imul((tick / 40) | 0, 2654435761) >>> 0) % 11) < 5)) ||
-    (mode === "cpu" && inRange && Boolean(a.move) && tick % 150 < 36);
-  const attack = mode === "attack" || mode === "cpu" || (mode === "counter" && b.counterStrike > 0);
+    (mode === "random" && (((Math.imul((tick / 40) | 0, 2654435761) >>> 0) % 11) < 5));
   if (mode === "guard" || mode === "random" || mode === "counter") {
-    return {x: 0, y: 0, held: {guard: guarding, attack: attack && inRange && tick % 21 < 4}};
+    const canCounter = mode === "counter" && b.counterStrike > 0 && !cooling && inRange && tick % 28 === 0;
+    return {x: 0, y: 0, held: {guard: guarding, attack: canCounter}};
   }
+  // mode === "attack": measured 1.3s intervals and steps back when cooling down near corners
+  const standOff = cooling || targetCornered ? 156 : 96;
+  const retreatDir = dx !== 0 ? -Math.sign(dx) : (a.x < 480 ? 1 : -1);
+  let moveX = 0;
+  if (absX > standOff + 14) moveX = Math.sign(dx);
+  else if ((cooling || targetCornered) && absX < standOff - 22) moveX = retreatDir;
   return {
-    x: Math.abs(dx) > 92 ? Math.sign(dx) : 0,
-    y: Math.abs(dy) > 13 ? Math.sign(dy) : 0,
-    held: {attack: attack && inRange && !guarding && tick % 33 < 5, guard: guarding, run: Math.abs(dx) > 230}
+    x: moveX,
+    y: absY > 15 ? Math.sign(dy) : 0,
+    held: {attack: !cooling && inRange && !guarding && tick % 78 < 4, guard: guarding, run: !cooling && absX > 290}
   };
 }
 
@@ -787,6 +884,7 @@ export class GameLoop {
     );
     this.freeHealth = mode === "training";
     this.freeEnergy = mode === "training";
+    this.aiGlobalAttackCooldown = 0;
     this.events = [];
     this.projectiles = [];
     this.pending = [];
@@ -821,6 +919,7 @@ export class GameLoop {
     this.map = wave.stage;
     this.stageTitle = wave.stageTitle;
     this.isBossStage = Boolean(wave.isBoss);
+    this.aiGlobalAttackCooldown = 18;
     const hero = this.players[0];
     hero.x = 185;
     hero.y = 376;
@@ -841,7 +940,8 @@ export class GameLoop {
         hp: wave.hp,
         speed: wave.speed,
         visualScale: wave.scale,
-        aiStyle: wave.style
+        aiStyle: wave.style,
+        initialAttackCooldown: 26
       }));
     } else {
       const spawnCoords = [[650, 344], [745, 396], [825, 362]];
@@ -853,7 +953,8 @@ export class GameLoop {
           hp: wave.hp,
           speed: wave.speed,
           visualScale: wave.scale,
-          aiStyle: wave.style
+          aiStyle: wave.style,
+          initialAttackCooldown: 24 + i * 24
         }));
       }
       if (wave.subEnemy) {
@@ -864,7 +965,8 @@ export class GameLoop {
           hp: sub.hp,
           speed: sub.speed,
           visualScale: sub.scale,
-          aiStyle: sub.style
+          aiStyle: sub.style,
+          initialAttackCooldown: 24 + wave.count * 24
         }));
       }
     }
@@ -923,21 +1025,38 @@ export class GameLoop {
       return this.events;
     }
 
+    if (this.aiGlobalAttackCooldown > 0) this.aiGlobalAttackCooldown--;
+
     const hero = this.players[0];
+    if (this.mode === "training" && this.freeHealth) {
+      if (this.result !== null) this.result = null;
+      for (let i = 0; i < this.players.length; i++) {
+        const pf = this.players[i];
+        if (pf.hp <= 0) {
+          pf.hp = pf.maxHp;
+          enter(pf, "Idle");
+        }
+      }
+    }
+
     for (let i = 0; i < this.players.length; i++) {
       const f = this.players[i];
       if (f.hp <= 0 && f.state === "Defeat") {
         f.age++;
         continue;
       }
+      if (f !== hero && !f.move && f.aiAttackCooldown > 0) {
+        f.aiAttackCooldown--;
+      }
       const target = this.nearestOpponent(f);
+      const canAiAttack = f.team === hero.team || this.aiGlobalAttackCooldown <= 0;
       const command = f === hero
         ? input
         : !target
           ? neutral
           : this.mode === "training"
             ? (remote ?? trainingOpponentInput(target, f, this.tick, this.opponent))
-            : aiCommand(f, target, this.tick, this.level);
+            : aiCommand(f, target, this.tick, this.level, canAiAttack);
 
       if (f !== hero && target && !f.move && !disabledStates.has(f.state) && f.state !== "Dodge") {
         f.face = Math.sign(target.x - f.x) || f.face;

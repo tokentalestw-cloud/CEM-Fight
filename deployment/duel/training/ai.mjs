@@ -1,90 +1,113 @@
 const settings = {
-  easy: {reaction: 20, skill: false, guard: false, counter: false},
-  normal: {reaction: 13, skill: true, guard: true, counter: false},
-  hard: {reaction: 8, skill: true, guard: true, counter: true}
+  easy: {reaction: 34, skill: false, guard: false, counter: false},
+  normal: {reaction: 24, skill: true, guard: true, counter: false},
+  hard: {reaction: 16, skill: true, guard: true, counter: true}
 };
 
 const emptyPressed = Object.freeze(new Set());
+const wakeOrDownStates = new Set(["Knockdown", "GetUp", "Defeat"]);
 
-export function aiCommand(f, target, tick, level) {
+export function aiCommand(f, target, tick, level, canAttack = true) {
   const style = f.aiStyle ?? "";
-  // Dedicated Chapter 1 Final Boss HY AI: cycles Coin/18650 Battery, Paper Barrage, and CV Charge-Discharge Curve!
-  if (style === "boss_hy") {
-    const x = target.x - f.x;
-    const y = target.y - f.y;
-    const absX = Math.abs(x);
-    const absY = Math.abs(y);
-    const inLane = absY < 54;
-    const overdrive = f.hp < f.maxHp * 0.55;
-    const cadence = overdrive ? 8 : 11;
-    const due = (tick + f.slot * 5) % cadence === 0;
+  const x = target.x - f.x;
+  const laneOffset = ((f.slot ?? 1) % 3 - 1) * 22;
+  const targetY = Math.max(294, Math.min(456, target.y + (canAttack && (f.aiAttackCooldown ?? 0) <= 0 ? 0 : laneOffset)));
+  const y = targetY - f.y;
+  const absX = Math.abs(x);
+  const absY = Math.abs(target.y - f.y);
+  const targetCornered = target.x < 138 || target.x > 822;
+  const targetRecovering = wakeOrDownStates.has(target.state) || (target.invul ?? 0) > 4;
+  const attackReady = canAttack && (f.aiAttackCooldown ?? 0) <= 0 && !targetRecovering;
+  // Direction away from the player toward open center stage (prevents corner body-blocking!)
+  const retreatDir = x !== 0 ? -Math.sign(x) : (target.x < 480 ? 1 : -1);
 
-    if (due && absX < 145 && inLane && target.move && target.age < target.move.activeEnd) {
-      if (tick % 3 === 0) {
-        return {x: -Math.sign(x || 1), y: 0, held: {run: false}, pressed: new Set(["dash"])};
+  // Dedicated Chapter 1 Final Boss HY AI: cycles Coin/18650 Battery, Paper Barrage, and CV Charge-Discharge Curve with fair punish windows!
+  if (style === "boss_hy") {
+    const inLane = absY < 54;
+    const overdrive = f.hp < f.maxHp * 0.45;
+    const cadence = overdrive ? 15 : 20;
+    const due = (tick + f.slot * 7) % cadence === 0;
+
+    if (due && absX < 135 && inLane && target.move && target.age < target.move.activeEnd) {
+      if (tick % 4 === 0) {
+        return {x: retreatDir, y: 0, held: {run: false}, pressed: new Set(["dash"])};
       }
       f.aiGuardUntil = tick + 14;
     }
     const guarding = f.aiGuardUntil > tick;
     let action = null;
-    if (due && !guarding) {
+    if (due && !guarding && attackReady) {
       if (inLane && absX < 235 && f.cooldown.awaken === 0 && f.energy >= 48) {
         action = "awaken"; // 畫 CV 充放電曲線攻擊
       } else if (inLane && absX > 95 && absX < 410 && f.cooldown.skill1 === 0 && f.energy >= 24) {
         action = "skill1"; // Coin Cell + 18650 Cell 電池攻擊
       } else if (inLane && absX < 390 && f.cooldown.skill2 === 0 && f.energy >= 28) {
         action = "skill2"; // 丟論文攻擊
-      } else if (absX < 138 && absY < 42) {
-        action = tick % 4 === 0 ? "heavy" : "attack";
+      } else if (absX < 134 && absY < 42) {
+        action = tick % 5 === 0 ? "heavy" : "attack";
       }
     }
-    const idealDist = (f.cooldown.skill1 === 0 || f.cooldown.skill2 === 0) ? 195 : 108;
-    const moveX = absX > idealDist + 28 ? Math.sign(x) : (absX < 72 && !action ? -Math.sign(x || 1) : 0);
+    const standOff = !attackReady
+      ? (targetCornered ? 195 : 165)
+      : ((f.cooldown.skill1 === 0 || f.cooldown.skill2 === 0) ? 190 : 108);
+    let moveX = 0;
+    if (absX > standOff + 26) {
+      moveX = Math.sign(x);
+    } else if (!action && (absX < (targetCornered || !attackReady ? standOff - 24 : 78))) {
+      moveX = retreatDir;
+    }
     return {
       x: moveX,
-      y: absY > 16 ? Math.sign(y) : 0,
-      held: {guard: guarding, run: absX > 250},
+      y: Math.abs(y) > 16 ? Math.sign(y) : 0,
+      held: {guard: guarding, run: attackReady && absX > 310},
       pressed: action ? new Set([action]) : emptyPressed
     };
   }
 
   const rule = settings[level] ?? settings.easy;
-  const x = target.x - f.x;
-  const y = target.y - f.y;
-  const absX = Math.abs(x);
-  const absY = Math.abs(y);
-  const close = absX < 130 && absY < 39;
-  const near = absX < 198 && absY < 56;
-  const due = (tick + f.slot * 7) % rule.reaction === 0;
+  const close = absX < 126 && absY < 38;
+  const near = absX < 194 && absY < 54;
+  const due = (tick + f.slot * 11) % rule.reaction === 0;
 
   const defense = rule.guard && Boolean(f.aiGuardUntil > tick);
   if (due && near && rule.guard && target.move && target.age >= rule.reaction / 2 && target.age < target.move.activeEnd) {
-    f.aiGuardUntil = tick + (style === "vanguard" ? 24 : 16);
-    if (rule.counter && close && tick % 3 === 0) {
-      return {x: Math.sign(x), y: -Math.sign(y || 1), held: {run: false}, pressed: new Set(["dash"])};
+    f.aiGuardUntil = tick + (style === "vanguard" ? 20 : 14);
+    if (rule.counter && close && tick % 5 === 0 && !targetCornered) {
+      return {x: retreatDir, y: -Math.sign(y || 1), held: {run: false}, pressed: new Set(["dash"])};
     }
   }
 
   let action = null;
-  if (due && !defense) {
-    if (style === "acrobat" && near && f.z === 0 && tick % 5 === 0) {
+  if (due && !defense && attackReady) {
+    if (style === "acrobat" && near && f.z === 0 && tick % 7 === 0) {
       action = close ? "attack" : "jump";
-    } else if (style === "memory" && absX > 110 && absX < 280 && absY < 44 && f.cooldown.skill1 === 0 && f.energy >= 28 && rule.skill) {
+    } else if (style === "memory" && absX > 115 && absX < 280 && absY < 44 && f.cooldown.skill1 === 0 && f.energy >= 28 && rule.skill) {
       action = "skill1";
-    } else if (rule.skill && near && f.cooldown.skill2 === 0 && f.energy >= 35 && (target.z > 20 || tick % 3 === 0)) {
+    } else if (rule.skill && near && f.cooldown.skill2 === 0 && f.energy >= 35 && (target.z > 24 || tick % 4 === 0)) {
       action = "skill2";
     } else if (rule.skill && near && f.cooldown.skill1 === 0 && f.energy >= 29 && (!close || rule.counter)) {
       action = "skill1";
     } else if (close) {
-      action = (style === "vanguard" && tick % 4 === 0) ? "heavy" : "attack";
+      action = (style === "vanguard" && tick % 5 === 0) ? "heavy" : "attack";
     }
   }
 
-  const desiredRange = style === "memory" ? 132 : 88;
+  // While cooling down or when player is cornered/recovering, keep breathing distance and back off from walls!
+  const desiredRange = !attackReady
+    ? (targetCornered ? 182 : 148 + ((f.slot ?? 1) % 2) * 22)
+    : (style === "memory" ? 138 : 96);
+
+  let moveX = 0;
+  if (absX > desiredRange + 16) {
+    moveX = Math.sign(x);
+  } else if (!action && (!attackReady || targetCornered || targetRecovering) && absX < desiredRange - 22) {
+    moveX = retreatDir;
+  }
+
   return {
-    x: absX > desiredRange ? Math.sign(x) : 0,
-    y: absY > 18 ? Math.sign(y) : 0,
-    held: {guard: defense, run: absX > (style === "blade" || style === "acrobat" ? 175 : 225)},
+    x: moveX,
+    y: Math.abs(y) > 18 ? Math.sign(y) : 0,
+    held: {guard: defense, run: attackReady && absX > 305},
     pressed: action ? new Set([action]) : emptyPressed
   };
 }

@@ -1,4 +1,4 @@
-// Combat Engine 3.0 — WebGL Arbitrary-Quad Atlas SpriteBatch (zero per-frame allocations)
+// Combat Engine 3.0 — WebGL Arbitrary-Quad Direct-Atlas SpriteBatch (zero per-frame allocations)
 const vertex = `
 attribute vec2 position;
 attribute vec2 uv;
@@ -30,6 +30,7 @@ void main(){
 
 const MAX_QUADS_PER_FLUSH = 192;
 const FLOATS_PER_VERT = 9; // x, y, u, v, opacity, flash, r, g, b
+const MAX_CACHED_TEXTURES = 24;
 
 export class SpriteBatch {
   constructor(canvas, {force = false} = {}) {
@@ -68,7 +69,7 @@ export class SpriteBatch {
     gl.deleteShader(frag);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
 
-    this.size = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    this.maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
     this.buffer = gl.createBuffer();
     this.program = program;
     this.posLoc = gl.getAttribLocation(program, "position");
@@ -77,8 +78,8 @@ export class SpriteBatch {
     this.tintLoc = gl.getAttribLocation(program, "tint");
     this.viewport = gl.getUniformLocation(program, "viewport");
     this.geometry = new Float32Array(MAX_QUADS_PER_FLUSH * 6 * FLOATS_PER_VERT);
-    this.pages = [];
-    this.entries = new WeakMap();
+    this.textures = [];
+    this.entries = new Map();
     this.ready = true;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.enable(gl.BLEND);
@@ -87,52 +88,66 @@ export class SpriteBatch {
 
   clearAtlas() {
     if (!this.ready) return;
-    for (const page of this.pages) this.gl.deleteTexture(page.texture);
-    this.pages.length = 0;
-    this.entries = new WeakMap();
+    if (this.textures.length <= MAX_CACHED_TEXTURES) return;
+    while (this.textures.length > 10) {
+      const oldest = this.textures.shift();
+      this.gl.deleteTexture(oldest.texture);
+      this.entries.delete(oldest.image);
+    }
   }
 
   entry(image) {
+    if (!image?.complete || !image.naturalWidth || !image.naturalHeight) return null;
     let result = this.entries.get(image);
     if (result) return result;
+
     const gl = this.gl;
-    const w = image.naturalWidth, h = image.naturalHeight, size = this.size;
-    if (!w || !h || w + 2 > size || h + 2 > size) return null;
-    for (let i = 0; i <= this.pages.length; i++) {
-      let page = this.pages[i];
-      if (!page) {
-        if (i === 8) return null;
-        const texture = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        page = {texture, x: 1, y: 1, row: 0};
-        this.pages.push(page);
-      }
-      if (page.x + w + 1 > size) {
-        page.x = 1;
-        page.y += page.row;
-        page.row = 0;
-      }
-      if (page.y + h + 1 > size) continue;
-      const {x, y, texture} = page;
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      page.x += w + 2;
-      page.row = Math.max(page.row, h + 2);
-      result = {texture, baseX: x, baseY: y, w, h, size};
-      this.entries.set(image, result);
-      return result;
+    const w = image.naturalWidth;
+    const h = image.naturalHeight;
+    if (w > this.maxTexSize || h > this.maxTexSize) return null;
+
+    if (this.textures.length >= MAX_CACHED_TEXTURES) {
+      const oldest = this.textures.shift();
+      gl.deleteTexture(oldest.texture);
+      this.entries.delete(oldest.image);
     }
-    return null;
+
+    // Drain any prior GL error before uploading direct NPOT texture
+    while (gl.getError() !== gl.NO_ERROR) { /* drain */ }
+
+    const texture = gl.createTexture();
+    if (!texture) return null;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    } catch {
+      gl.deleteTexture(texture);
+      this.ready = false;
+      return null;
+    }
+    if (gl.getError() !== gl.NO_ERROR) {
+      gl.deleteTexture(texture);
+      this.ready = false;
+      return null;
+    }
+
+    result = {image, texture, w, h, invW: 1 / w, invH: 1 / h};
+    this.textures.push(result);
+    this.entries.set(image, result);
+    return result;
   }
 
   draw(commands) {
     if (!this.ready) return false;
     const gl = this.gl, canvas = this.canvas;
+    if (gl.isContextLost()) {
+      this.ready = false;
+      return false;
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -187,15 +202,14 @@ export class SpriteBatch {
       currentTex = e.texture;
 
       const sr = c.srcRect;
-      const sx = sr ? e.baseX + sr.x : e.baseX;
-      const sy = sr ? e.baseY + sr.y : e.baseY;
+      const sx = sr ? sr.x : 0;
+      const sy = sr ? sr.y : 0;
       const sw = sr ? sr.w : e.w;
       const sh = sr ? sr.h : e.h;
-      const inv = 1 / e.size;
-      const u0 = (sx + 0.5) * inv;
-      const u1 = (sx + sw - 0.5) * inv;
-      const v0 = (sy + 0.5) * inv;
-      const v1 = (sy + sh - 0.5) * inv;
+      const u0 = (sx + 0.5) * e.invW;
+      const u1 = (sx + sw - 0.5) * e.invW;
+      const v0 = (sy + 0.5) * e.invH;
+      const v1 = (sy + sh - 0.5) * e.invH;
 
       const op = c.opacity ?? 1;
       const fl = c.flash ?? 0;

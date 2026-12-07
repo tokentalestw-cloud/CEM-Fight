@@ -255,33 +255,33 @@ profiles.hy = {
 export const soloWaveRoster = [
   {
     stage: "lawn", stageTitle: "清華大草坪", enemyId: "squirrel", baseId: "wei",
-    name: "靈尾松鼠精", count: 3, hp: 230, speed: 248, scale: 0.88,
+    name: "靈尾松鼠精", count: 3, hp: 230, speed: 172, scale: 0.88,
     art: "enemy-squirrel.png", color: "#4fe3d2", style: "acrobat"
   },
   {
     stage: "cafeteria", stageTitle: "清華小吃部", enemyId: "chef", baseId: "fu",
-    name: "食神鐵鍋主廚", count: 3, hp: 290, speed: 204, scale: 1.02,
+    name: "食神鐵鍋主廚", count: 3, hp: 290, speed: 150, scale: 1.02,
     art: "enemy-chef.png", color: "#ff8c42", style: "brawler"
   },
   {
     stage: "library", stageTitle: "清華圖書館", enemyId: "scholar", baseId: "min",
-    name: "古籍靈墨術士", count: 3, hp: 275, speed: 200, scale: 0.96,
+    name: "古籍靈墨術士", count: 3, hp: 275, speed: 146, scale: 0.96,
     art: "enemy-scholar.png", color: "#6ad8ff", style: "memory"
   },
   {
     stage: "plum", stageTitle: "清大梅園", enemyId: "swordsman", baseId: "xiang",
-    name: "寒梅孤影劍客", count: 3, hp: 320, speed: 252, scale: 1.00,
+    name: "寒梅孤影劍客", count: 3, hp: 320, speed: 178, scale: 1.00,
     art: "enemy-swordsman.png", color: "#9ec9ff", style: "blade"
   },
   {
     stage: "materials", stageTitle: "清大材料館前", enemyId: "golem", baseId: "sheng",
-    name: "晶相岩脈巨靈", count: 2, hp: 390, speed: 176, scale: 1.10,
+    name: "晶相岩脈巨靈", count: 2, hp: 390, speed: 134, scale: 1.10,
     art: "enemy-golem.png", color: "#c59cff", style: "vanguard",
-    subEnemy: {baseId: "qi", name: "赤曜靈羽炎凰", hp: 340, speed: 232, scale: 1.04, art: "enemy-phoenix.png", style: "crystal"}
+    subEnemy: {baseId: "qi", name: "赤曜靈羽炎凰", hp: 340, speed: 168, scale: 1.04, art: "enemy-phoenix.png", style: "crystal"}
   },
   {
     stage: "delta", stageTitle: "第一章最終戰 · 台達館前", enemyId: "hy", baseId: "hy",
-    name: "第一章最終 Boss · HY", count: 1, hp: 980, speed: 234, scale: 1.05,
+    name: "第一章最終 Boss · HY", count: 1, hp: 980, speed: 184, scale: 1.05,
     art: null, color: "#4be8ff", style: "boss_hy", isBoss: true
   }
 ];

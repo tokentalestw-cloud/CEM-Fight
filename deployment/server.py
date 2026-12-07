@@ -152,8 +152,8 @@ class Room:
             row = i // 2
             enemy.x = min(875.0, 610.0 + col * 120.0 + row * 38.0)
             enemy.y = min(GROUND_MAX_Y - 8, max(GROUND_MIN_Y + 8, 348.0 + (i * 34) % 110))
-            enemy.next_attack = now + 1.4 + i * 0.45
-            enemy.special_cd = now + 2.6 + i * 0.7
+            enemy.next_attack = now + 2.2 + i * 0.8
+            enemy.special_cd = now + 3.6 + i * 0.9
             enemies.append(enemy)
         self.players[1:] = enemies
         self.deadline = now + 150
@@ -191,6 +191,16 @@ class Room:
                 opp.hitstun_until = max(opp.hitstun_until, now + (0.34 if heavy else 0.20))
                 opp.telegraph_until = 0.0
                 opp.pending_special = None
+        if self.solo and opp is self.players[0] and attacker is not opp and not guarded:
+            if now > getattr(opp, "gang_until", 0.0):
+                opp.gang_hits = 0
+            opp.gang_hits = getattr(opp, "gang_hits", 0) + 1
+            opp.gang_until = now + 2.4
+            opp.hitstun_until = min(opp.hitstun_until, now + 0.16)
+            if opp.gang_hits >= 3:
+                opp.gang_hits = 0
+                opp.jump_evade_until = max(opp.jump_evade_until, now + 0.9)
+                opp.hitstun_until = 0.0
         if attacker.socket is not None:
             attacker.combo = (attacker.combo + 1) if now < attacker.combo_until else 1
             attacker.combo_until = now + 2.4
@@ -206,6 +216,36 @@ class Room:
             dir=push_dir,
         ))
         return True
+
+    def _step_enemy_ai_paced(self, enemy, idx, player, now):
+        """Run enemy AI with a room-wide single-attacker token, slower cadence and wall stand-off."""
+        blocked = now < getattr(self, "enemy_token_until", 0.0)
+        sc, na = enemy.special_cd, enemy.next_attack
+        if blocked:
+            enemy.special_cd = enemy.next_attack = 1e18
+        self._step_enemy_ai(enemy, idx, player, now)
+        if blocked:
+            if enemy.special_cd == 1e18:
+                enemy.special_cd = sc
+            if enemy.next_attack == 1e18:
+                enemy.next_attack = na
+            enemy.attack = False
+            dx = player.x - enemy.x
+            near_wall = player.x < ARENA_MIN_X + 110 or player.x > ARENA_MAX_X - 110
+            if abs(dx) < (170 if near_wall else 125) and not enemy.pending_special:
+                enemy.dx = -math.copysign(1.0, dx)
+            return
+        started = False
+        if enemy.special_cd != sc:
+            enemy.special_cd = now + (enemy.special_cd - now) * 1.35
+            started = True
+        if enemy.next_attack != na:
+            enemy.next_attack = now + (enemy.next_attack - now) * 1.3
+            started = True
+        if enemy.attack and now >= enemy.next_attack - 1e-6:
+            started = True
+        if started:
+            self.enemy_token_until = now + 0.85
 
     def _step_enemy_ai(self, enemy, idx, player, now):
         kind = enemy.character
@@ -374,7 +414,7 @@ class Room:
                     enemy.dx = enemy.dy = 0.0
                     enemy.attack = enemy.guard = False
                     continue
-                self._step_enemy_ai(enemy, idx, player, now)
+                self._step_enemy_ai_paced(enemy, idx, player, now)
 
         # Movement, velocity physics, jump, dash, energy regen
         for fighter in self.players:
@@ -524,7 +564,7 @@ class Room:
             if fighter.attack and now >= fighter.next_attack:
                 is_enemy = fighter.socket is None
                 air_atk = not is_enemy and fighter.z > 24
-                fighter.next_attack = now + (1.48 if is_enemy else 0.34)
+                fighter.next_attack = now + (2.1 if is_enemy else 0.34)
                 fighter.action_until = now + 0.22
                 fighter.active_skill = None
                 if not is_enemy:
@@ -744,8 +784,20 @@ async def socket_handler(request):
     return ws
 
 
+@web.middleware
+async def no_stale_code(request, handler):
+    """Always revalidate code/pages so mismatched cached ES modules can't hide sprites."""
+    resp = await handler(request)
+    try:
+        if request.path.endswith((".html", ".js", ".mjs", ".css", ".json")) or request.path.endswith("/"):
+            resp.headers["Cache-Control"] = "no-cache"
+    except Exception:
+        pass
+    return resp
+
+
 def application():
-    app = web.Application()
+    app = web.Application(middlewares=[no_stale_code])
     app.cleanup_ctx.append(engine)
 
     async def health(_):

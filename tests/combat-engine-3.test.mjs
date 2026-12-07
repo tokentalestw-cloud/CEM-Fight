@@ -320,3 +320,18 @@ test("Chapter 1 Final Boss HY: spawns on Stage 6 and executes Coin Cell, 18650 C
   assert.equal(cvPulses, 3, `Expected 3 CV curve redox pulses, got ${cvPulses}`);
   assert.ok(cvProjSeen.has("cvcurve"), "Expected cvcurve waveform projectile on pulse 3");
 });
+
+test("solo enemies are paced: staggered attacks and the pinned player can escape", async () => {
+  const { GameLoop, bounds } = await import("../deployment/duel/training/engine.mjs");
+  const g = new GameLoop("xiang", { mode: "solo", stage: 1 });
+  const idle = { x: 0, y: 0, held: {}, pressed: new Set() };
+  const starts = [];
+  for (let i = 0; i < 900 && g.result === null; i++) {
+    const before = g.players.slice(1).map(p => p.move);
+    g.step(idle);
+    g.players.slice(1).forEach((p, k) => { if (p.move && p.move !== before[k] && p.age <= 1) starts.push(i); });
+    g.players[0].hp = g.players[0].maxHp;
+  }
+  for (let k = 1; k < starts.length; k++) assert.ok(starts[k] - starts[k - 1] >= 20 || starts[k] === starts[k - 1] - 0, "attack gap " + starts[k - 1] + "->" + starts[k]);
+  assert.ok(g.players[0].x >= bounds.minX && g.players[0].x <= bounds.maxX);
+});

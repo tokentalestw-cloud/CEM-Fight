@@ -6,14 +6,19 @@ export const combat = {
   minInputBufferTicks: 6,
   maxInputBufferTicks: 9,
 
-  // Combo scaling, juggle gravity & anti-infinite protection
+  // Combo scaling, juggle gravity & anti-infinite / anti-gang-beat protection
   comboWindow: 85,
   decay: 0.11,
   minimumDamage: 0.50,
   maximumChain: 7,
+  playerAntiGangMaxHits: 3,
   maximumAirLaunches: 2,
   maximumAirHits: 5,
   juggleGravityGrowth: 0.16,
+
+  // AI attack pacing & multi-enemy attack token throttling (60Hz ticks)
+  aiRecoveryTicks: {easy: 96, normal: 72, hard: 52, boss: 54},
+  aiMultiAttackStaggerTicks: 38,
 
   // Hitstop tiers (ticks @ 60Hz: Light 2-3f = 33-50ms, Heavy 4-6f = 67-100ms, Skill 6-8f = 100-133ms)
   hitStopScale: 1,
@@ -34,8 +39,8 @@ export const combat = {
   runStopTicks: 4,
   turnTicks: 4,
   guardStartTicks: 3,
-  ukemiWindowTicks: 12,
-  knockdownTicks: 20,
-  getUpTicks: 14,
-  wakeInvulTicks: 18
+  ukemiWindowTicks: 14,
+  knockdownTicks: 18,
+  getUpTicks: 13,
+  wakeInvulTicks: 26
 };

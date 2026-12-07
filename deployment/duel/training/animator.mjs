@@ -58,6 +58,26 @@ function emptyPose() {
   return {upper_body: 0, head: 0, front_leg: 0, back_leg: 0, pelvisX: 0, pelvisY: 0};
 }
 
+function waitForImage(img) {
+  if (!img || (img.complete && img.naturalWidth > 0)) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => {
+      img.removeEventListener("load", onLoad);
+      img.removeEventListener("error", onError);
+      if (img.naturalWidth > 0 && typeof img.decode === "function") {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+    const onLoad = () => done();
+    const onError = () => done();
+    img.addEventListener("load", onLoad);
+    img.addEventListener("error", onError);
+    if (img.complete) done();
+  });
+}
+
 export class AnimationController {
   constructor(id, enemyArtUrl = null) {
     this.id = id;
@@ -66,19 +86,16 @@ export class AnimationController {
     this.atlasImage = makeImage("/duel/art/" + this.atlas.image);
     this.idle = this.atlasImage; // Backward-compat handle for readiness check
     this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
+    this.fallbackIdle = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_idle.png");
+    this.fallbackAction = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_action.png");
     this.slotStates = new Map();
   }
 
   preload() {
     const imgs = [this.atlasImage];
     if (this.enemyImage) imgs.push(this.enemyImage);
-    return Promise.all(imgs.map(img => {
-      if (img.complete && img.naturalWidth) return Promise.resolve();
-      if (typeof img.decode === "function") return img.decode().catch(() => {});
-      return new Promise(res => {
-        img.onload = img.onerror = () => res();
-      });
-    }));
+    if (this.fallbackIdle) imgs.push(this.fallbackIdle);
+    return Promise.all(imgs.map(waitForImage));
   }
 
   static async loadExternalDescriptor(id) {
@@ -296,11 +313,36 @@ export class AnimationController {
       return {pose: "enemy", mode: "frames", frameIndex: 0, frameCount: 1};
     }
 
-    const img = this.atlasImage;
-    if (!img.complete || !img.naturalWidth) return null;
-
     const info = this.resolve(f, dtSeconds, tick);
     const stature = this.stature(f);
+    const img = this.atlasImage;
+    if (!img.complete || !img.naturalWidth) {
+      const useAction = Boolean(f.move) && info.stage === "active";
+      const fb = (useAction && this.fallbackAction?.complete && this.fallbackAction.naturalWidth)
+        ? this.fallbackAction
+        : (this.fallbackIdle?.complete && this.fallbackIdle.naturalWidth ? this.fallbackIdle : null);
+      if (!fb) return null;
+      const baseFr = (useAction ? this.atlas.frames.action_main : this.atlas.frames.idle_0) ?? this.atlas.frames.idle_0;
+      const worldH = (baseFr?.worldH ?? 166) * stature;
+      const worldW = (fb.naturalWidth / Math.max(1, fb.naturalHeight)) * worldH;
+      const pivX = baseFr?.pivot?.[0] ?? 0.46;
+      const pivY = baseFr?.pivot?.[1] ?? 0.99;
+      const left = x - f.face * worldW * pivX;
+      const right = left + f.face * worldW;
+      const bottom = y - z + worldH * (1 - pivY);
+      const top = bottom - worldH;
+      const sx0 = left * scale + matrix.e, sx1 = right * scale + matrix.e;
+      const sy0 = top * scale + matrix.f, sy1 = bottom * scale + matrix.f;
+      outCommands.push({
+        image: fb,
+        srcRect: null,
+        quad: [sx0, sy0, sx1, sy0, sx0, sy1, sx1, sy1],
+        opacity,
+        flash,
+        tint
+      });
+      return info;
+    }
 
     if (info.mode === "skeletal" && this.atlas.parts?.upper_body) {
       const pose = this.slotState(f.slot ?? 0).currentPose;
