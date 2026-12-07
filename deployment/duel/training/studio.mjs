@@ -263,12 +263,13 @@ if (alphaMode) {
     if (!started || loading || game.result !== null) return;
     paused = true;
     $("pause").blur();
-    document.querySelector(".lab-settings").open = true;
+    document.body.classList.add("alpha-paused");
     panel("已暫停", {resume: true, exit: true});
   };
   $("resume").onclick = () => {
     $("resume").blur();
     paused = false;
+    document.body.classList.remove("alpha-paused");
     document.querySelector(".lab-settings").open = false;
     panel("");
   };
@@ -276,6 +277,7 @@ if (alphaMode) {
   $("exit-match").onclick = () => {
     stamp++; started = false; paused = false;
     $("battle").hidden = true; $("pause").hidden = true;
+    document.body.classList.remove("alpha-paused");
     document.querySelector(".lab-settings").open = false;
     document.body.classList.remove("alpha-live");
     $("alpha-setup").hidden = false;

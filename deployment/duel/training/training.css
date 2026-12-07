@@ -135,3 +135,4 @@ html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;bac
 .training .actions{right:1.5%;bottom:max(3%,env(safe-area-inset-bottom));gap:8px}
 .training .actions button{width:clamp(46px,12dvh,70px)}
 .training .actions .primary-attack{width:clamp(62px,16dvh,92px)}
+.alpha-live.alpha-paused .lab-settings{display:block}

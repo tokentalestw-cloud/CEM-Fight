@@ -25,7 +25,7 @@ const shot=(page,name)=>output&&page.screenshot({path:output+"/CEM-Fight-Alpha-"
    await page.locator('[data-id="xiang"]').click();
    if(width===844) await shot(page,"Roster");
    await page.locator("#select-map").click();
-   await page.locator('[data-map="rift"]').click();
+   await page.locator('[data-map="lawn"]').click();
    await page.locator("#match-panel").waitFor({state:"hidden"});
    const positions=await page.locator("#touch button").evaluateAll(nodes=>nodes.map(e=>{
     const r=e.getBoundingClientRect();
