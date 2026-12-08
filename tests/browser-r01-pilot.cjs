@@ -1,7 +1,16 @@
 const assert=require("node:assert/strict");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const character=process.env.CEM_PILOT_CHARACTER||"fu";
-const config=({fu:["r01","橘黑戰鬥服","fu-field","fu-rescue"],sheng:["r02","軍綠重盾","sheng-field","sheng-alt"],qi:["r04","紫金陣法服","qi-field","qi-alt"]})[character];
+const config=({
+ fu:["r01","橘黑戰鬥服","fu-field","fu-rescue"],
+ sheng:["r02","軍綠重盾","sheng-field","sheng-alt"],
+ qi:["r04","紫金陣法服","qi-field","qi-alt"],
+ xuan:["r05","核准造型","xuan-field","xuan-alt"],
+ chi:["r06","核准造型","chi-field","chi-alt"],
+ min:["r07","核准造型","min-field","min-alt"],
+ wei:["r08","核准造型","wei-field","wei-alt"],
+ yun:["r09","核准造型","yun-field","yun-alt"]
+})[character];
 const [code,firstLabel,firstSkin,secondSkin]=config;
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 (async()=>{

@@ -88,7 +88,11 @@ export class CameraController {
     for (const layer of [this.gpuCanvas, this.overlay]) layer.setAttribute("aria-hidden", "true");
     canvas.after(this.gpuCanvas, this.overlay);
 
-    const renderer = new URLSearchParams(location.search).get("renderer");
+    const params=new URLSearchParams(location.search);
+    const renderer=params.get("renderer");
+    if(params.get("staticBackground")==="1"){
+      this.staticBackground=document.createElement("canvas");
+    }
     this.gpu = renderer === "canvas2d" ? null : new SpriteBatch(this.gpuCanvas, {force: renderer === "webgl"});
     this.resolutionScale = 1;
     this.frameBudget = 0;
@@ -273,17 +277,23 @@ export class CameraController {
     const back = this.background(game.map);
     if (back?.complete && back.naturalWidth) {
       const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
+      const fitted=[(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,
+        back.naturalWidth*cover,back.naturalHeight*cover];
+      const layer=this.staticBackground;
       ctx.save();
       ctx.resetTransform();
-      ctx.drawImage(
-        back,
-        (w - back.naturalWidth * cover) * 0.5,
-        (h - back.naturalHeight * cover) * 0.5,
-        back.naturalWidth * cover,
-        back.naturalHeight * cover
-      );
+      if(layer){
+        if(layer.width!==w||layer.height!==h||this.staticBackgroundImage!==back){
+          layer.width=w;
+          layer.height=h;
+          layer.getContext("2d").drawImage(back,...fitted);
+          this.staticBackgroundImage=back;
+        }
+        // Keep the photograph in the same blend target as screen-mode ambient lighting.
+        ctx.drawImage(layer,0,0);
+      }else ctx.drawImage(back,...fitted);
       ctx.restore();
-    }
+    }else this.staticBackgroundImage=null;
 
     const matrix = ctx.getTransform();
     effects.drawCinematicBackdrop(ctx,w,h,matrix);
