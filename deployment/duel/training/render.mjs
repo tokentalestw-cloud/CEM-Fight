@@ -630,48 +630,45 @@ export class CameraController {
       this._drawFighterCard(ctx, a, 24, 248, delta, `${profiles[a.id].name} · 你`);
       const leadEnemy = game.isBossStage ? game.players[1] : aliveEnemies[0] ?? game.players[1];
 
-      // Chapter 2 Wave Counter (Stages 2-1 to 2-5)
+      // Chapter 2 Wave Counter (Stages 2-1 to 2-5) — positioned cleanly below top room bar
       if (game.chapter === 2 && !game.isBossStage && game.soloWaveCount > 1) {
         ctx.fillStyle = "rgba(6, 18, 34, 0.86)";
-        ctx.fillRect(352, 9, 256, 30);
+        ctx.fillRect(352, 44, 256, 26);
         ctx.strokeStyle = "rgba(116, 224, 255, 0.55)";
         ctx.lineWidth = 1.2;
-        ctx.strokeRect(352, 9, 256, 30);
+        ctx.strokeRect(352, 44, 256, 26);
         ctx.fillStyle = "#c8f2ff";
         ctx.textAlign = "center";
-        ctx.font = "800 13px system-ui";
-        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, 29);
+        ctx.font = "800 12px system-ui";
+        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, 61);
         ctx.textAlign = "start";
       }
 
-      // Chapter 2 Final Boss Zephyr-X Dedicated 3-Phase Boss Bar
+      // Chapter 2 Final Boss Zephyr-X Dedicated Wide 3-Phase Boss Bar (zero overlap with top room bar)
       if (game.chapter === 2 && game.isBossStage && leadEnemy) {
         const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
         const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
-        const bx = 330, by = 10, bw = 590, bh = 58;
-        ctx.fillStyle = "rgba(12, 8, 24, 0.9)";
+        const bx = 180, by = 74, bw = 600, bh = 48;
+        ctx.fillStyle = "rgba(12, 8, 24, 0.88)";
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = game.bossPhase === 3 ? "#ff5c93" : game.bossPhase === 2 ? "#66f2ff" : "#e6c367";
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, bh);
         ctx.fillStyle = "#fff4d1";
-        ctx.font = "800 14px system-ui";
-        ctx.fillText(`★ ${CH2_BOSS_ZEPHYR_X.name}`, bx + 12, by + 20);
+        ctx.font = "800 13px system-ui";
+        ctx.fillText(`★ ${CH2_BOSS_ZEPHYR_X.name}`, bx + 12, by + 17);
         ctx.fillStyle = game.bossPhase === 3 ? "#ff8cb8" : game.bossPhase === 2 ? "#7ef4ff" : "#ffd980";
         ctx.font = "700 12px system-ui";
         ctx.textAlign = "right";
-        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}`, bx + bw - 12, by + 20);
+        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17);
         ctx.textAlign = "start";
         const pct = (leadEnemy.hp / Math.max(1, leadEnemy.maxHp)) * 100;
         const barColor = game.bossPhase === 3 ? "#ff4d7d" : game.bossPhase === 2 ? "#47e3ff" : "#f5ba42";
-        drawBevelBar(ctx, bx + 12, by + 30, pct, barColor, bw - 30, 14);
+        drawBevelBar(ctx, bx + 12, by + 25, pct, barColor, bw - 30, 14);
         // 70% and 30% Phase threshold ticks
-        ctx.fillStyle = "rgba(255,255,255,0.85)";
-        ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 28, 2, 18);
-        ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 28, 2, 18);
-        ctx.fillStyle = "#e6eef8";
-        ctx.font = "700 11px monospace";
-        ctx.fillText(`HP ${Math.ceil(leadEnemy.hp)} / ${leadEnemy.maxHp}`, bx + 14, by + 54);
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 23, 2, 18);
+        ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 23, 2, 18);
 
         if (game.bossIntroTicks > 0) {
           ctx.fillStyle = "rgba(8, 6, 18, 0.76)";
