@@ -1,0 +1,5 @@
+{
+  "skin": ["original", "campus", "adventure"],
+  "weapon": ["energy", "iron"],
+  "accessory": ["default", "pin"]
+}

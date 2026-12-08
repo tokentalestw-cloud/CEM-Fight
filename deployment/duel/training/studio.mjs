@@ -312,7 +312,8 @@ if(rigSandbox){
   import("../rig-review/sandbox.mjs").then(({setupSandbox})=>setupSandbox({
     camera,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
     controls:{toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),
-      scenario:$("rig-scenario"),apply:$("rig-apply"),opponent:$("opponent"),health:$("health")}
+      scenario:$("rig-scenario"),apply:$("rig-apply"),opponent:$("opponent"),health:$("health"),
+      wardrobe:{skin:$("rig-skin"),weapon:$("rig-weapon"),accessory:$("rig-accessory"),status:$("rig-skin-status")}}
   })).then(update=>{updateRig=update;}).catch(()=>{$("rig-status").textContent="原型載入失敗，使用原版";});
 }
 

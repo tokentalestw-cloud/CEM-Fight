@@ -1,0 +1,27 @@
+{
+  "id": "pin",
+  "label": "研究員徽章｜原型",
+  "kind": "accessory",
+  "prototype": true,
+  "sources": {
+    "sheet": "r03-skins/r03-pin.png"
+  },
+  "layers": [
+    {
+      "id": "pin",
+      "slot": "torso",
+      "source": "sheet",
+      "crop": [
+        2,
+        2,
+        31,
+        32
+      ],
+      "pivot": [
+        -21,
+        115
+      ],
+      "order": 135
+    }
+  ]
+}

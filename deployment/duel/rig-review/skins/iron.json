@@ -1,0 +1,27 @@
+{
+  "id": "iron",
+  "label": "鐵製長劍｜原型",
+  "kind": "weapon",
+  "prototype": true,
+  "sources": {
+    "sheet": "r03-skins/r03-iron.png"
+  },
+  "layers": [
+    {
+      "id": "ironSword",
+      "slot": "blade",
+      "source": "sheet",
+      "crop": [
+        2,
+        2,
+        236,
+        45
+      ],
+      "pivot": [
+        35,
+        23
+      ],
+      "order": 120
+    }
+  ]
+}

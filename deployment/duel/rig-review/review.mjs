@@ -4,6 +4,7 @@ import {drawRig,poseIndex,seamRegions,samplePose} from "./rig.mjs";
 
 import {actions,reviewFighter} from "./actions.mjs";
 import {motionTarget} from "./locomotion.mjs";
+import {SkinManager,connectSkinControls} from "./skins.mjs";
 import {cleanReference} from "./sandbox.mjs";
 
 const $=id=>document.getElementById(id);
@@ -18,6 +19,7 @@ const [sprite,reference]=await Promise.all([
   image("/duel/art/xiang_action.png"),
 ]);
 const source=cleanReference(reference);
+const wardrobe=new SkinManager({approved:source});
 const timeline=$("tick");
 const actionSelect=$("action");
 for(const [state,clip] of Object.entries(actions))actionSelect.add(new Option(clip.name,state));
@@ -64,7 +66,9 @@ function redraw() {
     hybrid.rotate(target.roll*Math.PI/180);
     hybrid.translate(-anchor,-source.height);
   }
-  if($("show-hybrid").checked)drawRig(hybrid,source,0,{repaired:$("repair").checked,pose:p});
+  if($("show-hybrid").checked&&!wardrobe.draw(hybrid,p,{repaired:$("repair").checked})){
+    drawRig(hybrid,source,0,{repaired:$("repair").checked,pose:p});
+  }
   if($("show-hybrid").checked&&$("seams").checked){
     hybrid.lineWidth=2;
     hybrid.strokeStyle="#ffba73";
@@ -120,5 +124,8 @@ function animate(now) {
   }
   requestAnimationFrame(animate);
 }
+await connectSkinControls(wardrobe,{
+  skin:$("skin"),weapon:$("weapon"),accessory:$("accessory"),status:$("skin-status")
+},redraw).catch(()=>{$("skin-status").textContent="換裝載入失敗，使用原版";});
 redraw();
 requestAnimationFrame(animate);

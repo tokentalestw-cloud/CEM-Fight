@@ -1,0 +1,357 @@
+{
+  "id": "campus",
+  "label": "校園制服｜原型",
+  "kind": "skin",
+  "prototype": true,
+  "sources": {
+    "sheet": "r03-skins/r03-campus.png",
+    "approved": "xiang_action.png"
+  },
+  "layers": [
+    {
+      "id": "backUpper",
+      "slot": "backUpper",
+      "source": "sheet",
+      "crop": [
+        2,
+        2,
+        177,
+        107
+      ],
+      "pivot": [
+        166,
+        23
+      ],
+      "order": 0
+    },
+    {
+      "id": "backLower",
+      "slot": "backLower",
+      "source": "sheet",
+      "crop": [
+        183,
+        2,
+        79,
+        64
+      ],
+      "pivot": [
+        69,
+        16
+      ],
+      "order": 10
+    },
+    {
+      "id": "frontUpper",
+      "slot": "frontUpper",
+      "source": "sheet",
+      "crop": [
+        266,
+        2,
+        100,
+        71
+      ],
+      "pivot": [
+        10,
+        24
+      ],
+      "order": 30
+    },
+    {
+      "id": "frontLower",
+      "slot": "frontLower",
+      "source": "sheet",
+      "crop": [
+        370,
+        2,
+        45,
+        97
+      ],
+      "pivot": [
+        19,
+        4
+      ],
+      "order": 40
+    },
+    {
+      "id": "backBoot",
+      "slot": "backBoot",
+      "source": "sheet",
+      "crop": [
+        419,
+        2,
+        81,
+        65
+      ],
+      "pivot": [
+        30,
+        12
+      ],
+      "order": 20,
+      "offset": [
+        0,
+        26
+      ]
+    },
+    {
+      "id": "frontBoot",
+      "slot": "frontBoot",
+      "source": "sheet",
+      "crop": [
+        504,
+        2,
+        81,
+        65
+      ],
+      "pivot": [
+        30,
+        12
+      ],
+      "order": 50,
+      "offset": [
+        0,
+        18
+      ]
+    },
+    {
+      "id": "rearSleeve",
+      "slot": "backArmUpper",
+      "source": "sheet",
+      "crop": [
+        589,
+        2,
+        80,
+        65
+      ],
+      "pivot": [
+        69,
+        19
+      ],
+      "order": 60
+    },
+    {
+      "id": "rearForearm",
+      "slot": "backArmLower",
+      "source": "sheet",
+      "crop": [
+        673,
+        2,
+        57,
+        48
+      ],
+      "pivot": [
+        48,
+        14
+      ],
+      "order": 70
+    },
+    {
+      "id": "rearPalm",
+      "slot": "backHand",
+      "source": "sheet",
+      "crop": [
+        734,
+        2,
+        37,
+        27
+      ],
+      "pivot": [
+        22,
+        12
+      ],
+      "order": 75
+    },
+    {
+      "id": "jacket",
+      "slot": "torso",
+      "source": "sheet",
+      "crop": [
+        775,
+        2,
+        158,
+        181
+      ],
+      "pivot": [
+        65,
+        156
+      ],
+      "order": 80
+    },
+    {
+      "id": "satchel",
+      "slot": "coat",
+      "source": "sheet",
+      "crop": [
+        937,
+        2,
+        69,
+        128
+      ],
+      "pivot": [
+        105,
+        143
+      ],
+      "order": 84
+    },
+    {
+      "id": "sleeve",
+      "slot": "armUpper",
+      "source": "sheet",
+      "crop": [
+        2,
+        187,
+        100,
+        42
+      ],
+      "pivot": [
+        3,
+        21
+      ],
+      "order": 100
+    },
+    {
+      "id": "cuff",
+      "slot": "armLower",
+      "source": "sheet",
+      "crop": [
+        106,
+        187,
+        96,
+        32
+      ],
+      "pivot": [
+        3,
+        14
+      ],
+      "order": 110
+    },
+    {
+      "id": "palm",
+      "slot": "hand",
+      "source": "sheet",
+      "crop": [
+        206,
+        187,
+        47,
+        33
+      ],
+      "pivot": [
+        29,
+        16
+      ],
+      "order": 130
+    },
+    {
+      "id": "head",
+      "slot": "head",
+      "source": "approved",
+      "crop": [
+        308,
+        0,
+        107,
+        139
+      ],
+      "pivot": [
+        44,
+        89
+      ],
+      "mask": [
+        [
+          6,
+          0
+        ],
+        [
+          98,
+          0
+        ],
+        [
+          107,
+          81
+        ],
+        [
+          83,
+          111
+        ],
+        [
+          68,
+          139
+        ],
+        [
+          2,
+          139
+        ],
+        [
+          0,
+          101
+        ],
+        [
+          16,
+          66
+        ]
+      ],
+      "order": 140,
+      "clip": [
+        0,
+        53,
+        107,
+        86
+      ]
+    },
+    {
+      "id": "hair",
+      "slot": "head",
+      "source": "approved",
+      "crop": [
+        308,
+        0,
+        107,
+        139
+      ],
+      "pivot": [
+        44,
+        89
+      ],
+      "mask": [
+        [
+          6,
+          0
+        ],
+        [
+          98,
+          0
+        ],
+        [
+          107,
+          81
+        ],
+        [
+          83,
+          111
+        ],
+        [
+          68,
+          139
+        ],
+        [
+          2,
+          139
+        ],
+        [
+          0,
+          101
+        ],
+        [
+          16,
+          66
+        ]
+      ],
+      "order": 141,
+      "clip": [
+        0,
+        0,
+        107,
+        53
+      ]
+    }
+  ],
+  "bones": []
+}

@@ -1,5 +1,6 @@
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
+import {SkinManager,connectSkinControls} from "./skins.mjs";
 import {drawRig} from "./rig.mjs";
 import {createReviewMotion,supportsReview} from "./locomotion.mjs";
 
@@ -33,6 +34,13 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   image.src="/duel/art/xiang_action.png";
   await image.decode();
   const source=cleanReference(image);
+  const wardrobe=new SkinManager({approved:source});
+  if(controls.wardrobe)await connectSkinControls(wardrobe,controls.wardrobe).catch(()=>{
+    controls.wardrobe.status.textContent="換裝載入失敗，使用原版";
+  });
+  camera.reviewSkinStats=()=>({retainedBytes:wardrobe.memoryBytes,activeBytes:wardrobe.active?.activeBytes,
+    sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id)});
+
   const offset=[110,190], width=1024,height=640;
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
@@ -40,7 +48,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   const px=offset[0]+source.width*base.pivot[0],py=offset[1]+source.height;
   let motion=createReviewMotion(),lastFighter,lastKey;
   function renderPose(f,worldScale){
-    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy].join(":");
+    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision].join(":");
     if(lastFighter!==f||lastKey!==key){
       if(lastFighter!==f)motion=createReviewMotion();
       lastFighter=f;lastKey=key;
@@ -53,7 +61,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
         frameCtx.rotate(pose.roll*Math.PI/180);
         frameCtx.translate(offset[0]-px,-source.height);
       }
-      drawRig(frameCtx,source,0,{pose});
+      if(!wardrobe.draw(frameCtx,pose))drawRig(frameCtx,source,0,{pose});
     }
   }
   camera.reviewSprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
@@ -87,7 +95,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
     const eligible=supportsReview(f);
     const state=eligible&&toggle.checked?"骨骼原型":"原版 Atlas";
     if(status.textContent!==state)status.textContent=state;
-    const tick=eligible?f.state+":"+f.age:-1;
+    const tick=eligible?f.state+":"+f.age+":"+wardrobe.revision:-1;
     if(!compare.checked||previous===tick)return;
     previous=tick;
     ctx.fillStyle="#101d2d";ctx.fillRect(0,0,view.width,view.height);

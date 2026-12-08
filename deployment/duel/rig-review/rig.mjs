@@ -16,12 +16,13 @@ const add = (a,b) => [a[0]+b[0],a[1]+b[1]];
 const distance = (a,b) => Math.hypot(...delta(a,b));
 const rotate = ([x,y],a) => [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
 const angle = (a,b) => Math.atan2(b[1]-a[1],b[0]-a[0]);
-const bind = {
+export const skeleton = {
   pelvis:[309,232], neck:[352,89], shoulder:[392,101], elbow:[486,102], grip:[576,108], tip:[776,93],
   backShoulder:[246,116], backElbow:[186,146], backGrip:[138,171],
   frontHip:[357,245], frontKnee:[439,272], frontAnkle:[449,361],
   backHip:[271,253], backKnee:[114,318], backAnkle:[53,353],
 };
+const bind=skeleton;
 export const plantedFeet = [bind.frontAnkle,bind.backAnkle];
 
 export function poseIndex(age) {
@@ -113,9 +114,34 @@ export function seamRegions(p) {
     ({id,sourceRect,radii,center:point(p),angle:rotation(p),color}));
 }
 
-export function drawRig(ctx,image,index,{repaired=true,pose=samplePose(index)}={}) {
-  const p=pose;
-  if(repaired)for(const {center,angle,radii:[rx,ry],color,sourceRect} of seamRegions(p)){
+export function attachmentTransforms(p){
+  const rigid=(point,rotation=0)=>({point,rotation});
+  const bone=(a,b,from,to)=>rigid(from,angle(from,to)-angle(a,b));
+  return {
+    backUpper:bone(bind.backHip,bind.backKnee,p.back.hip,p.back.knee),
+    backLower:bone(bind.backKnee,bind.backAnkle,p.back.knee,p.back.ankle),
+    backBoot:rigid(p.back.ankle),
+    frontUpper:bone(bind.frontHip,bind.frontKnee,p.front.hip,p.front.knee),
+    frontLower:bone(bind.frontKnee,bind.frontAnkle,p.front.knee,p.front.ankle),
+    frontBoot:rigid(p.front.ankle),
+    backArmUpper:bone(bind.backShoulder,bind.backElbow,p.backShoulder,p.backElbow),
+    backArmLower:bone(bind.backElbow,bind.backGrip,p.backElbow,p.backGrip),
+    backHand:rigid(p.backGrip,angle(bind.backElbow,p.backGrip)-angle(bind.backElbow,bind.backGrip)),
+    torso:rigid(p.root,p.turn),
+    coat:rigid(p.root,p.coat),
+    armUpper:bone(bind.shoulder,bind.elbow,p.shoulder,p.elbow),
+    armLower:bone(bind.elbow,bind.grip,p.elbow,p.grip),
+    blade:rigid(p.grip,p.bladeAngle),
+    hand:rigid(p.grip,p.bladeAngle),
+    head:rigid(p.neck,p.turn*.25),
+  };
+}
+
+export const originalOrder=["backUpper","backLower","backBoot","frontUpper","frontLower","frontBoot",
+  "backArmUpper","backArmLower","torso","coat","armUpper","armLower","blade","hand","head"];
+
+export function drawSeamPatches(ctx,image,p) {
+  for(const {center,angle,radii:[rx,ry],color,sourceRect} of seamRegions(p)){
     ctx.save();
     ctx.translate(...center);ctx.rotate(angle);
     ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.clip();
@@ -123,6 +149,11 @@ export function drawRig(ctx,image,index,{repaired=true,pose=samplePose(index)}={
     ctx.drawImage(image,...sourceRect,-rx,-ry,rx*2,ry*2);
     ctx.restore();
   }
+}
+
+export function drawRig(ctx,image,index,{repaired=true,pose=samplePose(index)}={}) {
+  const p=pose;
+  if(repaired)drawSeamPatches(ctx,image,p);
   function layer(name,origin,position,turn=0) {
     ctx.save();
     ctx.translate(...position);ctx.rotate(turn);ctx.translate(-origin[0],-origin[1]);
@@ -131,21 +162,10 @@ export function drawRig(ctx,image,index,{repaired=true,pose=samplePose(index)}={
     ctx.closePath();ctx.clip();ctx.drawImage(image,0,0);
     ctx.restore();
   }
-  function bone(name,a,b,from,to){layer(name,a,from,angle(from,to)-angle(a,b));}
-  bone("backUpper",bind.backHip,bind.backKnee,p.back.hip,p.back.knee);
-  bone("backLower",bind.backKnee,bind.backAnkle,p.back.knee,p.back.ankle);
-  layer("backBoot",bind.backAnkle,p.back.ankle);
-  bone("frontUpper",bind.frontHip,bind.frontKnee,p.front.hip,p.front.knee);
-  bone("frontLower",bind.frontKnee,bind.frontAnkle,p.front.knee,p.front.ankle);
-  layer("frontBoot",bind.frontAnkle,p.front.ankle);
-  bone("backArmUpper",bind.backShoulder,bind.backElbow,p.backShoulder,p.backElbow);
-  bone("backArmLower",bind.backElbow,bind.backGrip,p.backElbow,p.backGrip);
-  layer("torso",bind.pelvis,p.root,p.turn);
-  layer("coat",bind.pelvis,p.root,p.coat);
-  bone("armUpper",bind.shoulder,bind.elbow,p.shoulder,p.elbow);
-  bone("armLower",bind.elbow,bind.grip,p.elbow,p.grip);
-  layer("blade",bind.grip,p.grip,p.bladeAngle);
-  layer("hand",bind.grip,p.grip,p.bladeAngle);
-  layer("head",bind.neck,p.neck,p.turn*.25);
+  const transforms=attachmentTransforms(p);
+  for(const name of originalOrder){
+    const {point,rotation}=transforms[name];
+    layer(name,bind[pivots[name]],point,rotation);
+  }
   return p;
 }
