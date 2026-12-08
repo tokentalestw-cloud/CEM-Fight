@@ -8,6 +8,6 @@ COPY --chown=10001:10001 data/ data/
 COPY --chown=10001:10001 assets/ assets/
 RUN useradd --system --uid 10001 cem
 USER cem
-ENV PORT=10000 CEM_DUEL_CORE=shared
+ENV PORT=10000 CEM_DUEL_CORE=legacy
 EXPOSE 10000
 CMD ["python", "deployment/server.py"]
