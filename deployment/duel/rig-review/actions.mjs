@@ -17,7 +17,7 @@ const states={
   JumpStart:[7,"起跳"],JumpRise:[14,"上升"],JumpApex:[8,"滯空"],JumpFall:[18,"下降"],Landing:[9,"落地"],
   GuardStart:[5,"防禦起手"],GuardLoop:[30,"防禦"],GuardHit:[15,"防禦受擊"],GuardBreak:[20,"破防"],
   HitLight:[15,"輕受擊"],HitHeavy:[22,"重受擊"],Launch:[20,"擊飛"],AirHit:[20,"空中受擊"],
-  Knockdown:[25,"倒地"],GetUp:[25,"起身"],Defeat:[35,"敗北"],
+  Knockdown:[25,"倒地"],GetUp:[25,"起身"],Defeat:[35,"敗北"],Dodge:[15,"閃避"],Victory:[30,"勝利"],
 };
 const names={Attack1:"正手快斬",Attack2:"普攻二段",Attack3:"普攻三段",HeavyAttack:"重擊",
   AirAttack:"空中攻擊",DashAttack:"衝刺攻擊",Skill1:"穿斬",Skill2:"浮空刃",Skill3:"刃域"};
@@ -49,6 +49,14 @@ export function reactionPose(f){
   const neutral={params:[-30,15,-5,30,46,12,2],feet:[[405,361],[113,353]],roll:0};
   if(f.state==="Knockdown"||f.state==="Defeat"||f.state==="GetUp"){
     return {...neutral,roll:(f.state==="GetUp" ? 1-t : f.state==="Defeat" ? 1 : Math.min(1,t*5)) * -72};
+  }
+  if(f.state==="Dodge"){
+    const crouch=Math.sin(Math.PI*t);
+    return {...neutral,params:[-30-15*crouch,15+24*crouch,-5+11*crouch,30-16*crouch,46,12,2]};
+  }
+  if(f.state==="Victory"){
+    const settle=t*t*(3-2*t);
+    return {...neutral,params:[-30-8*settle,15-9*settle,-5,30+12*settle,46,12,2]};
   }
   if(f.state.startsWith("Guard")){
     return {...neutral,params:[-45,14,-13,12,68,-22,-8],roll:f.state==="GuardBreak" ? -12 : 0};

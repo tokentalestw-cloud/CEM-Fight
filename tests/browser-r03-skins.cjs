@@ -13,7 +13,7 @@ const ids=["original","campus","adventure"];
   await page.waitForFunction(()=>document.querySelector("#skin-status").textContent.includes("藍黑"));
   assert.deepEqual(requests,[]);
   const all=await page.locator("#action option").evaluateAll(o=>o.map(el=>el.value));
-  assert.equal(all.length,31);
+  assert.equal(all.length,33);
   const frames=[];
   for(const id of ids){
    await page.selectOption("#skin",id);
@@ -38,6 +38,7 @@ const ids=["original","campus","adventure"];
   await page.waitForFunction(()=>Number(document.querySelector("#status").dataset.pose)>=2);
   await page.goto(base+"/training/?r03rig=1&renderer=canvas2d");
   await page.waitForFunction(()=>window.__cemEngine3?.camera.reviewSkinStats);
+  await page.waitForFunction(()=>window.__cemEngine3.camera.reviewSkinStats()?.ids?.join(",")==="adventure,iron,pin");
   await page.getByText("訓練設定",{exact:true}).click();
   assert.equal(await page.locator("#rig-enable").isChecked(),false);
   await page.check("#rig-enable");
@@ -75,6 +76,16 @@ const ids=["original","campus","adventure"];
     await page.getByText("訓練設定",{exact:true}).click();
    }
   }
+  await page.evaluate(()=>{
+   const {camera,game}=window.__cemEngine3;
+   const fighter=game.players[0];
+   for(const state of ["Dodge","Victory"]){
+    for(const age of [0,7,14,31]){
+     const sprite=camera.reviewSprite({...fighter,state,age},camera.animation("xiang"),470,375,0,1,{e:0,f:0},1,1);
+     if(!sprite?.transient)throw new Error(state+" unexpectedly returned to Atlas");
+    }
+   }
+  });
   assert.deepEqual(hitsBySkin.original,{hit:[["hit",9,5]],guard:[["block",3,5]],miss:[]});
   assert.deepEqual(hitsBySkin.campus,hitsBySkin.original);
   assert.deepEqual(hitsBySkin.adventure,hitsBySkin.original);

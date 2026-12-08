@@ -17,7 +17,7 @@ test("R03 review selects every authored combat state and a reachable rig pose",(
     }
   }
   assert.equal(supportsReview({...reviewFighter("Skill1",0),id:"fu"}),false);
-  assert.equal(supportsReview({...reviewFighter("Idle",0),state:"Dodge"}),false);
+  assert.equal(supportsReview({...reviewFighter("Idle",0),state:"UnknownState"}),false);
 });
 
 test("depth and diagonal support-foot offsets counter authoritative travel",()=>{

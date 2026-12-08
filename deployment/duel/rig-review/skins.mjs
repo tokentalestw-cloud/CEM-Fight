@@ -137,14 +137,19 @@ export class SkinManager {
 
 export async function connectSkinControls(manager,controls,onChange=()=>{}){
   const catalog=await readSkinCatalog();
+  const preferenceKey="cem.r03.wardrobe.v1";
+  let preference=null;
+  try{preference=JSON.parse(localStorage.getItem(preferenceKey));}catch{}
+  const selection=()=>Object.fromEntries(kinds.map(kind=>[kind,controls[kind].value]));
   let selectionVersion=0;
   const apply=async()=>{
     const version=++selectionVersion;
     controls.status.textContent="載入中…";
     try{
-      const changed=await manager.select(Object.fromEntries(kinds.map(kind=>[kind,controls[kind].value])));
+      const changed=await manager.select(selection());
       if(changed){
         controls.status.textContent=manager.active.definitions.map(def=>def.label).join(" · ");
+        try{localStorage.setItem(preferenceKey,JSON.stringify(selection()));}catch{}
         onChange();
       }
     }catch(error){if(version===selectionVersion)controls.status.textContent=error.message;}
@@ -152,7 +157,8 @@ export async function connectSkinControls(manager,controls,onChange=()=>{}){
   for(const kind of kinds){
     const labels=await Promise.all(catalog[kind].map(id=>manager.definition(id)));
     for(const def of labels)controls[kind].add(new Option(def.label,def.id));
-    controls[kind].value=defaults[kind];controls[kind].onchange=apply;
+    controls[kind].value=catalog[kind].includes(preference?.[kind])?preference[kind]:defaults[kind];
+    controls[kind].onchange=apply;
   }
   await apply();
 }
