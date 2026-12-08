@@ -99,7 +99,20 @@ export class SpriteBatch {
   entry(image) {
     if (!image?.complete || !image.naturalWidth || !image.naturalHeight) return null;
     let result = this.entries.get(image);
-    if (result) return result;
+    if (result) {
+      if(image.rigRevision!==undefined&&result.rigRevision!==image.rigRevision){
+        const gl=this.gl;
+        gl.bindTexture(gl.TEXTURE_2D,result.texture);
+        try{
+          gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
+        }catch{
+          return null;
+        }
+        if(gl.getError()!==gl.NO_ERROR)return null;
+        result.rigRevision=image.rigRevision;
+      }
+      return result;
+    }
 
     const gl = this.gl;
     const w = image.naturalWidth;
@@ -135,7 +148,7 @@ export class SpriteBatch {
       return null;
     }
 
-    result = {image, texture, w, h, invW: 1 / w, invH: 1 / h};
+    result = {image, texture, rigRevision:image.rigRevision, w, h, invW: 1 / w, invH: 1 / h};
     this.textures.push(result);
     this.entries.set(image, result);
     return result;

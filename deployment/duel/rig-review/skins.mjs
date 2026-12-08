@@ -1,3 +1,4 @@
+import {labMask,labAffine} from "./render-lab.mjs";
 import {attachmentTransforms,originalOrder,drawSeamPatches} from "./rig.mjs";
 
 export const defaults=Object.freeze({skin:"original",weapon:"energy",accessory:"default"});
@@ -103,7 +104,7 @@ export class SkinManager {
         const img=pictures.get(path);return [alias,[img.width,img.height]];
       }));
       validateDefinition(def,sizes);
-      return def.layers.map(layer=>({...layer,image:pictures.get(def.sources[layer.source]),path:typeof Path2D==="undefined"?null:makeClip(layer)}));
+      return def.layers.map(layer=>({...layer,image:pictures.get(def.sources[layer.source]),path:labMask&&typeof Path2D!=="undefined"?makeClip(layer):null}));
     }).sort((a,b)=>a.order-b.order);
     const activeBytes=[...pictures.values()].reduce((n,image)=>n+image.width*image.height*4,0);
     if(activeBytes>this.budget)fail("Outfit exceeds image budget");
@@ -137,13 +138,19 @@ export class SkinManager {
     for(const layer of this.active.layers){
       const {point,rotation}=transforms[layer.slot];
       const [x,y,w,h]=layer.crop;
-      const angle=rotation+(layer.rotation??0)*Math.PI/180;
-      const c=Math.cos(angle),s=Math.sin(angle);
-      const [ox,oy]=layer.offset??[0,0], [sx,sy]=layer.scale??[1,1];
-      const [px,py]=layer.pivot;
       ctx.save();
-      ctx.transform(c*sx,s*sx,-s*sy,c*sy,
+      if(labAffine){
+        const angle=rotation+(layer.rotation??0)*Math.PI/180;
+        const c=Math.cos(angle),s=Math.sin(angle);
+        const [ox,oy]=layer.offset??[0,0], [sx,sy]=layer.scale??[1,1];
+        const [px,py]=layer.pivot;
+        ctx.transform(c*sx,s*sx,-s*sy,c*sy,
         point[0]+c*(ox-sx*px)-s*(oy-sy*py),point[1]+s*(ox-sx*px)+c*(oy-sy*py));
+      }else{
+        ctx.translate(...point);ctx.rotate(rotation+(layer.rotation??0)*Math.PI/180);
+        ctx.translate(...(layer.offset??[0,0]));ctx.scale(...(layer.scale??[1,1]));
+        ctx.translate(-layer.pivot[0],-layer.pivot[1]);
+      }
       if(layer.path)ctx.clip(layer.path);
       else if(layer.mask){
         ctx.beginPath();

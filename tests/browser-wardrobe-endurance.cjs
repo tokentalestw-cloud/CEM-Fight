@@ -3,18 +3,21 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 const mixed=process.env.CEM_BENCH_MIXED==="1";
 const rig=process.env.CEM_TEST_RIG==="1";
+const variant=process.env.CEM_RIG_VARIANT||"baseline";
+const fixed=process.env.CEM_RIG_FIXED!=="0";
+const renderer=variant==="gpu"?"webgl":"canvas2d";
 const profile=process.env.CEM_BENCH_PROFILE==="1";
 const actors=Number(process.env.CEM_BENCH_ACTORS||0);
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info",...(renderer==="webgl"?["--use-angle=swiftshader","--enable-unsafe-swiftshader"]:[])]});
   try{
     for(const [mode,count] of [["versus",2],["free",4]]){
       if(actors&&count!==actors)continue;
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true});
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(base+"/alpha/?renderer=canvas2d");
+      await page.goto(base+"/alpha/?renderer="+renderer+"&rigLab="+variant);
       await page.locator('[data-mode="'+mode+'"]').click();
       await page.locator('[data-id="xiang"]').click();
       await page.locator("#select-map").click();
@@ -48,7 +51,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             return command;
           };
           const draw=camera.draw;
-          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0};
+          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0,renderers:{}};
           camera.draw=function(...args){
             actors=0;
             const result=draw.apply(this,args);
@@ -56,6 +59,9 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             m.actors=actors;
             if(window.benchmark){
               m.allFrames++;
+              const fixed=process.env.CEM_RIG_FIXED!=="0";
+const renderer=camera.canvas.dataset.renderer;
+              m.renderers[renderer]=(m.renderers[renderer]??0)+1;
               if(actors===count)m.fullFrames++;
               m.lowActors=Math.min(m.lowActors,actors);
             }
@@ -68,8 +74,13 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
         },{count,mixed});
         await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
-      await page.evaluate(()=>{
+      await page.evaluate(fixed=>{
         const env=window.__cemEngine3;
+        if(fixed){
+          env.camera.observeFrame=()=>{};
+          env.camera.resolutionScale=1;
+          env.camera.resize();
+        }
         const result=window.benchmark={frames:[],initialTick:env.game.tick,initialHeap:performance.memory.usedJSHeapSize};
         const step=env.game.step;
         env.game.step=function(...args){
@@ -94,7 +105,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           last=now;
           requestAnimationFrame(sample);
         });
-      });
+      },fixed);
       const protocol=profile?await page.context().newCDPSession(page):null;
       if(protocol){
         await page.evaluate(()=>{
@@ -120,7 +131,17 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
               const target=this.canvas===camera.canvas?"stage":
                 this.canvas===camera.foreground?.canvas?"foreground":
                 this.canvas.width===1024&&this.canvas.height===640?"rig":"other";
-              return time(target+"."+method,()=>original.apply(this,args));
+              const label=target+"."+method;
+              if(method==="drawImage"){
+                const image=args[0];
+                const width=args.length===9?args[7]:args.length===5?args[3]:image.width;
+                const height=args.length===9?args[8]:args.length===5?args[4]:image.height;
+                const matrix=this.getTransform();
+                const result=metrics[label]??={calls:0,ms:0};
+                result.estimatedDestinationPixels=(result.estimatedDestinationPixels??0)+
+                  Math.abs((matrix.a*matrix.d-matrix.b*matrix.c)*width*height);
+              }
+              return time(label,()=>original.apply(this,args));
             };
           }
           const decode=HTMLImageElement.prototype.decode;
@@ -160,21 +181,26 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       }
       const result=await page.evaluate(()=>{
         const {camera,game}=window.__cemEngine3;
+        const graphics=camera.gpu?.gl;
+        const extension=graphics?.getExtension("WEBGL_debug_renderer_info");
+        const graphicsDevice=extension?graphics.getParameter(extension.UNMASKED_RENDERER_WEBGL):null;
         const {frames,initialTick,initialHeap}=window.benchmark;
         const textures=[...new Set(camera.prepare(game.players))].filter(image=>image.complete);
         const sorted=frames.slice().sort((a,b)=>a-b);
         const percentile=p=>sorted[Math.ceil(sorted.length*p)-1];
-        return {renderer:camera.canvas.dataset.renderer, fps:1000*frames.length/frames.reduce((a,b)=>a+b,0),
+        return {renderer:camera.canvas.dataset.renderer,graphicsDevice,canvas:[camera.canvas.width,camera.canvas.height],resolutionScale:camera.resolutionScale, fps:1000*frames.length/frames.reduce((a,b)=>a+b,0),
           p95:percentile(.95),p99:percentile(.99),over33:frames.filter(ms=>ms>33.34).length,
           initialHeap,finalHeap:performance.memory.usedJSHeapSize,
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
           lineup:game.players.map(fighter=>fighter.id),ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.(),drawSamples:window.cemDrawSamples};
       });
+      console.log(JSON.stringify({variant,fixed,count,seconds:(Date.now()-began)/1000,...result,cpuSamples}));
       assert.deepEqual(errors,[]);
-      assert.equal(result.renderer,"canvas2d");
+      assert.equal(result.renderer,renderer);
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));
+      if(rig)assert.equal(result.rig.renderers[renderer],result.rig.allFrames,JSON.stringify(result));
       if(rig)assert.ok(result.rig.fullFrames>0&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
-      console.log(JSON.stringify({count,seconds:(Date.now()-began)/1000,...result,cpuSamples}));
+
       await page.close();
     }
   }finally{await browser.close();}

@@ -1,3 +1,4 @@
+import {labGeometry,labGPU} from "../rig-review/render-lab.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
 import {observeControlVisibility} from "./control-visibility.mjs";
 // Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
@@ -375,7 +376,7 @@ export class CameraController {
 
       // Emit crisp scaled quads anchored at interpolated world (ix, iy, iz)
       const beforeLen = commands.length;
-      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
+      const reviewCommand=labGeometry?this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale):null;
       const clipInfo = reviewCommand ? anim.resolve(f, delta, game.tick) : anim.emitCharacterQuads({
         f,
         x: ix,
@@ -390,7 +391,11 @@ export class CameraController {
         tint: [0.97, 1.0, 1.03],
         outCommands: commands
       });
-      if(reviewCommand)commands.push(reviewCommand);
+      const rig=labGeometry?reviewCommand:this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
+      if(rig){
+        commands.length=beforeLen;
+        commands.push(rig);
+      }
       // Apply characterHeight viewport normalizer around screen foot anchor
       if (Math.abs(charScale - 1) > 0.001 && commands.length > beforeLen) {
         const anchorSX = ix * scale + matrix.e;
@@ -426,7 +431,7 @@ export class CameraController {
 
     // A mutable review canvas cannot go through the static WebGL texture cache.
     const transientReview=this.reviewSprite && commands.some(command=>command.transient);
-    const accelerated = !transientReview && (this.gpu?.draw(commands) ?? false);
+    const accelerated = (!transientReview||labGPU) && (this.gpu?.draw(commands) ?? false);
     this.gpuCanvas.hidden = !accelerated;
     const targetRenderer = accelerated ? "webgl" : "canvas2d";
     if (this.canvas.dataset.renderer !== targetRenderer) this.canvas.dataset.renderer = targetRenderer;

@@ -19,7 +19,7 @@ export async function setupDuelSkins(camera){
   };
   camera.reviewRigResources=()=>[...slots.values()].map(({wardrobe,painter})=>({
     decodedBytes:wardrobe?.memoryBytes??0,
-    workingBytes:painter?painter.width*painter.height*4:0
+    workingBytes:painter?.workingBytes??0,cacheHits:painter?.cacheHits??0,cacheMisses:painter?.cacheMisses??0
   }));
   return fighters=>{
     for(const [slot,entry] of slots){

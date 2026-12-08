@@ -1,3 +1,4 @@
+import {labIdle,labCache} from "./render-lab.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
@@ -32,24 +33,48 @@ export function cleanReference(image){
 
 export function createRigPainter(source,wardrobe,{network=false,character="xiang"}={}){
   const offset=[110,190], width=1024,height=640;
-  const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
-  const frameCtx=frame.getContext("2d");
+  const makeFrame=()=>Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height,rigRevision:0});
+  let frame=makeFrame();
+  const composed=new Map();
+  let cacheHits=0,cacheMisses=0;
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];
   const px=offset[0]+(pilot?.pivot??source.width*base.pivot[0]),py=offset[1]+source.height;
   let motion=createReviewMotion(),lastFighter,lastKey;
   function renderPose(f,worldScale){
     const identity=network?f.slot:f;
-    const age=f.state==="Idle"?Math.min(f.age??0,4):f.age;
-    const key=[f.state,age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,worldScale,wardrobe.revision].join(":");
+    const age=labIdle&&f.state==="Idle"?Math.min(f.age??0,4):f.age;
+    const key=(labIdle||labCache?[f.state,age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,worldScale,wardrobe.revision]:
+      [f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision]).join(":");
     if(lastFighter!==identity||lastKey!==key){
       if(lastFighter!==identity)motion=createReviewMotion();
       lastFighter=identity;lastKey=key;
+      const target=pilot?.target(f);
+      const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
+      if(labCache){
+        const costume=wardrobe.active?.definitions.map(def=>def.id).join("/");
+        const composedKey=JSON.stringify([character,costume,worldScale,pose]);
+        const cached=composed.get(composedKey);
+        if(cached){
+          cacheHits++;
+          composed.delete(composedKey);
+          composed.set(composedKey,cached);
+          frame=cached;
+          return;
+        }
+        cacheMisses++;
+        if(composed.size===3){
+          const earliest=composed.keys().next().value;
+          frame=composed.get(earliest);
+          composed.delete(earliest);
+        }else if(composed.size>0)frame=makeFrame();
+        composed.set(composedKey,frame);
+      }
+      frame.rigRevision++;
+      const frameCtx=frame.getContext("2d");
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
       frameCtx.translate(...offset);
-      const target=pilot?.target(f);
-      const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
       if(pose.roll){
         frameCtx.translate(px-offset[0],source.height);
         frameCtx.rotate(pose.roll*Math.PI/180);
@@ -72,7 +97,9 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     return {image:frame,transient:true,srcRect:null,quad:[left,top,right,top,left,bottom,right,bottom],
       opacity,flash:0,tint:[1,1,1]};
   };
-  return {sprite,renderPose,frame,base,px,py,width,height};
+  return {sprite,renderPose,get frame(){return frame;},base,px,py,width,height,
+    get workingBytes(){return width*height*4*Math.max(1,composed.size);},
+    get cacheHits(){return cacheHits;},get cacheMisses(){return cacheMisses;}};
 }
 
 export async function setupSandbox({camera,getGame,reset,queueAttack,controls,character="xiang"}){
@@ -89,7 +116,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
     sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id)});
 
   const painter=createRigPainter(source,wardrobe,{character});
-  const {renderPose,frame,base,px,py,width,height}=painter;
+  const {renderPose,base,px,py,width,height}=painter;
   camera.reviewSprite=(...args)=>toggle.checked?painter.sprite(...args):null;
   apply.onclick=()=>{
     opponent.value=scenario.value==="guard"?"guard":"dummy";
@@ -122,6 +149,6 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
     if(anim.atlasImage.complete&&anim.atlasImage.naturalWidth)ctx.drawImage(anim.atlasImage,
       sprite.x,sprite.y,sprite.w,sprite.h,68-w*sprite.pivot[0],110-h*sprite.pivot[1],w,h);
     renderPose(f,base.worldH*anim.stature(f)/source.height);
-    ctx.drawImage(frame,238-px*s,110-py*s,width*s,height*s);
+    ctx.drawImage(painter.frame,238-px*s,110-py*s,width*s,height*s);
   };
 }
