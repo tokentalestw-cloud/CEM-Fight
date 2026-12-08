@@ -17,8 +17,10 @@
 <label><input id="hud" type="checkbox" checked>合成 HUD</label>
 </fieldset>
 <button id="run">暖機後量測三輪</button>
+<button id="compare">比對同姿勢裁切</button>
 <button id="export" disabled>下載 JSON</button>
 <output id="status" aria-live="polite">載入角色資源</output>
+<output id="comparison" aria-live="polite"></output>
 <figure><canvas id="back"></canvas><canvas id="front"></canvas></figure>
 <pre id="report"></pre>
 <script type="module" src="./device-benchmark.mjs"></script>

@@ -137,9 +137,24 @@ async function sample(draw){
     fps:durations.length*1000/(previous-start),p95:p(.95),p99:p(.99),over33:durations.filter(ms=>ms>33.34).length,
     totals,heapBytes:performance.memory?.usedJSHeapSize??null};
 }
+$("compare").onclick=()=>{
+  const options={count:4,tier:Number($("tier").value),background:"off",effects:false,hud:false};
+  const canvas=$("front");
+  const pixels=buffer=>{
+    scene({...options,buffer})(72,false);
+    return canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+  };
+  const full=pixels("full"),tight=pixels("tight");
+  let difference=0;
+  for(let i=0;i<full.length;i++)difference+=Math.abs(full[i]-tight[i]);
+  const mean=difference/full.length;
+  $("comparison").dataset.mean=String(mean);
+  $("comparison").textContent="同姿勢畫面平均通道差 "+mean.toFixed(4)+"／255";
+};
 $("run").onclick=async()=>{
   $("status").textContent="暖機中";
   $("run").disabled=true;
+  $("compare").disabled=true;
   try{
     const options={count:Number($("actor-count").value),tier:Number($("tier").value),
       background:$("background").value,buffer:$("buffer").value,effects:$("effects").checked,hud:$("hud").checked};
@@ -158,7 +173,7 @@ $("run").onclick=async()=>{
     $("export").disabled=false;
     $("status").textContent="量測完成";
   }catch(error){$("status").textContent=error.message;}
-  finally{$("run").disabled=false;}
+  finally{$("run").disabled=false;$("compare").disabled=false;}
 };
 $("export").onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(exports,null,2)],{type:"application/json"}));
@@ -166,5 +181,6 @@ $("export").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $("run").disabled=true;
-try{presets=await prepare();$("status").textContent="可開始量測";$("run").disabled=false;}
+$("compare").disabled=true;
+try{presets=await prepare();$("status").textContent="可開始量測";$("run").disabled=false;$("compare").disabled=false;}
 catch(error){$("status").textContent=error.message;}
