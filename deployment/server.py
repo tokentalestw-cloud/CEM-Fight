@@ -21,7 +21,9 @@ RECONNECT_GRACE_SECONDS = 2.5
 COSMETIC_CATALOGS = {
     character: json.loads((PROJECT / "deployment/duel/rig-review/skins" / filename).read_text(encoding="utf-8"))
     for character, filename in (("xiang", "catalog.json"), ("fu", "fu-catalog.json"),
-                                ("sheng", "sheng-catalog.json"), ("qi", "qi-catalog.json"))
+                                ("sheng", "sheng-catalog.json"), ("qi", "qi-catalog.json"),
+                                ("xuan", "xuan-catalog.json"), ("chi", "chi-catalog.json"),
+                                ("min", "min-catalog.json"), ("wei", "wei-catalog.json"), ("yun", "yun-catalog.json"))
 }
 
 

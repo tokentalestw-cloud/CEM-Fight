@@ -54,8 +54,9 @@ for (const id of roster) {
 }
 
 const urlParams = new URLSearchParams(location.search);
-const rigCharacter=urlParams.get("r02rig")==="1"?"sheng":urlParams.get("r04rig")==="1"?"qi":urlParams.get("r01rig")==="1"?"fu":"xiang";
-const rigSandbox = location.pathname.replace(/\/$/,"")==="/training" && (rigCharacter!=="xiang"||urlParams.get("r03rig")==="1");
+const rigCharacter=roster.find(id=>urlParams.get(visuals[id].number.toLowerCase()+"rig")==="1")??"xiang";
+const rigSandbox=location.pathname.replace(/\/$/,"")==="/training" &&
+  urlParams.get(visuals[rigCharacter].number.toLowerCase()+"rig")==="1";
 const mastery = !alphaMode && (urlParams.has("mastery")||rigSandbox);
 let updateRig;
 const masterySource=$("mastery-source"), masteryRate=$("mastery-rate");
@@ -101,7 +102,17 @@ function reset() {
 }
 
 for (const id of ["character", "opponent"]) {
-  $(id).addEventListener("change", () => { $(id).blur(); if (!alphaMode) reset(); });
+  $(id).addEventListener("change",()=>{
+    $(id).blur();
+    if(id==="character"&&rigSandbox&&playable($(id).value)&&$(id).value!==rigCharacter){
+      const next=new URL(location.href);
+      for(const character of roster)next.searchParams.delete(visuals[character].number.toLowerCase()+"rig");
+      next.searchParams.set(visuals[$(id).value].number.toLowerCase()+"rig","1");
+      location.assign(next);
+      return;
+    }
+    if(!alphaMode)reset();
+  });
 }
 $("map-select")?.addEventListener("change", () => {
   $("map-select").blur();

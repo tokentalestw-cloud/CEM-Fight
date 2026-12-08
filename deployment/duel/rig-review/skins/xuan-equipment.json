@@ -1,0 +1,1 @@
+{"id":"xuan-equipment","kind":"weapon","label":"植物術典","prototype":true,"sources":{"approved":"xuan_action.png"},"layers":[{"id":"blade","slot":"blade","source":"approved","crop":[212,146,80,52],"pivot":[26,37],"order":130}]}

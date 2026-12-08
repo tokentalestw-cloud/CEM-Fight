@@ -1,0 +1,1 @@
+{"id":"wei-equipment","kind":"weapon","label":"閃電雙刃","prototype":true,"sources":{"approved":"wei_action.png"},"layers":[{"id":"blade","slot":"blade","source":"approved","crop":[338,130,130,101],"pivot":[8,19],"order":130},{"id":"backHand","slot":"backHand","source":"approved","crop":[5,263,107,120],"pivot":[93,6],"order":80}]}

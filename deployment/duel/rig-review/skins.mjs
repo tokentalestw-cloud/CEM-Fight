@@ -44,13 +44,15 @@ const readJSON=async url=>{
   return response.json();
 };
 
+const pilotCodes={fu:"r01",sheng:"r02",xiang:"r03",qi:"r04",xuan:"r05",chi:"r06",min:"r07",wei:"r08",yun:"r09"};
+
 export async function readSkinCatalog(character="xiang"){
-  return readJSON(new URL(({fu:"./skins/fu-catalog.json",sheng:"./skins/sheng-catalog.json",qi:"./skins/qi-catalog.json"})[character]??"./skins/catalog.json",import.meta.url));
+  const id=Object.hasOwn(pilotCodes,character)&&character!=="xiang"?character+"-catalog":"catalog";
+  return readJSON(new URL("./skins/"+id+".json",import.meta.url));
 }
 
 export function wardrobePreferenceKey(character){
-  const code=({fu:"r01",sheng:"r02",xiang:"r03",qi:"r04"})[character];
-  return code?"cem."+code+".wardrobe.v1":null;
+  return Object.hasOwn(pilotCodes,character)?"cem."+pilotCodes[character]+".wardrobe.v1":null;
 }
 
 export class SkinManager {

@@ -1,0 +1,570 @@
+{
+  "host": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "logicalCPUs": 3,
+  "load": [
+    0.47,
+    0.71,
+    0.78
+  ],
+  "pixelDelta": 0,
+  "data": [
+    {
+      "time": "2026-12-08T17:02:56.641Z",
+      "renderer": "Canvas 2D",
+      "options": {
+        "count": 4,
+        "tier": 1.5,
+        "background": "inline",
+        "buffer": "off",
+        "effects": false,
+        "hud": false
+      },
+      "rounds": [
+        {
+          "frames": 361,
+          "poseUpdates": 356,
+          "ms": 6016.4,
+          "fps": 60.00265939764644,
+          "p95": 16.700000000000728,
+          "p99": 16.800000000000182,
+          "over33": 0,
+          "totals": {
+            "drawImage": 361,
+            "sourcePixels": 402564096,
+            "destinationPixels": 236852100,
+            "alphaBlits": 0,
+            "scaledBlits": 361,
+            "actors": 0,
+            "backgroundMs": 5.799999985843897,
+            "actorsMs": 0.19999999552965164,
+            "vfxMs": 0.4000000059604645,
+            "hudMs": 0
+          },
+          "heapBytes": 11645783
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 333,
+          "ms": 6016.5,
+          "fps": 60.00166209590294,
+          "p95": 16.700000000000728,
+          "p99": 16.80000000000109,
+          "over33": 0,
+          "totals": {
+            "drawImage": 361,
+            "sourcePixels": 402564096,
+            "destinationPixels": 236852100,
+            "alphaBlits": 0,
+            "scaledBlits": 361,
+            "actors": 0,
+            "backgroundMs": 6.400000009685755,
+            "actorsMs": 0.4000000022351742,
+            "vfxMs": 0.20000000298023224,
+            "hudMs": 0.09999999776482582
+          },
+          "heapBytes": 10986369
+        },
+        {
+          "frames": 358,
+          "poseUpdates": 327,
+          "ms": 6016.4000000000015,
+          "fps": 59.50402233894022,
+          "p95": 16.700000000000728,
+          "p99": 16.80000000000291,
+          "over33": 1,
+          "totals": {
+            "drawImage": 358,
+            "sourcePixels": 399218688,
+            "destinationPixels": 234883800,
+            "alphaBlits": 0,
+            "scaledBlits": 358,
+            "actors": 0,
+            "backgroundMs": 5.799999982118607,
+            "actorsMs": 0.3999999947845936,
+            "vfxMs": 0.30000000074505806,
+            "hudMs": 0.10000000149011612
+          },
+          "heapBytes": 11153575
+        }
+      ],
+      "warmupMs": 1500,
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 2,
+      "canvas": [
+        1080,
+        540
+      ],
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "logicalCPUs": 3,
+      "hostLoad": "unavailable in browser"
+    },
+    {
+      "time": "2026-12-08T17:03:16.340Z",
+      "renderer": "Canvas 2D",
+      "options": {
+        "count": 4,
+        "tier": 1.5,
+        "background": "layered",
+        "buffer": "off",
+        "effects": false,
+        "hud": false
+      },
+      "rounds": [
+        {
+          "frames": 361,
+          "poseUpdates": 352,
+          "ms": 6016.4000000000015,
+          "fps": 60.00265939764642,
+          "p95": 16.700000000000728,
+          "p99": 16.799999999999272,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.30000000447034836,
+            "actorsMs": 0.09999999776482582,
+            "vfxMs": 0.20000000298023224,
+            "hudMs": 0.19999999925494194
+          },
+          "heapBytes": 11302990
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 353,
+          "ms": 6016.399999999998,
+          "fps": 60.002659397646454,
+          "p95": 16.700000000004366,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.30000000447034836,
+            "actorsMs": 0.5999999977648258,
+            "vfxMs": 0.30000000074505806,
+            "hudMs": 0.29999999701976776
+          },
+          "heapBytes": 3705343
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 324,
+          "ms": 6016.4000000000015,
+          "fps": 60.00265939764642,
+          "p95": 16.700000000004366,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.5000000037252903,
+            "actorsMs": 0.5000000074505806,
+            "vfxMs": 0,
+            "hudMs": 0
+          },
+          "heapBytes": 3669905
+        }
+      ],
+      "warmupMs": 1500,
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 2,
+      "canvas": [
+        1080,
+        540
+      ],
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "logicalCPUs": 3,
+      "hostLoad": "unavailable in browser"
+    },
+    {
+      "time": "2026-12-08T17:03:36.022Z",
+      "renderer": "Canvas 2D",
+      "options": {
+        "count": 4,
+        "tier": 1.5,
+        "background": "off",
+        "buffer": "full",
+        "effects": false,
+        "hud": false
+      },
+      "rounds": [
+        {
+          "frames": 357,
+          "poseUpdates": 333,
+          "ms": 6016.4000000000015,
+          "fps": 59.337809986038145,
+          "p95": 16.799999999995634,
+          "p99": 16.80000000000291,
+          "over33": 2,
+          "totals": {
+            "drawImage": 1428,
+            "sourcePixels": 935854080,
+            "destinationPixels": 165084659.7120007,
+            "alphaBlits": 714,
+            "scaledBlits": 1428,
+            "actors": 1428,
+            "backgroundMs": 0.10000000149011612,
+            "actorsMs": 7.900000009685755,
+            "vfxMs": 0.09999999776482582,
+            "hudMs": 0.4000000059604645
+          },
+          "heapBytes": 4091377
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 341,
+          "ms": 6016.4000000000015,
+          "fps": 60.00265939764642,
+          "p95": 16.700000000004366,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 1444,
+            "sourcePixels": 946339840,
+            "destinationPixels": 166934347.7760007,
+            "alphaBlits": 722,
+            "scaledBlits": 1444,
+            "actors": 1444,
+            "backgroundMs": 0.20000000298023224,
+            "actorsMs": 7.100000020116568,
+            "vfxMs": 0.5,
+            "hudMs": 0.10000000149011612
+          },
+          "heapBytes": 4147709
+        },
+        {
+          "frames": 356,
+          "poseUpdates": 315,
+          "ms": 6016.5,
+          "fps": 59.170614144436136,
+          "p95": 16.700000000004366,
+          "p99": 16.80000000000291,
+          "over33": 1,
+          "totals": {
+            "drawImage": 1424,
+            "sourcePixels": 933232640,
+            "destinationPixels": 164622237.6960007,
+            "alphaBlits": 712,
+            "scaledBlits": 1424,
+            "actors": 1424,
+            "backgroundMs": 0.19999999925494194,
+            "actorsMs": 7.499999973922968,
+            "vfxMs": 0.5999999903142452,
+            "hudMs": 0.10000000149011612
+          },
+          "heapBytes": 4157885
+        }
+      ],
+      "warmupMs": 1500,
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 2,
+      "canvas": [
+        1080,
+        540
+      ],
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "logicalCPUs": 3,
+      "hostLoad": "unavailable in browser"
+    },
+    {
+      "time": "2026-12-08T17:03:55.722Z",
+      "renderer": "Canvas 2D",
+      "options": {
+        "count": 4,
+        "tier": 1.5,
+        "background": "off",
+        "buffer": "tight",
+        "effects": false,
+        "hud": false
+      },
+      "rounds": [
+        {
+          "frames": 361,
+          "poseUpdates": 333,
+          "ms": 6016.5,
+          "fps": 60.00166209590294,
+          "p95": 16.70000000001164,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 1444,
+            "sourcePixels": 370697053,
+            "destinationPixels": 65390960.1492002,
+            "alphaBlits": 722,
+            "scaledBlits": 1444,
+            "actors": 1444,
+            "backgroundMs": 0.4999999925494194,
+            "actorsMs": 8.599999986588955,
+            "vfxMs": 0.10000000149011612,
+            "hudMs": 0.10000000149011612
+          },
+          "heapBytes": 3777820
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 335,
+          "ms": 6016.400000000009,
+          "fps": 60.00265939764635,
+          "p95": 16.70000000001164,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 1444,
+            "sourcePixels": 370646238,
+            "destinationPixels": 65381996.3832002,
+            "alphaBlits": 722,
+            "scaledBlits": 1444,
+            "actors": 1444,
+            "backgroundMs": 0.29999999329447746,
+            "actorsMs": 7.300000004470348,
+            "vfxMs": 0.30000000074505806,
+            "hudMs": 0.19999999552965164
+          },
+          "heapBytes": 3843228
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 334,
+          "ms": 6016.5,
+          "fps": 60.00166209590294,
+          "p95": 16.80000000000291,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 1444,
+            "sourcePixels": 370649169,
+            "destinationPixels": 65382513.4116002,
+            "alphaBlits": 722,
+            "scaledBlits": 1444,
+            "actors": 1444,
+            "backgroundMs": 0.4999999962747097,
+            "actorsMs": 9.299999982118607,
+            "vfxMs": 0.19999999925494194,
+            "hudMs": 0.19999999925494194
+          },
+          "heapBytes": 3924384
+        }
+      ],
+      "warmupMs": 1500,
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 2,
+      "canvas": [
+        1080,
+        540
+      ],
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "logicalCPUs": 3,
+      "hostLoad": "unavailable in browser"
+    },
+    {
+      "time": "2026-12-08T17:04:15.454Z",
+      "renderer": "Canvas 2D",
+      "options": {
+        "count": 4,
+        "tier": 1.5,
+        "background": "off",
+        "buffer": "off",
+        "effects": true,
+        "hud": false
+      },
+      "rounds": [
+        {
+          "frames": 361,
+          "poseUpdates": 350,
+          "ms": 6016.400000000009,
+          "fps": 60.00265939764635,
+          "p95": 16.79999999998836,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.3999999985098839,
+            "actorsMs": 0,
+            "vfxMs": 5.200000017881393,
+            "hudMs": 0.20000000298023224
+          },
+          "heapBytes": 4250751
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 328,
+          "ms": 6016.400000000009,
+          "fps": 60.00265939764635,
+          "p95": 16.70000000001164,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.5,
+            "actorsMs": 0.19999999925494194,
+            "vfxMs": 6.399999998509884,
+            "hudMs": 0
+          },
+          "heapBytes": 4315611
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 325,
+          "ms": 6016.5,
+          "fps": 60.00166209590294,
+          "p95": 16.70000000001164,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.20000000298023224,
+            "actorsMs": 0.3999999985098839,
+            "vfxMs": 5.500000011175871,
+            "hudMs": 0.10000000149011612
+          },
+          "heapBytes": 4343007
+        }
+      ],
+      "warmupMs": 1500,
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 2,
+      "canvas": [
+        1080,
+        540
+      ],
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "logicalCPUs": 3,
+      "hostLoad": "unavailable in browser"
+    },
+    {
+      "time": "2026-12-08T17:04:35.187Z",
+      "renderer": "Canvas 2D",
+      "options": {
+        "count": 4,
+        "tier": 1.5,
+        "background": "off",
+        "buffer": "off",
+        "effects": false,
+        "hud": true
+      },
+      "rounds": [
+        {
+          "frames": 361,
+          "poseUpdates": 335,
+          "ms": 6016.400000000009,
+          "fps": 60.00265939764635,
+          "p95": 16.70000000001164,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.4000000059604645,
+            "actorsMs": 0,
+            "vfxMs": 0.09999999776482582,
+            "hudMs": 6.800000004470348
+          },
+          "heapBytes": 3894449
+        },
+        {
+          "frames": 358,
+          "poseUpdates": 340,
+          "ms": 6016.399999999994,
+          "fps": 59.50402233894029,
+          "p95": 16.80000000000291,
+          "p99": 16.80000000000291,
+          "over33": 1,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.29999999701976776,
+            "actorsMs": 0.29999999701976776,
+            "vfxMs": 0.19999999552965164,
+            "hudMs": 11.200000014156103
+          },
+          "heapBytes": 3926181
+        },
+        {
+          "frames": 361,
+          "poseUpdates": 337,
+          "ms": 6016.399999999994,
+          "fps": 60.00265939764649,
+          "p95": 16.70000000001164,
+          "p99": 16.80000000000291,
+          "over33": 0,
+          "totals": {
+            "drawImage": 0,
+            "sourcePixels": 0,
+            "destinationPixels": 0,
+            "alphaBlits": 0,
+            "scaledBlits": 0,
+            "actors": 0,
+            "backgroundMs": 0.7000000067055225,
+            "actorsMs": 0.20000000298023224,
+            "vfxMs": 0.10000000149011612,
+            "hudMs": 6.500000026077032
+          },
+          "heapBytes": 3953921
+        }
+      ],
+      "warmupMs": 1500,
+      "viewport": [
+        844,
+        390
+      ],
+      "dpr": 2,
+      "canvas": [
+        1080,
+        540
+      ],
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "logicalCPUs": 3,
+      "hostLoad": "unavailable in browser"
+    }
+  ]
+}
