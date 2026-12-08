@@ -15,16 +15,29 @@ const out=process.env.CEM_RIG_ARTIFACTS;
       await status.waitFor();
       await page.waitForFunction(()=>document.querySelector("#status").dataset.pose==="0");
       if(rate==="1"){
+        const readCanvas=()=>page.locator("#hybrid").evaluate(canvas=>canvas.toDataURL());
+        const patched=await readCanvas();
+        await page.check("#seams");
+        assert.ok((await readCanvas())!==patched,"seam markers should change pixels");
+        await page.uncheck("#seams");
+        let changed=0;
         for(let i=1;i<10;i++){
           await page.click("#next");
           assert.equal(await status.getAttribute("data-pose"),String(i));
           assert.equal(await status.getAttribute("data-phase"),i<4?"startup":i<6?"active":"recovery");
+          const repaired=await readCanvas();
+          await page.uncheck("#repair");
+          if((await readCanvas())!==repaired)changed++;
+          await page.check("#repair");
+          assert.ok((await readCanvas())===repaired,"repair toggle must be reversible");
           if(i===4&&out){
             await page.check("#overlay");
             await page.screenshot({path:out+"/contact.png",fullPage:true});
             await page.uncheck("#overlay");
           }
         }
+        assert.ok(changed>0,"repair must change pixels in at least one pose");
+        console.log("Visually affected poses checked:",changed);
         await page.click("#prev");
         assert.equal(await status.getAttribute("data-pose"),"8");
       }

@@ -81,8 +81,48 @@ const masks = {
   blade:[[600,85],[649,83],[781,83],[785,98],[729,114],[613,120],[604,115],[595,114],[594,95]],
 };
 
-export function drawRig(ctx,image,index) {
+// Local texture reconstruction beneath the original cutouts.
+const patches = [
+  ["frontHip", [377,229,17,13], [29,20], p=>p.front.hip, p=>p.turn, "#22232b"],
+  ["backHip", [340,247,19,13], [27,18], p=>p.back.hip, p=>p.turn, "#23242c"],
+  ["frontKnee", [444,251,11,21], [25,21], p=>p.front.knee, p=>angle(p.front.hip,p.front.knee), "#27252c"],
+  ["backKnee", [96,319,12,12], [20,17], p=>p.back.knee, p=>angle(p.back.knee,p.back.ankle), "#22252d"],
+  ["coatRoot", [213,218,16,13], [34,22], p=>p.root, p=>p.coat, "#202d44"],
+  ["shoulder", [414,94,22,13], [25,18], p=>p.shoulder, p=>p.turn, "#222d43"],
+  ["elbow", [462,86,14,24], [22,21], p=>p.elbow, p=>angle(p.shoulder,p.elbow), "#31445d"],
+  ["grip", [558,96,15,11], [17,10], p=>p.grip, p=>p.bladeAngle, "#2b2b34"],
+];
+const pivots = {
+  torso:"pelvis",head:"neck",coat:"pelvis",frontUpper:"frontHip",frontLower:"frontKnee",frontBoot:"frontAnkle",
+  backUpper:"backHip",backLower:"backKnee",backBoot:"backAnkle",armUpper:"shoulder",armLower:"elbow",
+  hand:"grip",backArmUpper:"backShoulder",backArmLower:"backElbow",blade:"grip",
+};
+
+export function layerManifest() {
+  return Object.entries(masks).map(([id,polygon])=>{
+    const xs=polygon.map(point=>point[0]),ys=polygon.map(point=>point[1]);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    const pivot=bind[pivots[id]];
+    return {id,crop:[x,y,Math.max(...xs)-x,Math.max(...ys)-y],pivot,
+      cropPivot:[pivot[0]-x,pivot[1]-y],mask:polygon};
+  });
+}
+
+export function seamRegions(p) {
+  return patches.map(([id,sourceRect,radii,point,rotation,color])=>
+    ({id,sourceRect,radii,center:point(p),angle:rotation(p),color}));
+}
+
+export function drawRig(ctx,image,index,{repaired=true}={}) {
   const p=samplePose(index);
+  if(repaired)for(const {center,angle,radii:[rx,ry],color,sourceRect} of seamRegions(p)){
+    ctx.save();
+    ctx.translate(...center);ctx.rotate(angle);
+    ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle=color;ctx.fillRect(-rx,-ry,rx*2,ry*2);
+    ctx.drawImage(image,...sourceRect,-rx,-ry,rx*2,ry*2);
+    ctx.restore();
+  }
   function layer(name,origin,position,turn=0) {
     ctx.save();
     ctx.translate(...position);ctx.rotate(turn);ctx.translate(-origin[0],-origin[1]);

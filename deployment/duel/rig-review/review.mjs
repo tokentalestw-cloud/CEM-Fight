@@ -1,6 +1,6 @@
 import {choosePose, resolveMoveStage} from "../training/clips.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
-import {drawRig,move,poseIndex} from "./rig.mjs";
+import {drawRig,move,poseIndex,seamRegions} from "./rig.mjs";
 
 const $=id=>document.getElementById(id);
 const image=src=>{
@@ -45,7 +45,16 @@ function redraw() {
   hybrid.save();
   hybrid.translate(233-source.width*action.pivot[0]*cutoutScale,309-source.height*cutoutScale);
   hybrid.scale(cutoutScale,cutoutScale);
-  const p=drawRig(hybrid,source,i);
+  const p=drawRig(hybrid,source,i,{repaired:$("repair").checked});
+  if($("seams").checked){
+    hybrid.lineWidth=2;
+    hybrid.strokeStyle="#ffba73";
+    for(const {id,center,radii,angle} of seamRegions(p)){
+      hybrid.beginPath();hybrid.ellipse(...center,...radii,angle,0,Math.PI*2);hybrid.stroke();
+      hybrid.fillStyle="#ffe4bd";hybrid.font="17px system-ui";
+      hybrid.fillText(id,center[0]+radii[0]+3,center[1]+6);
+    }
+  }
   if($("overlay").checked){
     hybrid.strokeStyle="#89ead5";hybrid.lineWidth=2;
     for(const chain of [[p.front.hip,p.front.knee,p.front.ankle],[p.back.hip,p.back.knee,p.back.ankle],[p.shoulder,p.elbow,p.grip,p.tip]]){
@@ -77,7 +86,7 @@ function step(direction){
 $("play").onclick=()=>{if(playing)stop();else{playing=true;previous=undefined;$("play").textContent="暫停";}};
 $("prev").onclick=()=>step(-1);
 $("next").onclick=()=>step(1);
-$("overlay").onchange=redraw;
+for(const id of ["overlay","repair","seams"])$(id).onchange=redraw;
 timeline.oninput=()=>seek(timeline.value);
 function animate(now) {
   if(playing){
