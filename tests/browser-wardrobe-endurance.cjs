@@ -59,8 +59,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             m.actors=actors;
             if(window.benchmark){
               m.allFrames++;
-              const fixed=process.env.CEM_RIG_FIXED!=="0";
-const renderer=camera.canvas.dataset.renderer;
+              const renderer=camera.canvas.dataset.renderer;
               m.renderers[renderer]=(m.renderers[renderer]??0)+1;
               if(actors===count)m.fullFrames++;
               m.lowActors=Math.min(m.lowActors,actors);
