@@ -3,19 +3,22 @@ const fs=require("node:fs");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 const wardrobe="deployment/duel/rig-review/skins/";
-const isFu=process.env.CEM_TEST_R01==="1";
-const asset=isFu?"r01-rescue.png":"r03-campus.png";
-const referenceName=isFu?"fu_action.png":"xiang_action.png";
+const character=process.env.CEM_PILOT_CHARACTER||(process.env.CEM_TEST_R01==="1"?"fu":"xiang");
+const [asset,variant,actionCount]=({
+  fu:["r01-rescue.png","fu-rescue",33],xiang:["r03-campus.png","campus",33],
+  sheng:["sheng-pilot-overlay.png","sheng-alt",34],qi:["qi-pilot-overlay.png","qi-alt",33]
+})[character];
+const referenceName=character+"_action.png";
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
   try{
     const page=await browser.newPage({acceptDownloads:true});
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
-    await page.goto(base+"/duel/ui/rig-review/index.html"+(isFu?"?fighter=fu":""));
+    await page.goto(base+"/duel/ui/rig-review/index.html"+"?fighter="+character);
     await page.waitForFunction(()=>document.querySelector("#skin-status").textContent.length>3);
-    const manifest=JSON.parse(fs.readFileSync(wardrobe+(isFu?"fu-rescue.json":"campus.json")));
-    manifest.id=isFu?"fu-review":"campus-review";
+    const manifest=JSON.parse(fs.readFileSync(wardrobe+variant+".json"));
+    manifest.id=character+"-review";
     manifest.label="Campus round-trip";
     const selectJSON=def=>page.locator("#import-manifest").setInputFiles({
       name:"outfit.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(def))
@@ -58,10 +61,10 @@ const referenceName=isFu?"fu_action.png":"xiang_action.png";
     await page.waitForFunction(()=>document.querySelector("#import-status").textContent.includes("Campus round-trip"));
     assert.equal(await page.locator("#hybrid").evaluate(canvas=>canvas.toDataURL()),before);
     await page.click("#import-batch");
-    assert.equal(await page.locator("#import-results canvas").count(),33);
+    assert.equal(await page.locator("#import-results canvas").count(),actionCount);
     if(process.env.CEM_EDITOR_SCREENSHOT)
       await page.screenshot({path:process.env.CEM_EDITOR_SCREENSHOT,fullPage:true});
     assert.deepEqual(errors,[]);
-    console.log("PASS: missing PNG and torso diagnostics, drag/scale/order export, pixel-identical reimport, 33-state contact sheet");
+    console.log("PASS: missing PNG and torso diagnostics, drag/scale/order export, pixel-identical reimport, state contact sheet");
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

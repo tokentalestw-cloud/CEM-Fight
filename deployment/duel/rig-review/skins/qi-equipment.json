@@ -1,0 +1,1 @@
+{"id":"qi-equipment","label":"晶紋法書","kind":"weapon","prototype":true,"sources":{"approved":"qi_action.png"},"layers":[{"id":"backHand","slot":"backHand","source":"approved","order":140,"crop":[206,90,138,112],"pivot":[70,85],"mask":[[0,0],[52,0],[90,14],[138,22],[128,67],[110,112],[60,112],[5,93]]}]}

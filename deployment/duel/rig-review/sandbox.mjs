@@ -4,7 +4,7 @@ import {SkinManager,connectSkinControls} from "./skins.mjs";
 import {drawRig,samplePose} from "./rig.mjs";
 import {createReviewMotion,supportsReview} from "./locomotion.mjs";
 
-import {fuActions,fuTarget} from "./fu-rig.mjs";
+import {pilotRigs} from "./pilot-rigs.mjs";
 
 function canvas(width,height){
   const node=document.createElement("canvas");
@@ -35,7 +35,8 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
   const base=atlasManifest[character].frames.action_main;
-  const px=offset[0]+(character==="fu"?285:source.width*base.pivot[0]),py=offset[1]+source.height;
+  const pilot=pilotRigs[character];
+  const px=offset[0]+(pilot?.pivot??source.width*base.pivot[0]),py=offset[1]+source.height;
   let motion=createReviewMotion(),lastFighter,lastKey;
   function renderPose(f,worldScale){
     const identity=network?f.slot:f;
@@ -46,7 +47,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
       frameCtx.translate(...offset);
-      const target=character==="fu"?fuTarget(f):null;
+      const target=pilot?.target(f);
       const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
       if(pose.roll){
         frameCtx.translate(px-offset[0],source.height);
@@ -57,7 +58,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     }
   }
   const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
-    const eligible=character==="fu"?f.id==="fu"&&(network||f.slot===0)&&Object.hasOwn(fuActions,f.state):supportsReview(f,network?f.slot:0);
+    const eligible=pilot?f.id===character&&(network||f.slot===0)&&Object.hasOwn(pilot.actions,f.state):supportsReview(f,network?f.slot:0);
     if(!eligible){
       if((network?f.slot:f)===lastFighter){lastFighter=null;lastKey=null;}
       return null;
@@ -103,7 +104,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
   compare.onchange=()=>{view.hidden=!compare.checked;previous=null;};
   toggle.onchange=()=>toggle.blur();
   return f=>{
-    const eligible=character==="fu"?f.id==="fu"&&Object.hasOwn(fuActions,f.state):supportsReview(f);
+    const eligible=pilotRigs[character]?f.id===character&&Object.hasOwn(pilotRigs[character].actions,f.state):supportsReview(f);
     const state=eligible&&toggle.checked?"骨骼原型":"原版 Atlas";
     if(status.textContent!==state)status.textContent=state;
     const tick=eligible?f.state+":"+f.age+":"+wardrobe.revision:-1;

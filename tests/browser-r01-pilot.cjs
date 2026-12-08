@@ -1,5 +1,8 @@
 const assert=require("node:assert/strict");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
+const character=process.env.CEM_PILOT_CHARACTER||"fu";
+const config=({fu:["r01","橘黑戰鬥服","fu-field","fu-rescue"],sheng:["r02","軍綠重盾","sheng-field","sheng-alt"],qi:["r04","紫金陣法服","qi-field","qi-alt"]})[character];
+const [code,firstLabel,firstSkin,secondSkin]=config;
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
@@ -7,12 +10,12 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
     const page=await browser.newPage({viewport:{width:1000,height:650},hasTouch:true});
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
-    await page.goto(base+"/duel/ui/rig-review/index.html?fighter=fu");
-    await page.waitForFunction(()=>document.querySelector("#skin-status").textContent.includes("橘黑戰鬥服"));
+    await page.goto(base+"/duel/ui/rig-review/index.html?fighter="+character);
+    await page.waitForFunction(label=>document.querySelector("#skin-status").textContent.includes(label),firstLabel);
     const actions=await page.locator("#action option").evaluateAll(options=>options.map(option=>option.value));
-    assert.equal(actions.length,33);
+    assert.equal(actions.length,character==="sheng"?34:33);
     const pictures=[];
-    for(const id of ["fu-field","fu-rescue"]){
+    for(const id of [firstSkin,secondSkin]){
       await page.selectOption("#skin",id);
       const label=await page.locator("#skin option:checked").textContent();
       await page.waitForFunction(label=>document.querySelector("#skin-status").textContent.includes(label),label);
@@ -26,8 +29,8 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
       pictures.push(frames);
     }
     assert.ok(pictures[0].every((picture,i)=>picture!==pictures[1][i]));
-    await page.goto(base+"/training/?r01rig=1&renderer=canvas2d");
-    await page.waitForFunction(()=>window.__cemEngine3?.camera.reviewSkinStats?.()?.ids[0]==="fu-rescue");
+    await page.goto(base+"/training/?"+code+"rig=1&renderer=canvas2d");
+    await page.waitForFunction(skin=>window.__cemEngine3?.camera.reviewSkinStats?.()?.ids[0]===skin,secondSkin);
     await page.getByText("訓練設定",{exact:true}).click();
     await page.evaluate(async()=>{
       const {GameLoop}=await import("/duel/ui/training/engine.mjs");
@@ -42,7 +45,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
       };
     });
     const results=[];
-    for(const skin of ["atlas","fu-field","fu-rescue"]){
+    for(const skin of ["atlas",firstSkin,secondSkin]){
       await page.locator("#rig-enable").setChecked(skin!=="atlas");
       if(skin!=="atlas"){
         await page.selectOption("#rig-skin",skin);
@@ -64,6 +67,10 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
     assert.equal(results[0][0][0][0],"hit");
     assert.equal(results[0][1][0][0],"block");
     assert.deepEqual(results[0][2],[]);
+    if(process.env.CEM_PILOT_SCREENSHOT){
+      await page.getByText("訓練設定",{exact:true}).click();
+      await page.screenshot({path:process.env.CEM_PILOT_SCREENSHOT});
+    }
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({visualChecks:actions.length*2,combat:results[0]}));
   }finally{await browser.close();}

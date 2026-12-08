@@ -17,24 +17,34 @@ export async function setupDuelSkins(camera){
     const entry=slots.get(fighter.slot);
     return fighter.cosmetics&&entry?.ready?entry.painter.sprite(fighter,...args):null;
   };
+  camera.reviewRigResources=()=>[...slots.values()].map(({wardrobe,painter})=>({
+    decodedBytes:wardrobe?.memoryBytes??0,
+    workingBytes:painter?painter.width*painter.height*4:0
+  }));
   return fighters=>{
     for(const [slot,entry] of slots){
       if(!fighters.some(fighter=>fighter.slot===slot&&fighter.cosmetics))slots.delete(slot);
     }
     for(const fighter of fighters){
-      if(!["xiang","fu"].includes(fighter.id)||!fighter.cosmetics)continue;
-      const key=JSON.stringify([fighter.id,fighter.cosmetics]);
-      if(slots.get(fighter.slot)?.key===key)continue;
-      const entry={key,ready:false};
-      slots.set(fighter.slot,entry);
+      if(!["xiang","fu","sheng","qi"].includes(fighter.id)||!fighter.cosmetics)continue;
+      const key=JSON.stringify(fighter.cosmetics);
+      let entry=slots.get(fighter.slot);
+      if(entry?.character!==fighter.id){
+        entry={character:fighter.id,key:null,ready:false};
+        slots.set(fighter.slot,entry);
+      }
+      if(entry.key===key)continue;
+      entry.key=key;
+      const current=entry;
       load(fighter.id).then(async({catalog,source})=>{
+        if(slots.get(fighter.slot)!==current||current.key!==key)return;
         const selection=Object.fromEntries(Object.entries(catalog).map(([kind,ids])=>{
           const id=fighter.cosmetics[kind];
           return [kind,ids.includes(id)?id:ids[0]];
         }));
-        const wardrobe=new SkinManager({approved:source,character:fighter.id});
-        entry.painter=createRigPainter(source,wardrobe,{network:true,character:fighter.id});
-        entry.ready=await wardrobe.select(selection);
+        current.wardrobe??=new SkinManager({approved:source,character:fighter.id});
+        current.painter??=createRigPainter(source,current.wardrobe,{network:true,character:fighter.id});
+        if(await current.wardrobe.select(selection))current.ready=true;
       }).catch(()=>{});
     }
   };

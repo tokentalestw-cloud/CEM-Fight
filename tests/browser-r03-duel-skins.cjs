@@ -7,11 +7,14 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
     const a=await browser.newPage(),b=await browser.newPage();
     const errors=[];
     const mixed=process.env.CEM_TEST_MIXED==="1";
-    for(const [page,selection] of [[a,{skin:"campus",weapon:"iron",accessory:"pin"}],[b,{skin:mixed?"fu-rescue":[],weapon:"energy",accessory:"invalid"}]]){
+    const expansion=process.env.CEM_TEST_R02_R04==="1";
+    const [idA,idB]=expansion?["sheng","qi"]:["xiang",mixed?"fu":"xiang"];
+    for(const [page,selection] of [[a,expansion?{skin:"sheng-alt",weapon:"unknown"}:{skin:"campus",weapon:"iron",accessory:"pin"}],
+      [b,{skin:expansion?"qi-alt":mixed?"fu-rescue":[],weapon:"energy",accessory:"invalid"}]]){
       page.on("pageerror",error=>errors.push(error.message));
-      const character=mixed&&page===b?"fu":"xiang";
+      const character=page===a?idA:idB;
       await page.addInitScript(({value,character})=>{
-        localStorage.setItem(character==="fu"?"cem.r01.wardrobe.v1":"cem.r03.wardrobe.v1",JSON.stringify(value));
+        localStorage.setItem("cem."+({fu:"r01",sheng:"r02",xiang:"r03",qi:"r04"})[character]+".wardrobe.v1",JSON.stringify(value));
         window.WebSocket=class extends WebSocket {
           constructor(...args){
             super(...args);
@@ -36,7 +39,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
     })).match(/\d{4}/)[0];
     await b.fill("#code",code);
     await b.click("#join");
-    const expected=[{skin:"campus",weapon:"iron",accessory:"pin"},mixed?{skin:"fu-rescue",weapon:"fu-unarmed",accessory:"default"}:{skin:"original",weapon:"energy",accessory:"default"}];
+    const expected=expansion?[{skin:"sheng-alt",weapon:"sheng-equipment",accessory:"default"},{skin:"qi-alt",weapon:"qi-equipment",accessory:"default"}]:[{skin:"campus",weapon:"iron",accessory:"pin"},mixed?{skin:"fu-rescue",weapon:"fu-unarmed",accessory:"default"}:{skin:"original",weapon:"energy",accessory:"default"}];
     for(const page of [a,b]){
       await page.waitForFunction(()=>window.__cemEngine3?.game.players.length===2);
       await page.waitForFunction(()=>{

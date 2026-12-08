@@ -5,6 +5,12 @@ const {execFileSync}=require("node:child_process");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 const output=process.env.CEM_ARTIFACTS;
+const character=process.env.CEM_PILOT_CHARACTER||"fu";
+const [prefix,skins]=({
+  fu:["r01",["fu-field","fu-rescue"]],
+  sheng:["r02",["sheng-field","sheng-alt"]],
+  qi:["r04",["qi-field","qi-alt"]]
+})[character];
 if(!output)throw new Error("Set CEM_ARTIFACTS to an output directory");
 (async()=>{
   fs.mkdirSync(output,{recursive:true});
@@ -12,10 +18,10 @@ if(!output)throw new Error("Set CEM_ARTIFACTS to an output directory");
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
   try{
     const page=await browser.newPage();
-    await page.goto(base+"/duel/ui/rig-review/index.html?fighter=fu");
-    await page.waitForFunction(()=>document.querySelector("#skin-status").textContent.includes("橘黑"));
+    await page.goto(base+"/duel/ui/rig-review/index.html?fighter="+character);
+    await page.waitForFunction(()=>document.querySelector("#skin").options.length===2&&document.querySelector("#skin-status").textContent.includes("原型"));
     let number=0;
-    for(const id of ["fu-field","fu-rescue"]){
+    for(const id of skins){
       await page.selectOption("#skin",id);
       const label=await page.locator("#skin option:checked").textContent();
       await page.waitForFunction(label=>document.querySelector("#skin-status").textContent.includes(label),label);
@@ -47,7 +53,7 @@ if(!output)throw new Error("Set CEM_ARTIFACTS to an output directory");
     }
     for(const [rate,name] of [[60,"normal"],[15,"quarter"]]){
       execFileSync("ffmpeg",["-loglevel","error","-y","-framerate",String(rate),"-i",path.join(frames,"%05d.png"),
-        "-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",path.join(output,"r01-"+name+".mp4")]);
+        "-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",path.join(output,prefix+"-"+name+".mp4")]);
     }
     console.log("Captured",number,"review-rendered frames per speed");
   }finally{

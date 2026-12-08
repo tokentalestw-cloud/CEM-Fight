@@ -3,7 +3,7 @@ import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {drawRig,poseIndex,seamRegions,samplePose} from "./rig.mjs";
 
 import {actions as xiangActions,reviewFighter as xiangFighter} from "./actions.mjs";
-import {fuActions,fuFighter,fuTarget} from "./fu-rig.mjs";
+import {pilotRigs} from "./pilot-rigs.mjs";
 import {motionTarget} from "./locomotion.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
 import {setupSkinEditor} from "./skin-editor.mjs";
@@ -15,15 +15,17 @@ const image=src=>{
   result.src=src;
   return result.decode().then(()=>result);
 };
-const character=new URLSearchParams(location.search).get("fighter")==="fu"?"fu":"xiang";
-const isFu=character==="fu";
-const actions=isFu?fuActions:xiangActions;
-const reviewFighter=isFu?fuFighter:xiangFighter;
-const targetFor=(fighter,scale)=>isFu?fuTarget(fighter):motionTarget(fighter,scale);
+const requested=new URLSearchParams(location.search).get("fighter");
+const character=Object.hasOwn(pilotRigs,requested)?requested:"xiang";
+const pilot=pilotRigs[character];
+const actions=pilot?.actions??xiangActions;
+const reviewFighter=pilot?.fighter??xiangFighter;
+const targetFor=(fighter,scale)=>pilot?pilot.target(fighter):motionTarget(fighter,scale);
 const atlas=atlasManifest[character];
-if(isFu){
-  document.title="CEM Fight · R01 換裝原型";
-  document.querySelector("h1").textContent="R01 福哥｜換裝與動作比較";
+const titles={fu:"R01 福哥",sheng:"R02 阿盛",qi:"R04 阿棋"};
+if(pilot){
+  document.title="CEM Fight · "+titles[character]+" 換裝原型";
+  document.querySelector("h1").textContent=titles[character]+"｜換裝與動作比較";
 }
 const [sprite,reference]=await Promise.all([
   image("/duel/art/"+atlas.image),
@@ -58,7 +60,7 @@ function redraw() {
   const age=Math.min(clip.ticks-1,Math.floor(cursor));
   const state=reviewFighter(actionSelect.value,age);
   const frame=atlas.frames[choosePose(state).pose]??atlas.frames.idle_0;
-  const i=!isFu&&state.state==="Attack1"?poseIndex(age):age;
+  const i=!pilot&&state.state==="Attack1"?poseIndex(age):age;
   stage(legacy);stage(hybrid);
   const displayScale=1.65;
   const h=frame.worldH*displayScale,w=frame.w/frame.h*h;
@@ -68,12 +70,12 @@ function redraw() {
   drawLegacy(legacy);
   if(!$("show-hybrid").checked)drawLegacy(hybrid);
   hybrid.save();
-  hybrid.translate(233-(isFu?285:source.width*action.pivot[0])*cutoutScale,309-source.height*cutoutScale);
+  hybrid.translate(233-(pilot?.pivot??source.width*action.pivot[0])*cutoutScale,309-source.height*cutoutScale);
   hybrid.scale(cutoutScale,cutoutScale);
   const target=targetFor(state,.25);
   const p=samplePose(0,target);
   if(target.roll){
-    const anchor=(isFu?285:source.width*action.pivot[0]);
+    const anchor=(pilot?.pivot??source.width*action.pivot[0]);
     hybrid.translate(anchor,source.height);
     hybrid.rotate(target.roll*Math.PI/180);
     hybrid.translate(-anchor,-source.height);
@@ -81,7 +83,7 @@ function redraw() {
   if($("show-hybrid").checked&&!(imported??wardrobe).draw(hybrid,p,{repaired:$("repair").checked})){
     drawRig(hybrid,source,0,{repaired:$("repair").checked,pose:p});
   }
-  if($("show-hybrid").checked&&!isFu&&$("seams").checked){
+  if($("show-hybrid").checked&&!pilot&&$("seams").checked){
     hybrid.lineWidth=2;
     hybrid.strokeStyle="#ffba73";
     for(const {id,center,radii,angle} of seamRegions(p)){
@@ -106,7 +108,7 @@ function redraw() {
   hybrid.restore();
   timeline.value=age;
   const phase=resolveMoveStage(state).stage;
-  $("status").textContent=!isFu&&state.state==="Attack1" ? `第 ${i+1}／10 個姿勢 · Tick ${age} · ${phases[phase]}`
+  $("status").textContent=!pilot&&state.state==="Attack1" ? `第 ${i+1}／10 個姿勢 · Tick ${age} · ${phases[phase]}`
     : `${clip.name} · Tick ${age}／${clip.ticks-1} · ${phases[phase]??"姿勢預覽"}`;
   $("status").dataset.pose=String(i);
   $("status").dataset.phase=phase;
@@ -114,7 +116,7 @@ function redraw() {
 function stop(){playing=false;$("play").textContent="播放";}
 function seek(next){stop();cursor=Number(next);redraw();}
 function step(direction){
-  if(isFu||actionSelect.value!=="Attack1"){
+  if(pilot||actionSelect.value!=="Attack1"){
     seek(Math.min(current().ticks-1,Math.max(0,Math.floor(cursor)+direction)));
     return;
   }
@@ -142,7 +144,7 @@ await connectSkinControls(wardrobe,{
 setupSkinEditor({source,actions,character,drawPreview(ctx,state,age,manager){
   const fighter=reviewFighter(state,age);
   const target=targetFor(fighter,.25);
-  const anchor=isFu?285:source.width*atlas.frames.action_main.pivot[0];
+  const anchor=pilot?.pivot??source.width*atlas.frames.action_main.pivot[0];
   ctx.save();
   ctx.translate(99,92);
   const scale=.17;

@@ -1,6 +1,7 @@
 const assert=require("node:assert/strict");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
+const rig=process.env.CEM_TEST_RIG==="1";
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
@@ -15,14 +16,71 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       await page.locator("#select-map").click();
       await page.locator('[data-map="lawn"]').click();
       await page.waitForFunction(expected=>window.__cemEngine3?.game.players.length===expected,count);
+      if(rig){
+        await page.evaluate(async count=>{
+          const {camera,game}=window.__cemEngine3;
+          const [{GameLoop},{setupDuelSkins}]=await Promise.all([
+            import("/duel/ui/training/engine.mjs"),import("/duel/ui/rig-review/duel-skins.mjs")
+          ]);
+          const lineup=Array.from({length:count},(_,i)=>i%2?"fu":"xiang");
+          game.players=new GameLoop("xiang",{lineup,mode:count===2?"versus":"free"}).players;
+          const update=await setupDuelSkins(camera);
+          const switchOutfits=variant=>{
+            for(const fighter of game.players){
+              fighter.cosmetics=fighter.id==="fu"?
+                {skin:variant?"fu-rescue":"fu-field",weapon:"fu-unarmed",accessory:"default"}:
+                {skin:variant?"adventure":"campus",weapon:variant?"iron":"energy",accessory:variant?"pin":"default"};
+            }
+            update(game.players);
+          };
+          switchOutfits(false);
+          const review=camera.reviewSprite;
+          let actors=0;
+          camera.reviewSprite=function(...args){
+            const command=review.apply(this,args);
+            if(command?.transient)actors++;
+            return command;
+          };
+          const draw=camera.draw;
+          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0};
+          camera.draw=function(...args){
+            actors=0;
+            const result=draw.apply(this,args);
+            const m=window.rigMetrics;
+            m.actors=actors;
+            if(window.benchmark){
+              m.allFrames++;
+              if(actors===count)m.fullFrames++;
+              m.lowActors=Math.min(m.lowActors,actors);
+            }
+            return result;
+          };
+          window.applyOutfit=variant=>{
+            switchOutfits(variant);
+            window.rigMetrics.switches++;
+          };
+        },count);
+        await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
+      }
       await page.evaluate(()=>{
         const env=window.__cemEngine3;
         const result=window.benchmark={frames:[],initialTick:env.game.tick,initialHeap:performance.memory.usedJSHeapSize};
         const step=env.game.step;
         env.game.step=function(...args){
+          const rig=window.rigMetrics;
+          if(rig&&this.tick%180===35){
+            for(const fighter of this.players){
+              fighter.energy=fighter.maxEnergy;
+              fighter.cooldown.awaken=0;
+              fighter.queued.set("awaken",this.tick+8);
+            }
+          }
           // Keep this controlled load scenario active through the full sampling interval.
           for(const fighter of this.players)fighter.hp=fighter.maxHp;
-          return step.apply(this,args);
+          const previous=rig?this.players.map(f=>f.moveKey):null;
+          const events=step.apply(this,args);
+          if(rig)rig.casts+=this.players.filter((f,i)=>f.moveKey==="awaken"&&previous[i]!=="awaken").length;
+          return events;
         };
         let last;
         requestAnimationFrame(function sample(now){
@@ -35,6 +93,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       let i=0;
       const keys=["d","j","u","a","Space","i","k","j"];
       while(Date.now()-began<duration){
+        if(rig&&i%32===0)await page.evaluate(variant=>window.applyOutfit(variant),Boolean((i/32)%2));
         const key=keys[i++%keys.length];
         await page.keyboard.down(key);
         await page.waitForTimeout(150);
@@ -50,11 +109,12 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           p95:percentile(.95),p99:percentile(.99),over33:frames.filter(ms=>ms>33.34).length,
           initialHeap,finalHeap:performance.memory.usedJSHeapSize,
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
-          ticks:game.tick-initialTick};
+          ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.()};
       });
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));
+      if(rig)assert.ok(result.rig.fullFrames>0&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
       console.log(JSON.stringify({count,seconds:(Date.now()-began)/1000,...result}));
       await page.close();
     }

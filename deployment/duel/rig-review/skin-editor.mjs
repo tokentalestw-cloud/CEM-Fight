@@ -30,6 +30,7 @@ class PreviewWardrobe extends SkinManager {
 }
 
 export function setupSkinEditor({source,actions,character="xiang",drawPreview,onPreview}){
+  $("batch").textContent=Object.keys(actions).length+" 狀態預覽";
   const canvas=$("pivot"),ctx=canvas.getContext("2d",{willReadFrequently:true});
   const status=$("status");
   let manifest, pictures, manager, version=0, dragging=false;
@@ -76,7 +77,7 @@ export function setupSkinEditor({source,actions,character="xiang",drawPreview,on
       orders.add(item.order);
     }
     const candidate=new PreviewWardrobe(source,structuredClone(def),images,character);
-    await candidate.select({skin:def.id,weapon:character==="fu"?"fu-unarmed":"energy"});
+    await candidate.select({skin:def.id,weapon:(await readSkinCatalog(character)).weapon[0]});
     return {candidate,warnings};
   }
 

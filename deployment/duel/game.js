@@ -1,3 +1,4 @@
+import {wardrobePreferenceKey} from "./rig-review/skins.mjs";
 import {configureTouchLayout} from "./training/control-layout.mjs";
 import {createImpactHaptics} from "./training/impact.mjs";
 import {createTouchSkillDisplay} from "./training/touch-skills.mjs";
@@ -241,9 +242,9 @@ function connectDuelSocket(initialPayload) {
 
   ws.addEventListener("open", () => {
     let cosmetics;
-    if (cosmeticSandbox && ["xiang","fu"].includes(initialPayload.character)) {
-      const code=initialPayload.character==="fu"?"r01":"r03";
-      try { cosmetics = JSON.parse(localStorage.getItem("cem."+code+".wardrobe.v1")); } catch {}
+    const preferenceKey=wardrobePreferenceKey(initialPayload.character);
+    if (cosmeticSandbox && preferenceKey) {
+      try { cosmetics = JSON.parse(localStorage.getItem(preferenceKey)); } catch {}
     }
     ws.send(JSON.stringify({...initialPayload, cosmetics}));
   });

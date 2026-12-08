@@ -45,7 +45,12 @@ const readJSON=async url=>{
 };
 
 export async function readSkinCatalog(character="xiang"){
-  return readJSON(new URL(character==="fu"?"./skins/fu-catalog.json":"./skins/catalog.json",import.meta.url));
+  return readJSON(new URL(({fu:"./skins/fu-catalog.json",sheng:"./skins/sheng-catalog.json",qi:"./skins/qi-catalog.json"})[character]??"./skins/catalog.json",import.meta.url));
+}
+
+export function wardrobePreferenceKey(character){
+  const code=({fu:"r01",sheng:"r02",xiang:"r03",qi:"r04"})[character];
+  return code?"cem."+code+".wardrobe.v1":null;
 }
 
 export class SkinManager {
@@ -139,7 +144,7 @@ export class SkinManager {
 export async function connectSkinControls(manager,controls,onChange=()=>{}){
   const catalog=await readSkinCatalog(manager.character);
   const initial=Object.fromEntries(kinds.map(kind=>[kind,catalog[kind][0]]));
-  const preferenceKey=manager.character==="fu"?"cem.r01.wardrobe.v1":"cem.r03.wardrobe.v1";
+  const preferenceKey=wardrobePreferenceKey(manager.character);
   let preference=null;
   try{preference=JSON.parse(localStorage.getItem(preferenceKey));}catch{}
   const selection=()=>Object.fromEntries(kinds.map(kind=>[kind,controls[kind].value]));

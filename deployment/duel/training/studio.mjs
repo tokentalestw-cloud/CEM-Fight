@@ -54,8 +54,8 @@ for (const id of roster) {
 }
 
 const urlParams = new URLSearchParams(location.search);
-const rigCharacter=urlParams.get("r01rig")==="1"?"fu":"xiang";
-const rigSandbox = location.pathname.replace(/\/$/,"")==="/training" && (rigCharacter==="fu"||urlParams.get("r03rig")==="1");
+const rigCharacter=urlParams.get("r02rig")==="1"?"sheng":urlParams.get("r04rig")==="1"?"qi":urlParams.get("r01rig")==="1"?"fu":"xiang";
+const rigSandbox = location.pathname.replace(/\/$/,"")==="/training" && (rigCharacter!=="xiang"||urlParams.get("r03rig")==="1");
 const mastery = !alphaMode && (urlParams.has("mastery")||rigSandbox);
 let updateRig;
 const masterySource=$("mastery-source"), masteryRate=$("mastery-rate");
@@ -311,10 +311,8 @@ if (alphaMode) {
 reset();
 if(rigSandbox){
   $("rig-sandbox").hidden=false;
-  if(rigCharacter==="fu"){
-    $("rig-sandbox").querySelector("legend").textContent="R01 動作沙盒";
-    $("rig-apply").textContent="重置並試拳";
-  }
+  $("rig-sandbox").querySelector("legend").textContent=visuals[rigCharacter].number+" 動作沙盒";
+  $("rig-apply").textContent="重置並試招";
   import("../rig-review/sandbox.mjs").then(({setupSandbox})=>setupSandbox({
     camera,character:rigCharacter,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
     controls:{toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),

@@ -4,7 +4,7 @@ import {validateDefinition} from "../deployment/duel/rig-review/skins.mjs";
 const directory=new URL("../deployment/duel/rig-review/skins/",import.meta.url);
 const assets=new URL("../assets/",import.meta.url);
 const json=async url=>JSON.parse(await readFile(url,"utf8"));
-const catalogs=await Promise.all(["catalog.json","fu-catalog.json"].map(name=>json(new URL(name,directory))));
+const catalogs=await Promise.all(["catalog.json","fu-catalog.json","sheng-catalog.json","qi-catalog.json"].map(name=>json(new URL(name,directory))));
 const signature=Buffer.from([137,80,78,71,13,10,26,10]);
 const validated=new Set();
 for(const catalog of catalogs)for(const [kind,ids] of Object.entries(catalog)){
