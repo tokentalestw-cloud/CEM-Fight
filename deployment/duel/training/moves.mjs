@@ -3,6 +3,7 @@ import {amplifyUltimate} from "./ultimate.mjs";
 // Frame counts at fixed 60Hz. Box format: [frontMinX, frontMaxX, halfDepthY, minZ, maxZ].
 import {signatures, skillIndex, upgradeSpecial} from "./signature-skills.mjs";
 import {additions} from "./roster-data.mjs";
+import {CH2_ENEMIES, CH2_BOSS_ZEPHYR_X} from "./chapter2-data.mjs";
 
 const strike = (active, end, damage, box, extra = {}) => {
   const activeEnd = extra.windows?.at(-1)?.[1] ?? extra.activeEnd ?? (active + 4);
@@ -320,3 +321,133 @@ export const soloWaveRoster = [
   {stage:"delta",stageTitle:"第一章最終戰 · 台達館前",baseId:"hy",
     name:"第一章最終 Boss · HY",hp:hyBalance.hp,speed:184,scale:1.05,style:"boss_hy",isBoss:true}
 ];
+
+// ============================================================================
+// Chapter 2 — Wind City: Register 18 Regular Enemies + Final Boss Zephyr-X
+// All marked encounterOnly: true so the playable 9-researcher roster & modular skins stay untouched.
+// ============================================================================
+for (const [id, spec] of Object.entries(CH2_ENEMIES)) {
+  const tg = spec.telegraphTicks ?? 14;
+  const ranged = Boolean(spec.projectileKind);
+  const moves = {
+    Attack1: strike(tg, tg + 22, spec.damage, spec.hitbox, {
+      push: spec.knockback,
+      drive: spec.aiType === "ch2_charger" ? 310 : spec.aiType === "ch2_assassin" ? 360 : 120,
+      stop: spec.aiType === "ch2_heavy_melee" ? 5 : 3,
+      down: spec.aiType === "ch2_heavy_melee",
+      telegraph: tg
+    })
+  };
+  if (ranged) {
+    moves.skill1 = strike(tg + 4, tg + 28, spec.damage, [0, 0, 0, 0, 0], {
+      push: spec.knockback,
+      stop: 4,
+      cooldown: spec.attackCooldown,
+      telegraph: tg + 4,
+      vfxKind: spec.projectileKind,
+      projectile: {
+        pulse: 0,
+        kind: spec.projectileKind,
+        offset: 34,
+        height: spec.hoverZ ? 72 : 66,
+        depth: 48,
+        radius: spec.projectileKind === "laser_beam" ? 34 : 26,
+        speed: spec.projectileSpeed ?? 410,
+        life: 62,
+        damage: spec.damage
+      }
+    });
+  }
+  if (spec.aiType === "ch2_support") {
+    moves.skill2 = strike(22, 46, 0, [0, 0, 0, 0, 0], {
+      cooldown: spec.healCooldown ?? 240,
+      healAllies: spec.healAmount ?? 28,
+      telegraph: 20,
+      vfxKind: "heal_wave"
+    });
+  }
+  if (spec.aiType === "ch2_shielded") {
+    moves.skill2 = strike(14, 34, 0, [0, 0, 0, 0, 0], {
+      cooldown: spec.shieldCooldown ?? 300,
+      grantShield: spec.shieldDuration ?? 150,
+      vfxKind: "crystal_shield"
+    });
+  }
+  profiles[id] = {
+    ...profiles.fu,
+    name: spec.name,
+    role: `第二章敵人 · ${spec.nameEn}`,
+    color: spec.color,
+    hp: spec.maxHp,
+    speed: spec.speed,
+    runSpeed: Math.round(spec.speed * 1.28),
+    mass: spec.aiType === "ch2_heavy_melee" ? 1.45 : 1.0,
+    isBoss: false,
+    encounterOnly: true,
+    isChapter2Enemy: true,
+    aiType: spec.aiType,
+    style: spec.aiType,
+    moves
+  };
+}
+
+// Final Boss: 天晶風皇 Zephyr-X (3-Phase Sovereign)
+profiles.ch2_boss_zephyr_x = {
+  ...profiles.hy,
+  name: CH2_BOSS_ZEPHYR_X.name,
+  role: CH2_BOSS_ZEPHYR_X.role,
+  color: CH2_BOSS_ZEPHYR_X.color,
+  hp: CH2_BOSS_ZEPHYR_X.maxHp,
+  mp: 200,
+  mass: 1.55,
+  speed: CH2_BOSS_ZEPHYR_X.speed,
+  runSpeed: CH2_BOSS_ZEPHYR_X.runSpeed,
+  isBoss: true,
+  encounterOnly: true,
+  isChapter2Boss: true,
+  style: "ch2_boss_zephyr_x",
+  moves: {
+    // Phase 1: Ancient Guardian
+    Attack1: strike(16, 40, 20, [14, 178, 56, 0, 170], {push: 260, stop: 5, drive: 140, telegraph: 16, vfxKind: "zephyr_slash"}),
+    HeavyAttack: strike(24, 54, 26, [-20, 210, 72, 0, 170], {push: 330, lift: 220, down: true, stop: 6, telegraph: 24, vfxKind: "ground_shockwave"}),
+    DashAttack: strike(20, 44, 22, [10, 182, 54, 0, 160], {drive: 430, push: 280, stop: 5, telegraph: 20, vfxKind: "cyclone_dash"}),
+    // Phase 2: Crystal Awakening
+    skill1: strike(18, 48, 20, [10, 168, 56, 12, 168], {
+      activeEnd: 34,
+      windows: [[18, 24], [28, 34]],
+      push: 240,
+      stop: 5,
+      cooldown: 140,
+      telegraph: 18,
+      vfxKind: "wafer_blades",
+      projectiles: [
+        {pulse: 0, kind: "wafer_disc", offset: 40, height: 92, depth: 58, radius: 30, speed: 460, life: 54, damage: 17},
+        {pulse: 1, kind: "wafer_disc", offset: 44, height: 64, depth: 58, radius: 30, speed: 500, life: 54, damage: 18}
+      ]
+    }),
+    skill2: strike(30, 62, 26, [10, 340, 52, 0, 176], {
+      activeEnd: 46,
+      push: 290,
+      stop: 6,
+      cooldown: 195,
+      telegraph: 30,
+      telegraphKind: "laser",
+      vfxKind: "tracking_laser",
+      projectile: {pulse: 0, kind: "laser_beam", offset: 42, height: 84, depth: 54, radius: 36, speed: 580, life: 42, damage: 24}
+    }),
+    // Phase 3: Storm Cataclysm (with mandatory SAFE ZONE!)
+    awaken: strike(42, 82, 28, [-500, 500, 260, 0, 260], {
+      activeEnd: 62,
+      windows: [[42, 50], [54, 62]],
+      lift: 280,
+      down: true,
+      push: 310,
+      stop: 7,
+      cooldown: 280,
+      telegraph: 42,
+      telegraphKind: "cataclysm_safe_zone",
+      vfxKind: "storm_cataclysm"
+    })
+  }
+};
+
