@@ -389,7 +389,7 @@ export class CameraController {
         tint: [0.97, 1.0, 1.03],
         outCommands: commands
       });
-      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity);
+      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
       if(reviewCommand){
         commands.length=beforeLen;
         commands.push(reviewCommand);
@@ -427,7 +427,9 @@ export class CameraController {
     }
     ctx.restore();
 
-    const accelerated = this.gpu?.draw(commands) ?? false;
+    // A mutable review canvas cannot go through the static WebGL texture cache.
+    const transientReview=this.reviewSprite && commands.some(command=>command.transient);
+    const accelerated = !transientReview && (this.gpu?.draw(commands) ?? false);
     this.gpuCanvas.hidden = !accelerated;
     const targetRenderer = accelerated ? "webgl" : "canvas2d";
     if (this.canvas.dataset.renderer !== targetRenderer) this.canvas.dataset.renderer = targetRenderer;

@@ -1,8 +1,7 @@
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
-import {drawRig,poseIndex,poses} from "./rig.mjs";
-
-export const rigEligible = f => f?.slot===0 && f.id==="xiang" && f.moveKey==="Attack1" && f.state==="Attack1" && Boolean(f.move);
+import {drawRig} from "./rig.mjs";
+import {createReviewMotion,supportsReview} from "./locomotion.mjs";
 
 function canvas(width,height){
   const node=document.createElement("canvas");
@@ -35,20 +34,34 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   await image.decode();
   const source=cleanReference(image);
   const offset=[110,190], width=1024,height=640;
-  const frames=poses.map((_,index)=>{
-    const frame=canvas(width,height);
-    const ctx=frame.getContext("2d");
-    ctx.translate(...offset);drawRig(ctx,source,index);
-    return Object.assign(frame,{complete:true,naturalWidth:width,naturalHeight:height});
-  });
+  const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
+  const frameCtx=frame.getContext("2d");
   const base=atlasManifest.xiang.frames.action_main;
   const px=offset[0]+source.width*base.pivot[0],py=offset[1]+source.height;
-  camera.reviewSprite=(f,anim,x,y,z,scale,matrix,opacity)=>{
-    if(!toggle.checked||!rigEligible(f))return null;
-    const size=base.worldH*anim.stature(f)*scale/source.height;
+  let motion=createReviewMotion(),lastFighter,lastKey;
+  function renderPose(f,worldScale){
+    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy].join(":");
+    if(lastFighter!==f||lastKey!==key){
+      if(lastFighter!==f)motion=createReviewMotion();
+      lastFighter=f;lastKey=key;
+      frameCtx.setTransform(1,0,0,1,0,0);
+      frameCtx.clearRect(0,0,width,height);
+      frameCtx.translate(...offset);
+      drawRig(frameCtx,source,0,{pose:motion(f,worldScale)});
+    }
+  }
+  camera.reviewSprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
+    if(!supportsReview(f)){
+      if(f===lastFighter){lastFighter=null;lastKey=null;}
+      return null;
+    }
+    if(!toggle.checked)return null;
+    const worldScale=base.worldH*anim.stature(f)/source.height;
+    renderPose(f,worldScale*charScale);
+    const size=worldScale*scale;
     const left=x*scale+matrix.e-f.face*px*size,right=left+f.face*width*size;
     const top=(y-z)*scale+matrix.f-py*size,bottom=top+height*size;
-    return {image:frames[poseIndex(f.age)],srcRect:null,quad:[left,top,right,top,left,bottom,right,bottom],
+    return {image:frame,transient:true,srcRect:null,quad:[left,top,right,top,left,bottom,right,bottom],
       opacity,flash:0,tint:[1,1,1]};
   };
   apply.onclick=()=>{
@@ -65,10 +78,10 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   compare.onchange=()=>{view.hidden=!compare.checked;previous=null;};
   toggle.onchange=()=>toggle.blur();
   return f=>{
-    const eligible=rigEligible(f);
+    const eligible=supportsReview(f);
     const state=eligible&&toggle.checked?"骨骼原型":"原版 Atlas";
     if(status.textContent!==state)status.textContent=state;
-    const tick=eligible?f.age:-1;
+    const tick=eligible?f.state+":"+f.age:-1;
     if(!compare.checked||previous===tick)return;
     previous=tick;
     ctx.fillStyle="#101d2d";ctx.fillRect(0,0,view.width,view.height);
@@ -81,6 +94,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
     const s=.15, h=s*source.height*sprite.worldH/base.worldH, w=sprite.w/sprite.h*h;
     if(anim.atlasImage.complete&&anim.atlasImage.naturalWidth)ctx.drawImage(anim.atlasImage,
       sprite.x,sprite.y,sprite.w,sprite.h,68-w*sprite.pivot[0],110-h*sprite.pivot[1],w,h);
-    ctx.drawImage(frames[poseIndex(tick)],238-px*s,110-py*s,width*s,height*s);
+    renderPose(f,base.worldH*anim.stature(f)/source.height);
+    ctx.drawImage(frame,238-px*s,110-py*s,width*s,height*s);
   };
 }

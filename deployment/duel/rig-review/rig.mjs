@@ -32,19 +32,19 @@ export function poseIndex(age) {
   return 6+Math.floor((tick-move.activeEnd)*4/(move.end-move.activeEnd));
 }
 
-function leg(hip,knee,ankle,target){
+function leg(hip,knee,ankle,target,foot=ankle){
   const a=distance(hip,knee), b=distance(knee,ankle);
-  const d=distance(target,ankle);
+  const d=distance(target,foot);
   const span=Math.max(Math.abs(a-b)+.001,Math.min(a+b-.001,d));
   const turn=Math.acos((a*a+span*span-b*b)/(2*a*span));
   const side=Math.sign(Math.sin(angle(hip,knee)-angle(hip,ankle)))||1;
-  const bearing=angle(target,ankle)+side*turn;
+  const bearing=angle(target,foot)+side*turn;
   const joint=add(target,[a*Math.cos(bearing),a*Math.sin(bearing)]);
-  return {hip:target,knee:joint,ankle,reachable:Math.abs(span-d)<.002};
+  return {hip:target,knee:joint,ankle:foot,reachable:Math.abs(span-d)<.002};
 }
 
-export function samplePose(index) {
-  const [dx,dy,turn,up,fore,blade,coat]=poses[index];
+export function samplePose(index,{params=poses[index],feet=plantedFeet}={}) {
+  const [dx,dy,turn,up,fore,blade,coat]=params;
   const root=add(bind.pelvis,[dx,dy]);
   const body = point=>add(root,rotate(delta(bind.pelvis,point),radians(turn)));
   const shoulder=body(bind.shoulder), elbow=add(shoulder,rotate(delta(bind.shoulder,bind.elbow),radians(turn+up)));
@@ -54,8 +54,8 @@ export function samplePose(index) {
   const backShoulder=body(bind.backShoulder);
   const backElbow=add(backShoulder,rotate(delta(bind.backShoulder,bind.backElbow),radians(turn-up*.25)));
   const backGrip=add(backElbow,rotate(delta(bind.backElbow,bind.backGrip),radians(turn-fore*.15)));
-  const front=leg(bind.frontHip,bind.frontKnee,bind.frontAnkle,add(bind.frontHip,[dx*.5,dy]));
-  const back=leg(bind.backHip,bind.backKnee,bind.backAnkle,add(bind.backHip,[dx*.39,dy]));
+  const front=leg(bind.frontHip,bind.frontKnee,bind.frontAnkle,add(bind.frontHip,[dx*.5,dy]),feet[0]);
+  const back=leg(bind.backHip,bind.backKnee,bind.backAnkle,add(bind.backHip,[dx*.39,dy]),feet[1]);
   return {root,neck:body(bind.neck),turn:radians(turn),coat:radians(turn+coat),shoulder,elbow,grip,tip,bladeAngle,
     contact:[grip[0]+(tip[0]-grip[0])*.8,grip[1]+(tip[1]-grip[1])*.8],
     backShoulder,backElbow,backGrip,front,back};
@@ -90,7 +90,7 @@ const patches = [
   ["coatRoot", [213,218,16,13], [34,22], p=>p.root, p=>p.coat, "#202d44"],
   ["shoulder", [414,94,22,13], [25,18], p=>p.shoulder, p=>p.turn, "#222d43"],
   ["elbow", [462,86,14,24], [22,21], p=>p.elbow, p=>angle(p.shoulder,p.elbow), "#31445d"],
-  ["grip", [558,96,15,11], [17,10], p=>p.grip, p=>p.bladeAngle, "#2b2b34"],
+  ["grip", [558,96,15,11], [20,9], p=>p.grip, p=>p.bladeAngle, "#2b2b34"],
 ];
 const pivots = {
   torso:"pelvis",head:"neck",coat:"pelvis",frontUpper:"frontHip",frontLower:"frontKnee",frontBoot:"frontAnkle",
@@ -113,8 +113,8 @@ export function seamRegions(p) {
     ({id,sourceRect,radii,center:point(p),angle:rotation(p),color}));
 }
 
-export function drawRig(ctx,image,index,{repaired=true}={}) {
-  const p=samplePose(index);
+export function drawRig(ctx,image,index,{repaired=true,pose=samplePose(index)}={}) {
+  const p=pose;
   if(repaired)for(const {center,angle,radii:[rx,ry],color,sourceRect} of seamRegions(p)){
     ctx.save();
     ctx.translate(...center);ctx.rotate(angle);

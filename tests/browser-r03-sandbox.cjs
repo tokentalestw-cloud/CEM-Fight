@@ -46,7 +46,7 @@ const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3155";
         }
         await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Idle");
         results[enabled][scenario]=await page.evaluate(()=>({events:window.trace,hp:window.__cemEngine3.game.players[1].hp}));
-        assert.equal(await page.locator("#rig-status").textContent(),"原版 Atlas");
+        assert.equal(await page.locator("#rig-status").textContent(),enabled?"骨骼原型":"原版 Atlas");
       }
     }
     assert.deepEqual(results.true,results.false);
@@ -65,8 +65,15 @@ const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3155";
     }
     await page.keyboard.down("d");
     await page.waitForFunction(()=>["Walk","RunStart","RunLoop"].includes(window.__cemEngine3.game.players[0].state));
+    await page.keyboard.down("Shift");
+    await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="RunLoop");
     await page.keyboard.up("d");
-    assert.equal(await page.locator("#rig-status").textContent(),"原版 Atlas");
+    await page.keyboard.up("Shift");
+    await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="RunStop");
+    await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Idle");
+    assert.equal(await page.locator("#rig-status").textContent(),"骨骼原型");
+    await page.locator('[data-action="jump"]').tap();
+    await page.waitForFunction(()=>document.querySelector("#rig-status").textContent==="原版 Atlas");
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify(results));
   }finally{await browser.close();}
