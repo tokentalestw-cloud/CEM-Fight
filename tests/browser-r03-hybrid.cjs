@@ -41,6 +41,24 @@ const out=process.env.CEM_RIG_ARTIFACTS;
         await page.click("#prev");
         assert.equal(await status.getAttribute("data-pose"),"8");
       }
+      if(rate==="1"){
+        for(const action of ["Walk","Turn","Attack2","Attack3","AirAttack","DashAttack","JumpRise","Landing",
+          "GuardLoop","HitHeavy","Knockdown","GetUp","Defeat","Skill1","Skill2","Skill3"]){
+          await page.selectOption("#action",action);
+          assert.equal(await status.getAttribute("data-pose"),"0");
+          await page.click("#next");
+          assert.equal(await status.getAttribute("data-pose"),"1");
+        }
+        await page.uncheck("#show-hybrid");
+        await page.check("#show-hybrid");
+        await page.selectOption("#speed",".5");
+        await page.click("#play");
+        await page.waitForFunction(()=>document.querySelector("#status").dataset.phase==="active");
+        await page.click("#play");
+        await page.selectOption("#action","Attack1");
+      }else{
+        await page.selectOption("#action","Skill2");
+      }
       await page.selectOption("#speed",rate);
       await page.click("#play");
       await page.waitForFunction(()=>document.querySelector("#status").dataset.phase==="active");

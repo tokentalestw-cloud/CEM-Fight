@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3000";
-const duration=Number(process.env.CEM_MOTION_MS||61000);
+const duration=Number(process.env.CEM_MOTION_MS||301000);
 
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
@@ -39,7 +39,7 @@ const duration=Number(process.env.CEM_MOTION_MS||61000);
     input.read=()=>{
      const phase=game.tick%155,dir=(Math.floor(game.tick/155)%2===0)?1:-1;
      return {x:phase<72?dir:0,y:0,held:{run:phase>=29&&phase<72},
-       pressed:new Set(phase===92?["attack"]:[])};
+       pressed:new Set(phase===92?[["attack","skill1","skill2","awaken"][Math.floor(game.tick/155)%4]]:[])};
     };
     const began=performance.now(),initialTick=game.tick;
     const heapStart=performance.memory?.usedJSHeapSize;

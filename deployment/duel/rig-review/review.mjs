@@ -1,6 +1,10 @@
 import {choosePose, resolveMoveStage} from "../training/clips.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
-import {drawRig,move,poseIndex,seamRegions} from "./rig.mjs";
+import {drawRig,poseIndex,seamRegions,samplePose} from "./rig.mjs";
+
+import {actions,reviewFighter} from "./actions.mjs";
+import {motionTarget} from "./locomotion.mjs";
+import {cleanReference} from "./sandbox.mjs";
 
 const $=id=>document.getElementById(id);
 const image=src=>{
@@ -9,12 +13,16 @@ const image=src=>{
   return result.decode().then(()=>result);
 };
 const atlas=atlasManifest.xiang;
-const [sprite,source]=await Promise.all([
+const [sprite,reference]=await Promise.all([
   image("/duel/art/"+atlas.image),
   image("/duel/art/xiang_action.png"),
 ]);
+const source=cleanReference(reference);
 const timeline=$("tick");
-timeline.max=move.end-1;
+const actionSelect=$("action");
+for(const [state,clip] of Object.entries(actions))actionSelect.add(new Option(clip.name,state));
+const current=()=>actions[actionSelect.value];
+timeline.max=current().ticks-1;
 let cursor=0, playing=false, previous;
 const phases={startup:"前搖",active:"有效",recovery:"後搖"};
 
@@ -32,21 +40,32 @@ function marker(ctx,point,name,color) {
   ctx.fillText(name,point[0]+8,point[1]-7);
 }
 function redraw() {
-  const age=Math.min(move.end-1,Math.floor(cursor));
-  const state={id:"xiang",state:"Attack1",move,age,legacyAnimation:true};
-  const frame=atlas.frames[choosePose(state).pose];
-  const i=poseIndex(age);
+  const clip=current();
+  const age=Math.min(clip.ticks-1,Math.floor(cursor));
+  const state=reviewFighter(actionSelect.value,age);
+  const frame=atlas.frames[choosePose(state).pose]??atlas.frames.idle_0;
+  const i=state.state==="Attack1"?poseIndex(age):age;
   stage(legacy);stage(hybrid);
   const displayScale=1.65;
   const h=frame.worldH*displayScale,w=frame.w/frame.h*h;
   const action=atlas.frames.action_main;
   const cutoutScale=action.worldH*displayScale/source.height;
-  legacy.drawImage(sprite,frame.x,frame.y,frame.w,frame.h,233-w*frame.pivot[0],309-h*frame.pivot[1],w,h);
+  const drawLegacy=ctx=>ctx.drawImage(sprite,frame.x,frame.y,frame.w,frame.h,233-w*frame.pivot[0],309-h*frame.pivot[1],w,h);
+  drawLegacy(legacy);
+  if(!$("show-hybrid").checked)drawLegacy(hybrid);
   hybrid.save();
   hybrid.translate(233-source.width*action.pivot[0]*cutoutScale,309-source.height*cutoutScale);
   hybrid.scale(cutoutScale,cutoutScale);
-  const p=drawRig(hybrid,source,i,{repaired:$("repair").checked});
-  if($("seams").checked){
+  const target=motionTarget(state,.25);
+  const p=samplePose(0,target);
+  if(target.roll){
+    const anchor=source.width*action.pivot[0];
+    hybrid.translate(anchor,source.height);
+    hybrid.rotate(target.roll*Math.PI/180);
+    hybrid.translate(-anchor,-source.height);
+  }
+  if($("show-hybrid").checked)drawRig(hybrid,source,0,{repaired:$("repair").checked,pose:p});
+  if($("show-hybrid").checked&&$("seams").checked){
     hybrid.lineWidth=2;
     hybrid.strokeStyle="#ffba73";
     for(const {id,center,radii,angle} of seamRegions(p)){
@@ -55,7 +74,7 @@ function redraw() {
       hybrid.fillText(id,center[0]+radii[0]+3,center[1]+6);
     }
   }
-  if($("overlay").checked){
+  if($("show-hybrid").checked&&$("overlay").checked){
     hybrid.strokeStyle="#89ead5";hybrid.lineWidth=2;
     for(const chain of [[p.front.hip,p.front.knee,p.front.ankle],[p.back.hip,p.back.knee,p.back.ankle],[p.shoulder,p.elbow,p.grip,p.tip]]){
       hybrid.beginPath();hybrid.moveTo(...chain[0]);
@@ -71,26 +90,32 @@ function redraw() {
   hybrid.restore();
   timeline.value=age;
   const phase=resolveMoveStage(state).stage;
-  $("status").textContent=`第 ${i+1}／10 個姿勢 · Tick ${age} · ${phases[phase]}`;
+  $("status").textContent=state.state==="Attack1" ? `第 ${i+1}／10 個姿勢 · Tick ${age} · ${phases[phase]}`
+    : `${clip.name} · Tick ${age}／${clip.ticks-1} · ${phases[phase]??"姿勢預覽"}`;
   $("status").dataset.pose=String(i);
   $("status").dataset.phase=phase;
 }
 function stop(){playing=false;$("play").textContent="播放";}
 function seek(next){stop();cursor=Number(next);redraw();}
 function step(direction){
+  if(actionSelect.value!=="Attack1"){
+    seek(Math.min(current().ticks-1,Math.max(0,Math.floor(cursor)+direction)));
+    return;
+  }
   const target=poseIndex(cursor)+direction;
   if(target<0||target>=10)return;
-  const tick=Array.from({length:move.end},(_,age)=>age).find(age=>poseIndex(age)===target);
+  const tick=Array.from({length:current().ticks},(_,age)=>age).find(age=>poseIndex(age)===target);
   seek(tick);
 }
 $("play").onclick=()=>{if(playing)stop();else{playing=true;previous=undefined;$("play").textContent="暫停";}};
 $("prev").onclick=()=>step(-1);
 $("next").onclick=()=>step(1);
-for(const id of ["overlay","repair","seams"])$(id).onchange=redraw;
+for(const id of ["overlay","repair","seams","show-hybrid"])$(id).onchange=redraw;
+actionSelect.onchange=()=>{timeline.max=current().ticks-1;seek(0);};
 timeline.oninput=()=>seek(timeline.value);
 function animate(now) {
   if(playing){
-    if(previous!==undefined)cursor=(cursor+Math.min(50,now-previous)*.06*Number($("speed").value))%move.end;
+    if(previous!==undefined)cursor=(cursor+Math.min(50,now-previous)*.06*Number($("speed").value))%current().ticks;
     previous=now;redraw();
   }
   requestAnimationFrame(animate);

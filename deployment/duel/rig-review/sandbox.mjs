@@ -9,7 +9,7 @@ function canvas(width,height){
   return node;
 }
 
-function cleanReference(image){
+export function cleanReference(image){
   const source=canvas(image.width,image.height);
   const ctx=source.getContext("2d",{willReadFrequently:true});
   ctx.drawImage(image,0,0);
@@ -47,7 +47,13 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
       frameCtx.translate(...offset);
-      drawRig(frameCtx,source,0,{pose:motion(f,worldScale)});
+      const pose=motion(f,worldScale);
+      if(pose.roll){
+        frameCtx.translate(px-offset[0],source.height);
+        frameCtx.rotate(pose.roll*Math.PI/180);
+        frameCtx.translate(offset[0]-px,-source.height);
+      }
+      drawRig(frameCtx,source,0,{pose});
     }
   }
   camera.reviewSprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{

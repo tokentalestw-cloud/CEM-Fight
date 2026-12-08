@@ -63,17 +63,44 @@ const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3155";
       await page.screenshot({path:process.env.CEM_RIG_SCREENSHOT});
       await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Idle");
     }
-    await page.keyboard.down("d");
+    await page.keyboard.down("a");
     await page.waitForFunction(()=>["Walk","RunStart","RunLoop"].includes(window.__cemEngine3.game.players[0].state));
     await page.keyboard.down("Shift");
-    await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="RunLoop");
-    await page.keyboard.up("d");
+    await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="RunLoop"&&Math.abs(window.__cemEngine3.game.players[0].vx)>240);
+    await page.keyboard.up("a");
     await page.keyboard.up("Shift");
     await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="RunStop");
     await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Idle");
     assert.equal(await page.locator("#rig-status").textContent(),"骨骼原型");
-    await page.locator('[data-action="jump"]').tap();
+    await page.locator('[data-action="dash"]').tap();
     await page.waitForFunction(()=>document.querySelector("#rig-status").textContent==="原版 Atlas");
+    const chains=await page.evaluate(()=>{
+      const {game,camera}=window.__cemEngine3;
+      const sample=(state)=>Boolean(camera.reviewSprite(state,camera.animation("xiang"),state.x,state.y,state.z,1,{e:0,f:0},1,1));
+      document.querySelector("#mastery-rate").value="0";
+      const [a,b]=game.players;
+      game.opponent="dummy";
+      Object.assign(a,{x:470,y:375,face:1,vx:0});
+      const command=(...keys)=>({x:0,y:0,held:{},pressed:new Set(keys)});
+      const hits=[];
+      function advance(key){
+        b.x=a.x+85;b.y=a.y;
+        const events=game.step(command(...(key?[key]:[])));
+        assertRig();
+        for(const e of events)if(e.kind==="hit")hits.push([e.amount,a.state]);
+      }
+      const rendered=new Set();
+      function assertRig(){
+        if((a.move||a.state==="Idle")&&sample(a))rendered.add(a.state);
+      }
+      for(let i=0;i<150;i++)advance(i<85&&i%7===0?"attack":null);
+      advance("attack");
+      for(let i=0;i<12;i++)advance();
+      for(let i=0;i<7;i++)advance("skill1");
+      return {states:[...rendered],cancel:a.moveKey,hits};
+    });
+    assert.ok(chains.states.includes("Attack2")&&chains.states.includes("Attack3")&&chains.states.includes("Skill1"),JSON.stringify(chains));
+    assert.equal(chains.cancel,"skill1");
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify(results));
   }finally{await browser.close();}
