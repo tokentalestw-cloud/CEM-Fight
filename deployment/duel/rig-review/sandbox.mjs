@@ -31,7 +31,7 @@ export function cleanReference(image){
 }
 
 export function createRigPainter(source,wardrobe,{network=false,character="xiang"}={}){
-  const offset=[110,190], width=1024,height=Math.max(640,offset[1]+source.height+70);
+  const offset=[110,190], width=1024,height=source.height>450?offset[1]+source.height+70:640;
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
   const base=atlasManifest[character].frames.action_main;
