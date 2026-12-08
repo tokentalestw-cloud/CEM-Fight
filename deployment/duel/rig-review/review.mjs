@@ -22,6 +22,9 @@ const actions=pilot?.actions??xiangActions;
 const reviewFighter=pilot?.fighter??xiangFighter;
 const targetFor=(fighter,scale)=>pilot?pilot.target(fighter):motionTarget(fighter,scale);
 const atlas=atlasManifest[character];
+const arena=new URL("/training/",location.origin);
+arena.searchParams.set(({xiang:"r03",fu:"r01",sheng:"r02",qi:"r04",xuan:"r05",chi:"r06",min:"r07",wei:"r08",yun:"r09"})[character]+"rig","1");
+$("sandbox-link").href=arena;
 const nav=document.querySelector("nav");
 for(const [id,entry] of Object.entries(pilotRigs)){
   if(!entry.title)continue;

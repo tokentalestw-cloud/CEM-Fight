@@ -1,3 +1,4 @@
+import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
@@ -34,6 +35,8 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   const offset=[110,190], width=1024,height=source.height>450?offset[1]+source.height+70:640;
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
+  const bounds=new URLSearchParams(location.search).get("rigCrop")==="1"?trackRigBounds(frameCtx,width,height):null;
+  let srcRect=null;
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];
   const px=offset[0]+(pilot?.pivot??source.width*base.pivot[0]),py=offset[1]+source.height;
@@ -46,6 +49,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       lastFighter=identity;lastKey=key;
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
+      bounds?.reset();
       frameCtx.translate(...offset);
       const target=pilot?.target(f);
       const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
@@ -55,6 +59,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
         frameCtx.translate(offset[0]-px,-source.height);
       }
       if(!wardrobe.draw(frameCtx,pose)&&character==="xiang")drawRig(frameCtx,source,0,{pose});
+      srcRect=bounds?.rect()??null;
     }
   }
   const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
@@ -66,12 +71,12 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     const worldScale=base.worldH*anim.stature(f)/source.height;
     renderPose(f,worldScale*charScale);
     const size=worldScale*scale;
-    const left=x*scale+matrix.e-f.face*px*size,right=left+f.face*width*size;
-    const top=(y-z)*scale+matrix.f-py*size,bottom=top+height*size;
-    return {image:frame,transient:true,srcRect:null,quad:[left,top,right,top,left,bottom,right,bottom],
+    const left=x*scale+matrix.e-f.face*px*size;
+    const top=(y-z)*scale+matrix.f-py*size;
+    return {image:frame,transient:true,srcRect,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
       opacity,flash:0,tint:[1,1,1]};
   };
-  return {sprite,renderPose,frame,base,px,py,width,height};
+  return {sprite,renderPose,frame,base,px,py,width,height,get srcRect(){return srcRect;}};
 }
 
 export async function setupSandbox({camera,getGame,reset,queueAttack,controls,character="xiang"}){

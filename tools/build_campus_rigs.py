@@ -13,7 +13,7 @@ character = {
               (54,111),(76,157),(89,192),(37,114),(24,155),(13,191)], "綠野長風衣", "#355c35", "#b1d387", 0),
     "chi": ([(54,110),(51,49),(48,53),(64,67),(84,55),(109,26),(39,58),(56,78),(82,93),
              (64,115),(78,153),(83,191),(46,116),(33,155),(16,193)], "磁軌工裝", "#554625", "#e1b567", 1),
-    "min": ([(48,105),(51,46),(48,52),(58,73),(79,59),(103,36),(36,55),(51,76),(70,73),
+    "min": ([(48,105),(51,46),(48,52),(58,73),(69,48),(103,36),(36,55),(51,76),(70,73),
              (58,111),(76,153),(78,192),(41,109),(31,153),(17,193)], "典藏學袍", "#225660", "#e9c483", 2),
     "wei": ([(76,112),(88,49),(90,55),(110,58),(130,56),(171,82),(69,56),(63,76),(37,101),
              (85,116),(115,152),(130,192),(66,119),(40,157),(20,194)], "雷行短披風", "#443d20", "#f8dc64", 3),
@@ -66,7 +66,13 @@ for name,(coordinates,label,base,trim,variant) in character.items():
     layer("coat","pelvis",(px-33,py-6,px+11,py+43))
     gx,gy=coordinates[4]
     layer("hand","grip",(gx-9,gy-9,gx+11,gy+8))
-    if name in ("xuan","min","yun"):
+    if name=="min":
+        # Reconstruct the book silhouette from its approved cover/page pixels only.
+        # Its projected cyan imagery uses the existing combat VFX outside this polygon.
+        equip.append(dict(id="blade",slot="blade",source="approved",order=130,
+            crop=[188,100,138,89],pivot=[bind["grip"][0]-188,bind["grip"][1]-100],
+            mask=[[0,38],[18,8],[43,3],[67,20],[109,10],[137,5],[127,51],[92,73],[49,88],[11,74]]))
+    elif name in ("xuan","yun"):
         # Keep the held book/tablet as an independent attachment. Floating energy art belongs to skill VFX.
         layer("blade","grip",(gx-9,gy-13,gx+19,gy+5),True)
     elif name=="wei":

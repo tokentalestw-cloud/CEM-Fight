@@ -102,7 +102,17 @@ function reset() {
 }
 
 for (const id of ["character", "opponent"]) {
-  $(id).addEventListener("change", () => { $(id).blur(); if (!alphaMode) reset(); });
+  $(id).addEventListener("change",()=>{
+    $(id).blur();
+    if(id==="character"&&rigSandbox&&playable($(id).value)&&$(id).value!==rigCharacter){
+      const next=new URL(location.href);
+      for(const character of roster)next.searchParams.delete(visuals[character].number.toLowerCase()+"rig");
+      next.searchParams.set(visuals[$(id).value].number.toLowerCase()+"rig","1");
+      location.assign(next);
+      return;
+    }
+    if(!alphaMode)reset();
+  });
 }
 $("map-select")?.addEventListener("change", () => {
   $("map-select").blur();

@@ -1,1 +1,1 @@
-{"id":"min-equipment","kind":"weapon","label":"青色記憶法書","prototype":true,"sources":{"approved":"min_action.png"},"layers":[{"id":"blade","slot":"blade","source":"approved","crop":[208,137,84,53],"pivot":[27,39],"order":130}]}
+{"id":"min-equipment","kind":"weapon","label":"青色記憶法書","prototype":true,"sources":{"approved":"min_action.png"},"layers":[{"id":"blade","slot":"blade","source":"approved","order":130,"crop":[188,100,138,89],"pivot":[17,43],"mask":[[0,38],[18,8],[43,3],[67,20],[109,10],[137,5],[127,51],[92,73],[49,88],[11,74]]}]}
