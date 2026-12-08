@@ -138,3 +138,5 @@ html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;bac
 .alpha-live.alpha-paused .lab-settings{display:block}
 #mastery:not([hidden]){flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0;border:1px solid #527792;border-radius:8px}
 #mastery output{color:#9de2ff;font-variant-numeric:tabular-nums}
+#rig-sandbox:not([hidden]){flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0;border:1px solid #527792;border-radius:8px}
+#rig-views:not([hidden]){position:absolute;z-index:2;left:50%;top:max(48px,calc(env(safe-area-inset-top) + 40px));transform:translateX(-50%);width:min(340px,39vw);height:auto;border:1px solid #527792;border-radius:8px;pointer-events:none}

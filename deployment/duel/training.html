@@ -21,6 +21,13 @@
 <button id="mastery-attack" type="button">測試普攻</button>
 <button id="mastery-step" type="button">前進 1 tick</button>
 <output id="mastery-status"></output></fieldset>
+<fieldset id="rig-sandbox" hidden><legend>R03 Attack1 沙盒</legend>
+<label><input id="rig-enable" type="checkbox">沙盒骨骼</label>
+<label><input id="rig-compare" type="checkbox">並排比較</label>
+<label>示範<select id="rig-scenario"><option value="hit">命中</option><option value="miss">揮空</option><option value="guard">防禦</option></select></label>
+<button id="rig-apply" type="button">重置並試斬</button>
+<output id="rig-status">載入中</output>
+</fieldset>
 <label>場地<select id="map-select" aria-label="訓練場地"><option value="lawn">清華大草坪</option><option value="cafeteria">清華小吃部</option><option value="library">清華圖書館</option><option value="plum">清大梅園</option><option value="materials">清大材料館前</option><option value="delta">台達館前面</option></select></label>
 <label><input id="health" type="checkbox" checked>無限血量</label>
 <label><input id="energy" type="checkbox" checked>無限能量</label>
@@ -63,6 +70,8 @@
 </section>
 <section id="battle" class="arena-frame">
 <canvas id="canvas" width="960" height="500" aria-label="訓練場及戰鬥狀態"></canvas>
+<canvas id="rig-views" width="340" height="125" hidden aria-label="同期動畫比較"></canvas>
+
 <div id="touch">
 <div id="stick-zone"><button id="stick" aria-label="虛擬搖桿"><span></span></button></div>
 <div class="actions">

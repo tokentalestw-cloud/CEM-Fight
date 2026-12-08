@@ -54,7 +54,9 @@ for (const id of roster) {
 }
 
 const urlParams = new URLSearchParams(location.search);
-const mastery = !alphaMode && urlParams.has("mastery");
+const rigSandbox = location.pathname.replace(/\/$/,"")==="/training" && urlParams.get("r03rig")==="1";
+const mastery = !alphaMode && (urlParams.has("mastery")||rigSandbox);
+let updateRig;
 const masterySource=$("mastery-source"), masteryRate=$("mastery-rate");
 let masteryTime=0, stepPending=false, attackPending=false;
 if(mastery){
@@ -305,6 +307,14 @@ if (alphaMode) {
   };
 }
 reset();
+if(rigSandbox){
+  $("rig-sandbox").hidden=false;
+  import("../rig-review/sandbox.mjs").then(({setupSandbox})=>setupSandbox({
+    camera,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
+    controls:{toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),
+      scenario:$("rig-scenario"),apply:$("rig-apply"),opponent:$("opponent"),health:$("health")}
+  })).then(update=>{updateRig=update;}).catch(()=>{$("rig-status").textContent="原型載入失敗，使用原版";});
+}
 
 function render(now) {
   const active = !document.body.classList.contains("portrait-blocked") && !document.hidden && (!alphaMode || started);
@@ -386,9 +396,10 @@ function render(now) {
     const elapsed = previousTime ? (now - previousTime) / 1000 : 1 / 60;
     if (!loading && !paused) camera.observeFrame(elapsed);
     camera.draw(game, previous, alpha, Math.min(0.05, Math.max(0.001, elapsed)), options, effects);
+    updateRig?.(f);
     if(mastery){
       const clip=camera.animation(f.id,f.enemyArt).debugInfo(f);
-      const availability=productionManifest.xiang?.Attack1 ? "" : "等待新版 PNG · ";
+      const availability=rigSandbox ? "沙盒試斬 · " : productionManifest.xiang?.Attack1 ? "" : "等待新版 PNG · ";
       const text=`${availability}${clip.state} · ${clip.stage} · ${clip.frameIndex+1}/${clip.frameCount}`;
       if($("mastery-status").textContent!==text)$("mastery-status").textContent=text;
     }
