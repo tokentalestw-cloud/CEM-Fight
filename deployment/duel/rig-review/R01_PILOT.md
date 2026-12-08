@@ -20,3 +20,18 @@ R03 另增加後手腕和外套內側的局部補片，並收斂冒險披風的�
 ## 目錄發佈與隔離房間
 
 本機匯入的 PNG、JSON 由瀏覽器預覽。目錄新增則需先在開發分支提交 PNG、manifest 與角色 catalog，執行 `node tools/validate_r03_skins.mjs`，再用編輯器檢查 33 狀態、圖層、接縫和命中一致性。最後在啟用 `CEM_DUEL_COSMETICS=1` 的隔離伺服器用兩個瀏覽器測試 `/duel/?cosmetics=1`，驗證雙方顯示、無效 ID 回退及重連。房間只同步角色目錄允許的外觀 ID。加入或建房時讀取該角色的本機選擇；重連沿用房間既有選擇。
+
+## 順序五分鐘效能基準
+
+使用 Playwright 控制 headless Chromium、844×390／DPR 2、Canvas 2D。先完成雙人，再開始四人。兩組均經自由對戰正常入口，持續交替輸入，測試腳本把血量補滿以維持場上人數。測試為既有 Atlas 對戰場景基準，3D GPU 記憶體、完整骨骼多人壓力及 iPhone 實機另待量測。錄影在兩輪都結束後才開始。
+
+| 場上人數 | 秒數 | FPS | P95／P99 幀時間 | >33.34 ms | JS heap 起／終 | 名冊 Atlas RGBA 估算 | 模擬 tick |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 300.141 | 54.58 | 33.30／50.10 ms | 611 | 3.86／6.55 MB | 21.11 MB | 17,972 |
+| 4 | 300.156 | 59.71 | 16.80／16.80 ms | 36 | 3.67／5.43 MB | 37.09 MB | 18,004 |
+
+雙人階段有其他短時自動化驗證共用執行環境，因此不能從這組資料判定四人場景較快，也不能以兩次 heap 取樣判定是否存在記憶體洩漏。Atlas RGBA 只計算名冊已載入的去重貼圖。
+
+[原始 NDJSON](evidence/wardrobe-endurance.ndjson)。重跑使用 `CHROMIUM_PATH=/usr/bin/chromium node tests/browser-wardrobe-endurance.cjs`。可用 `CEM_BENCH_SECONDS` 設定不同取樣時間。
+
+[正常速度影片](evidence/r01-normal.mp4)與[四分之一速度影片](evidence/r01-quarter.mp4)使用相同的瀏覽器 Canvas 實際渲染畫格，每個模擬 tick 擷取一次。內容為兩套服裝的三段普攻、重拳與兩個技能，由審查頁時間軸播放。

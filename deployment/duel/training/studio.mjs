@@ -62,9 +62,10 @@ const masterySource=$("mastery-source"), masteryRate=$("mastery-rate");
 let masteryTime=0, stepPending=false, attackPending=false;
 if(mastery){
   $("mastery").hidden=false;
-  masterySource.querySelector('[value="production"]').disabled=!productionManifest.xiang?.Attack1;
-  masterySource.value=productionManifest.xiang?.Attack1?"production":"legacy";
-  $("mastery-status").textContent=productionManifest.xiang?.Attack1 ? "Attack1 新版已安裝" : "等待新版 Attack1 PNG";
+  const installed=productionManifest[rigCharacter]?.Attack1;
+  masterySource.querySelector('[value="production"]').disabled=!installed;
+  masterySource.value=installed?"production":"legacy";
+  $("mastery-status").textContent=installed ? "Attack1 新版已安裝" : "等待新版 Attack1 PNG";
   $("mastery-attack").onclick=()=>{attackPending=true;};
   $("mastery-step").onclick=()=>{ masteryRate.value="0"; stepPending=true; };
 }
@@ -310,6 +311,10 @@ if (alphaMode) {
 reset();
 if(rigSandbox){
   $("rig-sandbox").hidden=false;
+  if(rigCharacter==="fu"){
+    $("rig-sandbox").querySelector("legend").textContent="R01 動作沙盒";
+    $("rig-apply").textContent="重置並試拳";
+  }
   import("../rig-review/sandbox.mjs").then(({setupSandbox})=>setupSandbox({
     camera,character:rigCharacter,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
     controls:{toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),

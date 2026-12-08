@@ -1,0 +1,2 @@
+{"count":2,"seconds":300.141,"renderer":"canvas2d","fps":54.58428341842031,"p95":33.29999999998836,"p99":50.10000000000582,"over33":611,"initialHeap":3862941,"finalHeap":6552716,"loadedAtlasBytes":21110784,"ticks":17972}
+{"count":4,"seconds":300.156,"renderer":"canvas2d","fps":59.709200434466815,"p95":16.79999999998836,"p99":16.800000000017462,"over33":36,"initialHeap":3669578,"finalHeap":5425052,"loadedAtlasBytes":37089984,"ticks":18004}

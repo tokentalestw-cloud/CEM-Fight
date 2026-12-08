@@ -451,6 +451,7 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
   netSession = null;
   netGameView = null;
   netPrev.length = 0;
+  cosmeticPainter?.then(update=>update([])).catch(()=>{});
   if (socket) {
     const ws = socket;
     socket = null;
