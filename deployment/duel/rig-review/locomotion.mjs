@@ -10,7 +10,7 @@ const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
 
-export const supportsReview=f=>f?.id==="xiang"&&f.slot===0&&Object.hasOwn(actions,f.state)&&(!actions[f.state].key||validAttack(f));
+export const supportsReview=(f,slot=0)=>f?.id==="xiang"&&f.slot===slot&&Object.hasOwn(actions,f.state)&&(!actions[f.state].key||validAttack(f));
 
 function foot(anchor,phase,scale,height,weight,direction){
   const t=((phase%1)+1)%1;

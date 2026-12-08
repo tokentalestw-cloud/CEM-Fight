@@ -18,6 +18,21 @@ ROOM_CODE_DIGITS = 4
 STEP = 1 / 60
 RECONNECT_GRACE_SECONDS = 2.5
 
+COSMETIC_CATALOG = json.loads(
+    (PROJECT / "deployment/duel/rig-review/skins/catalog.json").read_text(encoding="utf-8")
+)
+
+
+def resolve_cosmetics(character, value):
+    if character != "xiang" or os.getenv("CEM_DUEL_COSMETICS") != "1":
+        return None
+    values = value if isinstance(value, dict) else {}
+    return {
+        kind: values.get(kind) if values.get(kind) in options else options[0]
+        for kind, options in COSMETIC_CATALOG.items()
+    }
+
+
 GROUND_MIN_Y = 250.0
 GROUND_MAX_Y = 485.0
 ARENA_MIN_X = 18.0
@@ -141,6 +156,7 @@ class Room:
         self.code = code
         self.core_key = secrets.token_hex(12)
         self.shared_state = None
+        self.cosmetics = {}
         self.paused_at = None
         self.solo = solo
         self.stage = 0
@@ -661,6 +677,8 @@ class Room:
         )
         if self.shared_state:
             state.update(self.shared_state,sharedCore=True)
+        if self.cosmetics:
+            state["cosmetics"] = self.cosmetics
         for player in tuple(self.players):
             socket = player.socket
             if socket is None:
@@ -826,6 +844,9 @@ async def socket_handler(request):
                     slot = len(room.players)
                     player = Fighter(ws, character, slot)
                     room.players.append(player)
+                    cosmetics = resolve_cosmetics(character, data.get("cosmetics"))
+                    if cosmetics is not None:
+                        room.cosmetics[slot] = cosmetics
                     if room.solo:
                         room.started = True
                         room.start_stage(time.monotonic())

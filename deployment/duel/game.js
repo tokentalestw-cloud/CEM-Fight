@@ -225,13 +225,26 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
   };
 }
 
+const cosmeticSandbox = !solo && new URLSearchParams(location.search).get("cosmetics") === "1";
+let cosmeticPainter;
+
+function renderDuelCosmetics(fighters) {
+  if (!cosmeticSandbox || !fighters.some(fighter => fighter.cosmetics)) return;
+  cosmeticPainter ??= import("./rig-review/duel-skins.mjs").then(({setupDuelSkins}) => setupDuelSkins(camera));
+  cosmeticPainter.then(update => update(fighters)).catch(() => {});
+}
+
 function connectDuelSocket(initialPayload) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${proto}//${location.host}/duel/ws`);
   socket = ws;
 
   ws.addEventListener("open", () => {
-    ws.send(JSON.stringify(initialPayload));
+    let cosmetics;
+    if (cosmeticSandbox && initialPayload.character === "xiang") {
+      try { cosmetics = JSON.parse(localStorage.getItem("cem.r03.wardrobe.v1")); } catch {}
+    }
+    ws.send(JSON.stringify({...initialPayload, cosmetics}));
   });
 
   ws.addEventListener("message", ev => {
@@ -320,6 +333,9 @@ function connectDuelSocket(initialPayload) {
       if (netGameView && !wasWaiting) snapCoords(netGameView.players, netPrev);
       const prevPlayers = (!wasWaiting && netGameView?.players) ? netGameView.players : [];
       const mapped = msg.fighters.map((sf, idx) => mapServerFighterToEngine(sf, idx, prevPlayers[idx], tick));
+
+      for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? null;
+      renderDuelCosmetics(mapped);
 
       // Emit Engine 3.0 VFX & Audio for server combat events
       if (Array.isArray(msg.events) && msg.events.length) {

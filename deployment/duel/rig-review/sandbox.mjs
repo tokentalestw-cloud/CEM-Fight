@@ -28,6 +28,47 @@ export function cleanReference(image){
   return source;
 }
 
+export function createRigPainter(source,wardrobe,{network=false}={}){
+  const offset=[110,190], width=1024,height=640;
+  const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
+  const frameCtx=frame.getContext("2d");
+  const base=atlasManifest.xiang.frames.action_main;
+  const px=offset[0]+source.width*base.pivot[0],py=offset[1]+source.height;
+  let motion=createReviewMotion(),lastFighter,lastKey;
+  function renderPose(f,worldScale){
+    const identity=network?f.slot:f;
+    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision].join(":");
+    if(lastFighter!==identity||lastKey!==key){
+      if(lastFighter!==identity)motion=createReviewMotion();
+      lastFighter=identity;lastKey=key;
+      frameCtx.setTransform(1,0,0,1,0,0);
+      frameCtx.clearRect(0,0,width,height);
+      frameCtx.translate(...offset);
+      const pose=motion(f,worldScale);
+      if(pose.roll){
+        frameCtx.translate(px-offset[0],source.height);
+        frameCtx.rotate(pose.roll*Math.PI/180);
+        frameCtx.translate(offset[0]-px,-source.height);
+      }
+      if(!wardrobe.draw(frameCtx,pose))drawRig(frameCtx,source,0,{pose});
+    }
+  }
+  const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
+    if(!supportsReview(f,network?f.slot:0)){
+      if((network?f.slot:f)===lastFighter){lastFighter=null;lastKey=null;}
+      return null;
+    }
+    const worldScale=base.worldH*anim.stature(f)/source.height;
+    renderPose(f,worldScale*charScale);
+    const size=worldScale*scale;
+    const left=x*scale+matrix.e-f.face*px*size,right=left+f.face*width*size;
+    const top=(y-z)*scale+matrix.f-py*size,bottom=top+height*size;
+    return {image:frame,transient:true,srcRect:null,quad:[left,top,right,top,left,bottom,right,bottom],
+      opacity,flash:0,tint:[1,1,1]};
+  };
+  return {sprite,renderPose,frame,base,px,py,width,height};
+}
+
 export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   const {toggle,compare,view,status,scenario,apply,opponent,health}=controls;
   const image=new Image();
@@ -41,43 +82,9 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   camera.reviewSkinStats=()=>({retainedBytes:wardrobe.memoryBytes,activeBytes:wardrobe.active?.activeBytes,
     sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id)});
 
-  const offset=[110,190], width=1024,height=640;
-  const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
-  const frameCtx=frame.getContext("2d");
-  const base=atlasManifest.xiang.frames.action_main;
-  const px=offset[0]+source.width*base.pivot[0],py=offset[1]+source.height;
-  let motion=createReviewMotion(),lastFighter,lastKey;
-  function renderPose(f,worldScale){
-    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision].join(":");
-    if(lastFighter!==f||lastKey!==key){
-      if(lastFighter!==f)motion=createReviewMotion();
-      lastFighter=f;lastKey=key;
-      frameCtx.setTransform(1,0,0,1,0,0);
-      frameCtx.clearRect(0,0,width,height);
-      frameCtx.translate(...offset);
-      const pose=motion(f,worldScale);
-      if(pose.roll){
-        frameCtx.translate(px-offset[0],source.height);
-        frameCtx.rotate(pose.roll*Math.PI/180);
-        frameCtx.translate(offset[0]-px,-source.height);
-      }
-      if(!wardrobe.draw(frameCtx,pose))drawRig(frameCtx,source,0,{pose});
-    }
-  }
-  camera.reviewSprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
-    if(!supportsReview(f)){
-      if(f===lastFighter){lastFighter=null;lastKey=null;}
-      return null;
-    }
-    if(!toggle.checked)return null;
-    const worldScale=base.worldH*anim.stature(f)/source.height;
-    renderPose(f,worldScale*charScale);
-    const size=worldScale*scale;
-    const left=x*scale+matrix.e-f.face*px*size,right=left+f.face*width*size;
-    const top=(y-z)*scale+matrix.f-py*size,bottom=top+height*size;
-    return {image:frame,transient:true,srcRect:null,quad:[left,top,right,top,left,bottom,right,bottom],
-      opacity,flash:0,tint:[1,1,1]};
-  };
+  const painter=createRigPainter(source,wardrobe);
+  const {renderPose,frame,base,px,py,width,height}=painter;
+  camera.reviewSprite=(...args)=>toggle.checked?painter.sprite(...args):null;
   apply.onclick=()=>{
     opponent.value=scenario.value==="guard"?"guard":"dummy";
     health.checked=false;
