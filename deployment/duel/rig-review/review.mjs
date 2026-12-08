@@ -22,10 +22,16 @@ const actions=pilot?.actions??xiangActions;
 const reviewFighter=pilot?.fighter??xiangFighter;
 const targetFor=(fighter,scale)=>pilot?pilot.target(fighter):motionTarget(fighter,scale);
 const atlas=atlasManifest[character];
+const nav=document.querySelector("nav");
+for(const [id,entry] of Object.entries(pilotRigs)){
+  if(!entry.title)continue;
+  const link=document.createElement("a");link.href="?fighter="+id;link.textContent=entry.title;nav.append(link);
+}
 const titles={fu:"R01 福哥",sheng:"R02 阿盛",qi:"R04 阿棋"};
 if(pilot){
-  document.title="CEM Fight · "+titles[character]+" 換裝原型";
-  document.querySelector("h1").textContent=titles[character]+"｜換裝與動作比較";
+  const title=pilot.title??titles[character];
+  document.title="CEM Fight · "+title+" 換裝原型";
+  document.querySelector("h1").textContent=title+"｜換裝與動作比較";
 }
 const [sprite,reference]=await Promise.all([
   image("/duel/art/"+atlas.image),

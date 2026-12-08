@@ -1,3 +1,5 @@
+import {campusBinds} from "./campus-binds.mjs";
+import {campusClips} from "./campus-clips.mjs";
 import {actions,reactionPose,reviewFighter} from "./actions.mjs";
 import {fuActions,fuFighter,fuTarget} from "./fu-rig.mjs";
 import {profiles} from "../training/moves.mjs";
@@ -60,3 +62,11 @@ export const pilotRigs={
     skill1:[-9,7,14,24,45,-13,19],skill2:[-16,5,-15,-35,-15,3,24],awaken:[-13,-6,-17,-47,-33,9,28]
   },{Attack1:"晶刃引導",Attack2:"橫向晶陣",Attack3:"落晶",HeavyAttack:"蓄勢裂晶",Skill1:"晶格陣",Skill2:"結晶囚牢",Skill3:"晶體裂解"})
 };
+
+const poseKeys=["Attack1","Attack2","Attack3","HeavyAttack","AirAttack","DashAttack","skill1","skill2","awaken"];
+const stateKeys=[...poseKeys.slice(0,6),"Skill1","Skill2","Skill3"];
+for(const [id,clip] of Object.entries(campusClips)){
+  const poses=Object.fromEntries(poseKeys.map((key,index)=>[key,clip.poses[index]]));
+  const names=Object.fromEntries(stateKeys.map((key,index)=>[key,clip.names[index]]));
+  pilotRigs[id]={...makePilot(id,campusBinds[id],clip.stance,poses,names),title:clip.title};
+}

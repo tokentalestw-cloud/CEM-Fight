@@ -1,4 +1,4 @@
-import {SkinManager,readSkinCatalog} from "./skins.mjs";
+import {SkinManager,readSkinCatalog,wardrobePreferenceKey} from "./skins.mjs";
 import {cleanReference,createRigPainter} from "./sandbox.mjs";
 
 export async function setupDuelSkins(camera){
@@ -26,7 +26,7 @@ export async function setupDuelSkins(camera){
       if(!fighters.some(fighter=>fighter.slot===slot&&fighter.cosmetics))slots.delete(slot);
     }
     for(const fighter of fighters){
-      if(!["xiang","fu","sheng","qi"].includes(fighter.id)||!fighter.cosmetics)continue;
+      if(!wardrobePreferenceKey(fighter.id)||!fighter.cosmetics)continue;
       const key=JSON.stringify(fighter.cosmetics);
       let entry=slots.get(fighter.slot);
       if(entry?.character!==fighter.id){

@@ -6,7 +6,7 @@ const wardrobe="deployment/duel/rig-review/skins/";
 const character=process.env.CEM_PILOT_CHARACTER||(process.env.CEM_TEST_R01==="1"?"fu":"xiang");
 const [asset,variant,actionCount]=({
   fu:["r01-rescue.png","fu-rescue",33],xiang:["r03-campus.png","campus",33],
-  sheng:["sheng-pilot-overlay.png","sheng-alt",34],qi:["qi-pilot-overlay.png","qi-alt",33]
+  sheng:["sheng-pilot-overlay.png","sheng-alt",34],qi:["qi-pilot-overlay.png","qi-alt",33],min:["min-campus-overlay.png","min-alt",33]
 })[character];
 const referenceName=character+"_action.png";
 (async()=>{

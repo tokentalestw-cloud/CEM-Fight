@@ -1,0 +1,1 @@
+{"id":"yun-equipment","kind":"weapon","label":"分子平板","prototype":true,"sources":{"approved":"yun_action.png"},"layers":[{"id":"blade","slot":"blade","source":"approved","crop":[189,125,81,52],"pivot":[26,38],"order":130}]}
