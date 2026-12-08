@@ -138,6 +138,7 @@ async function sample(draw){
     totals,heapBytes:performance.memory?.usedJSHeapSize??null};
 }
 $("run").onclick=async()=>{
+  $("status").textContent="暖機中";
   $("run").disabled=true;
   try{
     const options={count:Number($("actor-count").value),tier:Number($("tier").value),
