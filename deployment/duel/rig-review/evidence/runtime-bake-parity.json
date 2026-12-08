@@ -1,0 +1,64 @@
+{
+  "samples": [
+    {
+      "state": "Idle",
+      "face": 1,
+      "mean": 0.0024648337595907927
+    },
+    {
+      "state": "GuardLoop",
+      "face": 1,
+      "mean": 0.001286764705882353
+    },
+    {
+      "state": "Attack1",
+      "face": 1,
+      "mean": 0.0024648337595907927
+    },
+    {
+      "state": "Idle",
+      "face": -1,
+      "mean": 0.0014050511508951406
+    },
+    {
+      "state": "GuardLoop",
+      "face": -1,
+      "mean": 0.00032289002557544757
+    },
+    {
+      "state": "Attack1",
+      "face": -1,
+      "mean": 0.0014050511508951406
+    }
+  ],
+  "status": {
+    "state": "budget",
+    "done": 16,
+    "total": 66,
+    "packed": 6,
+    "bytes": 8388608,
+    "ms": 685.8999999985099
+  },
+  "dynamicIsLive": true,
+  "combatParity": true,
+  "cancelled": true,
+  "switched": {
+    "retainedBytes": 1042944,
+    "activeBytes": 1042944,
+    "sources": 1,
+    "ids": [
+      "min-alt",
+      "min-equipment",
+      "default"
+    ],
+    "bake": {
+      "state": "budget",
+      "done": 16,
+      "total": 66,
+      "packed": 6,
+      "bytes": 8388608,
+      "ms": 102.69999999552965
+    },
+    "rendered": "baked"
+  }
+}

@@ -8,6 +8,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
     const errors=[];
     const mixed=process.env.CEM_TEST_MIXED==="1";
     const expansion=process.env.CEM_TEST_R02_R04==="1";
+    const baked=process.env.CEM_TEST_BAKED==="1";
     const campus=process.env.CEM_TEST_CAMPUS==="1";
     const [idA,idB]=campus?["min","wei"]:expansion?["sheng","qi"]:["xiang",mixed?"fu":"xiang"];
     for(const [page,selection] of [[a,campus?{skin:"min-alt",weapon:"unknown"}:expansion?{skin:"sheng-alt",weapon:"unknown"}:{skin:"campus",weapon:"iron",accessory:"pin"}],
@@ -27,7 +28,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
           }
         };
       },{value:selection,character});
-      await page.goto(base+"/duel/?cosmetics=1");
+      await page.goto(base+"/duel/?cosmetics=1"+(baked?"&rigMode=baked&rigCrop=1":""));
       await page.selectOption("#fighter",character);
     }
     await a.click("#create");
@@ -47,6 +48,11 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
         const {camera,game}=window.__cemEngine3;
         return game.players.every(fighter=>camera.reviewSprite?.(fighter,camera.animation(fighter.id),
           fighter.x,fighter.y,0,1,{e:0,f:0},1,1)?.transient);
+      });
+      if(baked)await page.waitForFunction(()=>{
+        const {camera,game}=window.__cemEngine3;
+        return game.players.every(fighter=>camera.reviewSprite(fighter,camera.animation(fighter.id),
+          fighter.x,fighter.y,0,1,{e:0,f:0},1,1)?.baked);
       });
       const cosmetics=await page.evaluate(()=>window.__cemEngine3.game.players.map(player=>player.cosmetics));
       assert.deepEqual(cosmetics,expected);

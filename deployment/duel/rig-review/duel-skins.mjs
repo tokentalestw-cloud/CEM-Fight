@@ -1,7 +1,7 @@
 import {SkinManager,readSkinCatalog,wardrobePreferenceKey} from "./skins.mjs";
 import {cleanReference,createRigPainter} from "./sandbox.mjs";
 
-export async function setupDuelSkins(camera){
+export async function setupDuelSkins(camera,{baked=new URLSearchParams(location.search).get("rigMode")==="baked"}={}){
   const resources=new Map();
   const load=character=>{
     if(!resources.has(character)){
@@ -19,17 +19,21 @@ export async function setupDuelSkins(camera){
   };
   camera.reviewRigResources=()=>[...slots.values()].map(({wardrobe,painter})=>({
     decodedBytes:wardrobe?.memoryBytes??0,
-    workingBytes:painter?painter.width*painter.height*4:0
+    workingBytes:painter?painter.width*painter.height*4:0,bake:painter?.bakeStatus
   }));
   return fighters=>{
     for(const [slot,entry] of slots){
-      if(!fighters.some(fighter=>fighter.slot===slot&&fighter.cosmetics))slots.delete(slot);
+      if(!fighters.some(fighter=>fighter.slot===slot&&fighter.cosmetics)){
+        entry.painter?.clearBake();
+        slots.delete(slot);
+      }
     }
     for(const fighter of fighters){
       if(!wardrobePreferenceKey(fighter.id)||!fighter.cosmetics)continue;
       const key=JSON.stringify(fighter.cosmetics);
       let entry=slots.get(fighter.slot);
       if(entry?.character!==fighter.id){
+        entry?.painter?.clearBake();
         entry={character:fighter.id,key:null,ready:false};
         slots.set(fighter.slot,entry);
       }
@@ -43,8 +47,11 @@ export async function setupDuelSkins(camera){
           return [kind,ids.includes(id)?id:ids[0]];
         }));
         current.wardrobe??=new SkinManager({approved:source,character:fighter.id});
-        current.painter??=createRigPainter(source,current.wardrobe,{network:true,character:fighter.id});
-        if(await current.wardrobe.select(selection))current.ready=true;
+        current.painter??=createRigPainter(source,current.wardrobe,{network:true,character:fighter.id,baked});
+        if(await current.wardrobe.select(selection)){
+          current.ready=true;
+          if(baked)current.painter.prepareBake();
+        }
       }).catch(()=>{});
     }
   };

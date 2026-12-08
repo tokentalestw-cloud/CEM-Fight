@@ -1,0 +1,515 @@
+{
+  "states": 629,
+  "outfits": 19,
+  "cropped": 629,
+  "faces": 629,
+  "ledger": {
+    "fu": {
+      "skins": [
+        "fu-field",
+        "fu-rescue"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 448,
+          "energy": 100,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 456,
+          "energy": 100,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 100,
+          "tick": 14,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 425,
+          "energy": 98.6600000000001,
+          "tick": 180,
+          "events": 9
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 429,
+          "energy": 91.6600000000001,
+          "tick": 180,
+          "events": 8
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 380,
+          "energy": 51.660000000000096,
+          "tick": 180,
+          "events": 9
+        }
+      ]
+    },
+    "sheng": {
+      "skins": [
+        "sheng-field",
+        "sheng-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 446,
+          "energy": 92,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 456,
+          "energy": 92,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 92,
+          "tick": 16,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 428,
+          "energy": 92,
+          "tick": 180,
+          "events": 9
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 460,
+          "energy": 89.3600000000001,
+          "tick": 180,
+          "events": 5
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 410,
+          "energy": 73.6600000000001,
+          "tick": 180,
+          "events": 6
+        }
+      ]
+    },
+    "xiang": {
+      "skins": [
+        "original",
+        "campus",
+        "adventure"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 451,
+          "energy": 100,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 457,
+          "energy": 100,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 100,
+          "tick": 11,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 433,
+          "energy": 100,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 438,
+          "energy": 98.6600000000001,
+          "tick": 180,
+          "events": 8
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 400,
+          "energy": 74.26000000000009,
+          "tick": 180,
+          "events": 10
+        }
+      ]
+    },
+    "qi": {
+      "skins": [
+        "qi-field",
+        "qi-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 451,
+          "energy": 127,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 457,
+          "energy": 127,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 127,
+          "tick": 14,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 435,
+          "energy": 127,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 440,
+          "energy": 123.6600000000001,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 406,
+          "energy": 108.6600000000001,
+          "tick": 180,
+          "events": 9
+        }
+      ]
+    },
+    "xuan": {
+      "skins": [
+        "xuan-field",
+        "xuan-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 451,
+          "energy": 126,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 457,
+          "energy": 126,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 126,
+          "tick": 14,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 438,
+          "energy": 126,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 460,
+          "energy": 126,
+          "tick": 180,
+          "events": 5
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 407,
+          "energy": 126,
+          "tick": 180,
+          "events": 8
+        }
+      ]
+    },
+    "chi": {
+      "skins": [
+        "chi-field",
+        "chi-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 450,
+          "energy": 112,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 457,
+          "energy": 112,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 112,
+          "tick": 13,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 440,
+          "energy": 112,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 433,
+          "energy": 108.6600000000001,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 406,
+          "energy": 92.26000000000009,
+          "tick": 180,
+          "events": 10
+        }
+      ]
+    },
+    "min": {
+      "skins": [
+        "min-field",
+        "min-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 451,
+          "energy": 139,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 457,
+          "energy": 139,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 139,
+          "tick": 15,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 433,
+          "energy": 139,
+          "tick": 180,
+          "events": 7
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 427,
+          "energy": 135.65999999999931,
+          "tick": 180,
+          "events": 7
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 401,
+          "energy": 119.9600000000001,
+          "tick": 180,
+          "events": 9
+        }
+      ]
+    },
+    "wei": {
+      "skins": [
+        "wei-field",
+        "wei-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 452,
+          "energy": 104,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 458,
+          "energy": 104,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 104,
+          "tick": 11,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 435,
+          "energy": 104,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 436,
+          "energy": 100.6600000000001,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 411,
+          "energy": 84.9600000000001,
+          "tick": 180,
+          "events": 8
+        }
+      ]
+    },
+    "yun": {
+      "skins": [
+        "yun-field",
+        "yun-alt"
+      ],
+      "results": [
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 451,
+          "energy": 129,
+          "tick": 180,
+          "events": 4
+        },
+        {
+          "castTick": null,
+          "result": null,
+          "hp": 457,
+          "energy": 129,
+          "tick": 180,
+          "events": 3
+        },
+        {
+          "castTick": null,
+          "result": 0,
+          "hp": 0,
+          "energy": 129,
+          "tick": 14,
+          "events": 3
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 438,
+          "energy": 129,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 437,
+          "energy": 125.6600000000001,
+          "tick": 180,
+          "events": 6
+        },
+        {
+          "castTick": 6,
+          "result": null,
+          "hp": 417,
+          "energy": 110.6600000000001,
+          "tick": 180,
+          "events": 8
+        }
+      ]
+    }
+  },
+  "staticLayer": true,
+  "backgroundDelta": 0.000001961946093569133
+}

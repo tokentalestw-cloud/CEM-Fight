@@ -326,7 +326,7 @@ if(rigSandbox){
   $("rig-apply").textContent="重置並試招";
   import("../rig-review/sandbox.mjs").then(({setupSandbox})=>setupSandbox({
     camera,character:rigCharacter,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
-    controls:{toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),
+    controls:{mode:$("rig-mode"),cancel:$("rig-cancel-bake"),bakeOutput:$("rig-bake-progress"),toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),
       scenario:$("rig-scenario"),apply:$("rig-apply"),opponent:$("opponent"),health:$("health"),
       wardrobe:{skin:$("rig-skin"),weapon:$("rig-weapon"),accessory:$("rig-accessory"),status:$("rig-skin-status")}}
   })).then(update=>{updateRig=update;}).catch(()=>{$("rig-status").textContent="原型載入失敗，使用原版";});
@@ -337,7 +337,7 @@ function render(now) {
   audio.music(active && !paused && !loading && game.result === null && $("music").checked);
 
   const step = () => {
-    if (!active || paused || loading || (alphaMode && game.result !== null)) return;
+    if (!active || paused || loading || camera.reviewBakePending?.() || (alphaMode && game.result !== null)) return;
     snapshotCoords(game, previous);
     game.freeHealth = !alphaMode && $("health").checked;
     game.freeEnergy = !alphaMode && $("energy").checked;

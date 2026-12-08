@@ -120,6 +120,10 @@ export function attachmentTransforms(p){
   const bind=p.bind??skeleton;
   const rigid=(point,rotation=0)=>({point,rotation});
   const bone=(a,b,from,to)=>rigid(from,angle(from,to)-angle(a,b));
+  const forearm=bone(bind.elbow,bind.grip,p.elbow,p.grip);
+  const wristOffset=Math.atan2(Math.sin(p.bladeAngle-forearm.rotation),Math.cos(p.bladeAngle-forearm.rotation));
+  const handAngle=bind===skeleton?
+    forearm.rotation+Math.max(-Math.PI/6,Math.min(Math.PI/6,wristOffset)):p.bladeAngle;
   return {
     backUpper:bone(bind.backHip,bind.backKnee,p.back.hip,p.back.knee),
     backLower:bone(bind.backKnee,bind.backAnkle,p.back.knee,p.back.ankle),
@@ -133,9 +137,9 @@ export function attachmentTransforms(p){
     torso:rigid(p.root,p.turn),
     coat:rigid(p.root,p.coat),
     armUpper:bone(bind.shoulder,bind.elbow,p.shoulder,p.elbow),
-    armLower:bone(bind.elbow,bind.grip,p.elbow,p.grip),
+    armLower:forearm,
     blade:rigid(p.grip,p.bladeAngle),
-    hand:rigid(p.grip,p.bladeAngle),
+    hand:rigid(p.grip,handAngle),
     head:rigid(p.neck,p.turn*.25),
   };
 }

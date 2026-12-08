@@ -1,3 +1,5 @@
+import {createRigBake} from "./rig-atlas-bake.mjs";
+import {actions,reviewFighter} from "./actions.mjs";
 import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
@@ -31,7 +33,7 @@ export function cleanReference(image){
   return source;
 }
 
-export function createRigPainter(source,wardrobe,{network=false,character="xiang"}={}){
+export function createRigPainter(source,wardrobe,{network=false,character="xiang",baked=false}={}){
   const offset=[110,190], width=1024,height=source.height>450?offset[1]+source.height+70:640;
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
@@ -40,27 +42,58 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];
   const px=offset[0]+(pilot?.pivot??source.width*base.pivot[0]),py=offset[1]+source.height;
-  let motion=createReviewMotion(),lastFighter,lastKey;
-  function renderPose(f,worldScale){
+  let motion=createReviewMotion(),lastFighter,lastKey,paintedPose,lastPose;
+  function paint(ctx,pose){
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,width,height);
+    ctx.translate(...offset);
+    if(pose.roll){
+      ctx.translate(px-offset[0],source.height);
+      ctx.rotate(pose.roll*Math.PI/180);
+      ctx.translate(offset[0]-px,-source.height);
+    }
+    if(!wardrobe.draw(ctx,pose)&&character==="xiang")drawRig(ctx,source,0,{pose});
+  }
+  function solve(f,worldScale){
     const identity=network?f.slot:f;
-    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision].join(":");
+    const key=[f.state,f.age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,worldScale,wardrobe.revision].join(":");
     if(lastFighter!==identity||lastKey!==key){
       if(lastFighter!==identity)motion=createReviewMotion();
       lastFighter=identity;lastKey=key;
-      frameCtx.setTransform(1,0,0,1,0,0);
-      frameCtx.clearRect(0,0,width,height);
-      bounds?.reset();
-      frameCtx.translate(...offset);
       const target=pilot?.target(f);
-      const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
-      if(pose.roll){
-        frameCtx.translate(px-offset[0],source.height);
-        frameCtx.rotate(pose.roll*Math.PI/180);
-        frameCtx.translate(offset[0]-px,-source.height);
-      }
-      if(!wardrobe.draw(frameCtx,pose)&&character==="xiang")drawRig(frameCtx,source,0,{pose});
-      srcRect=bounds?.rect()??null;
+      lastPose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
     }
+    return lastPose;
+  }
+  function renderPose(f,worldScale,pose=solve(f,worldScale)){
+    if(paintedPose!==pose){
+      bounds?.reset();
+      paint(frameCtx,pose);
+      srcRect=bounds?.rect()??null;
+      paintedPose=pose;
+    }
+  }
+  const cache=baked?createRigBake({width,height,render:paint,bounds:trackRigBounds,
+    keyOf:({bind,...pose})=>JSON.stringify(pose)}):null;
+  let bakeRevision=-1;
+  function prepareBake(){
+    if(!cache||!wardrobe.active)return Promise.resolve(false);
+    bakeRevision=wardrobe.revision;
+    const clips=pilot?.actions??actions;
+    const make=pilot?.fighter??reviewFighter;
+    const states=["Idle","GuardLoop","Attack1","Skill1"];
+    const poses=[];
+    for(const state of states){
+      const fresh=createReviewMotion();
+      const duration=clips[state].ticks;
+      for(let age=0;age<duration;age++){
+        if((state==="Idle"||state==="GuardLoop")&&age>4)break;
+        const f={...make(state,age),vx:0,vy:0,walkPhase:0};
+        const target=pilot?.target(f);
+        poses.push(target?{...samplePose(0,target),roll:target.roll}:fresh(f,base.worldH/source.height));
+      }
+    }
+    return cache.prepare(poses);
   }
   const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
     const eligible=pilot?f.id===character&&(network||f.slot===0)&&Object.hasOwn(pilot.actions,f.state):supportsReview(f,network?f.slot:0);
@@ -69,32 +102,68 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       return null;
     }
     const worldScale=base.worldH*anim.stature(f)/source.height;
-    renderPose(f,worldScale*charScale);
+    const pose=solve(f,worldScale*charScale);
+    const entry=cache&&bakeRevision===wardrobe.revision?cache.get(pose):null;
+    if(!entry)renderPose(f,worldScale*charScale,pose);
     const size=worldScale*scale;
     const left=x*scale+matrix.e-f.face*px*size;
     const top=(y-z)*scale+matrix.f-py*size;
-    return {image:frame,transient:true,srcRect,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
+    return {image:entry?.image??frame,transient:true,srcRect:entry?.rect??srcRect,baked:Boolean(entry),
+      quad:rigQuad(entry?.source??srcRect,width,height,left,top,size,f.face),
       opacity,flash:0,tint:[1,1,1]};
   };
-  return {sprite,renderPose,frame,base,px,py,width,height,get srcRect(){return srcRect;}};
+  return {sprite,renderPose,frame,base,px,py,width,height,prepareBake,
+    clearBake:()=>cache?.clear(),get bakeStatus(){return cache?.status;},get srcRect(){return srcRect;}};
 }
 
 export async function setupSandbox({camera,getGame,reset,queueAttack,controls,character="xiang"}){
-  const {toggle,compare,view,status,scenario,apply,opponent,health}=controls;
+  const {toggle,compare,view,status,scenario,apply,opponent,health,mode,cancel,bakeOutput}=controls;
   const image=new Image();
   image.src="/duel/art/"+character+"_action.png";
   await image.decode();
   const source=cleanReference(image);
   const wardrobe=new SkinManager({approved:source,character});
-  if(controls.wardrobe)await connectSkinControls(wardrobe,controls.wardrobe).catch(()=>{
+  const requested=new URLSearchParams(location.search).get("rigMode");
+  if(mode&&["atlas","live","baked"].includes(requested)){
+    mode.value=requested;
+    toggle.checked=requested!=="atlas";
+  }
+  const painter=createRigPainter(source,wardrobe,{character});
+  let bakingPainter;
+  let activeMode=mode?.value??"live",lastCommand=null;
+  const updateMode=()=>{
+    lastCommand=null;
+    activeMode=mode?.value??"live";
+    if(activeMode==="baked"&&toggle.checked){
+      bakingPainter??=createRigPainter(source,wardrobe,{character,baked:true});
+      bakingPainter.prepareBake();
+    }else bakingPainter?.clearBake();
+  };
+  if(controls.wardrobe)await connectSkinControls(wardrobe,controls.wardrobe,updateMode).catch(()=>{
     controls.wardrobe.status.textContent="換裝載入失敗，使用原版";
   });
   camera.reviewSkinStats=()=>({retainedBytes:wardrobe.memoryBytes,activeBytes:wardrobe.active?.activeBytes,
-    sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id)});
-
-  const painter=createRigPainter(source,wardrobe,{character});
+    sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id),bake:bakingPainter?.bakeStatus,
+    rendered:lastCommand?.baked?"baked":lastCommand?"live":"atlas"});
+  camera.reviewBakePending=()=>activeMode==="baked"&&toggle.checked&&bakingPainter?.bakeStatus.state==="baking";
   const {renderPose,frame,base,px,py,width,height}=painter;
-  camera.reviewSprite=(...args)=>toggle.checked?painter.sprite(...args):null;
+  camera.reviewSprite=(fighter,...args)=>{
+    if(fighter.slot!==0)return null;
+    lastCommand=toggle.checked&&activeMode!=="atlas"?
+      (activeMode==="baked"&&bakingPainter?bakingPainter:painter).sprite(fighter,...args):null;
+    return lastCommand;
+  };
+  if(mode)mode.onchange=()=>{
+    toggle.checked=mode.value!=="atlas";
+    const url=new URL(location.href);
+    url.searchParams.set("rigMode",mode.value);
+    history.replaceState(null,"",url);
+    updateMode();
+  };
+  if(cancel)cancel.onclick=()=>{
+    if(mode){mode.value="live";mode.onchange();}
+    else updateMode();
+  };
   apply.onclick=()=>{
     opponent.value=scenario.value==="guard"?"guard":"dummy";
     health.checked=false;
@@ -107,10 +176,20 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
   const ctx=view.getContext("2d");
   let previous=null;
   compare.onchange=()=>{view.hidden=!compare.checked;previous=null;};
-  toggle.onchange=()=>toggle.blur();
+  toggle.onchange=()=>{toggle.blur();updateMode();};
   return f=>{
     const eligible=pilotRigs[character]?f.id===character&&Object.hasOwn(pilotRigs[character].actions,f.state):supportsReview(f);
-    const state=eligible&&toggle.checked?"骨骼原型":"原版 Atlas";
+    const progress=bakingPainter?.bakeStatus??{done:0,total:0,packed:0,bytes:0};
+    const pending=camera.reviewBakePending();
+    apply.disabled=pending;
+    if(cancel)cancel.hidden=!pending;
+    const progressLabel=activeMode!=="baked"?"":
+      pending?`烘焙 ${progress.done}／${progress.total}`:
+      progress.state==="error"?"烘焙失敗 · 使用即時骨骼":
+      `已封裝 ${progress.packed} 格 · ${(progress.bytes/1048576).toFixed(1)} MiB · 未封裝姿勢即時繪製`;
+    if(bakeOutput&&bakeOutput.textContent!==progressLabel)bakeOutput.textContent=progressLabel;
+    const state=eligible&&toggle.checked&&activeMode!=="atlas"?
+      (activeMode==="baked"?(lastCommand?.baked?"烘焙 Atlas":"即時骨骼（烘焙模式）"):"骨骼原型"):"原版 Atlas";
     if(status.textContent!==state)status.textContent=state;
     const tick=eligible?f.state+":"+f.age+":"+wardrobe.revision:-1;
     if(!compare.checked||previous===tick)return;

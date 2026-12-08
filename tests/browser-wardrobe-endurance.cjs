@@ -3,6 +3,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 const rig=process.env.CEM_TEST_RIG==="1";
 const actors=Number(process.env.CEM_BENCH_ACTORS||0);
+const qualityMode=process.env.CEM_BAKE_QUALITY||"live";
 const variant=process.env.CEM_INTEGRATION_VARIANT||"baseline";
 const flags=(["crop","combined"].includes(variant)?"&rigCrop=1":"")+
   (["background","combined"].includes(variant)?"&staticBackground=1":"");
@@ -15,14 +16,14 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true});
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(base+"/alpha/?renderer=canvas2d"+flags);
+      await page.goto(base+"/alpha/?renderer=canvas2d"+flags+"&rigMode="+qualityMode);
       await page.locator('[data-mode="'+mode+'"]').click();
       await page.locator('[data-id="xiang"]').click();
       await page.locator("#select-map").click();
       await page.locator('[data-map="lawn"]').click();
       await page.waitForFunction(expected=>window.__cemEngine3?.game.players.length===expected,count);
       if(rig){
-        await page.evaluate(async count=>{
+        await page.evaluate(async ({count,qualityMode})=>{
           const {camera,game}=window.__cemEngine3;
           const [{GameLoop},{setupDuelSkins},{readSkinCatalog}]=await Promise.all([
             import("/duel/ui/training/engine.mjs"),import("/duel/ui/rig-review/duel-skins.mjs"),import("/duel/ui/rig-review/skins.mjs")
@@ -30,7 +31,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           const lineup=count===2?["min","wei"]:["fu","xiang","min","wei"];
           const catalogs=await Promise.all(lineup.map(id=>readSkinCatalog(id)));
           game.players=new GameLoop("xiang",{lineup,mode:count===2?"versus":"free"}).players;
-          const update=await setupDuelSkins(camera);
+          const update=qualityMode==="atlas"?()=>{}:await setupDuelSkins(camera);
           const switchOutfits=variant=>{
             game.players.forEach((fighter,i)=>{
               const choices=catalogs[i];
@@ -39,10 +40,16 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             update(game.players);
           };
           switchOutfits(false);
-          const review=camera.reviewSprite;
+          const review=camera.reviewSprite??(()=>null);
           let actors=0;
           camera.reviewSprite=function(...args){
             const command=review.apply(this,args);
+            const metrics=window.rigMetrics;
+            if(metrics&&window.benchmark){
+              if(command?.baked)metrics.bakedCommands++;
+              else if(command?.transient)metrics.liveCommands++;
+              else metrics.atlasCommands++;
+            }
             if(command?.transient){
               actors++;
               const metrics=window.rigMetrics;
@@ -56,7 +63,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           };
           camera.observeFrame=()=>{};camera.resolutionScale=1;camera.resize();
           const draw=camera.draw;
-          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0,sourcePixels:0,croppedCommands:0};
+          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0,sourcePixels:0,croppedCommands:0,bakedCommands:0,liveCommands:0,atlasCommands:0};
           camera.draw=function(...args){
             actors=0;
             const result=draw.apply(this,args);
@@ -73,8 +80,12 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             switchOutfits(variant);
             window.rigMetrics.switches++;
           };
+        },{count,qualityMode});
+        if(qualityMode!=="atlas")await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
+        if(qualityMode==="baked")await page.waitForFunction(count=>{
+          const resources=window.__cemEngine3.camera.reviewRigResources();
+          return resources.length===count&&resources.every(({bake})=>["ready","budget"].includes(bake?.state));
         },count);
-        await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
       await page.evaluate(()=>{
         const env=window.__cemEngine3;
@@ -125,11 +136,11 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
           ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.()};
       });
-      console.log(JSON.stringify({variant,count,seconds:(Date.now()-began)/1000,...result}));
+      console.log(JSON.stringify({variant,qualityMode,count,seconds:(Date.now()-began)/1000,...result}));
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));
-      if(rig)assert.ok(result.rig.fullFrames>0&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
+      if(rig)assert.ok((qualityMode==="atlas"||result.rig.fullFrames>0)&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
 
       await page.close();
     }
