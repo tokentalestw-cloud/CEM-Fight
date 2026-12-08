@@ -53,6 +53,18 @@ export function wardrobePreferenceKey(character){
   return code?"cem."+code+".wardrobe.v1":null;
 }
 
+function makeClip(layer){
+  if(!layer.mask&&!layer.clip)return null;
+  const path=new Path2D();
+  if(layer.mask){
+    const [first,...remaining]=layer.mask;
+    path.moveTo(...first);
+    for(const point of remaining)path.lineTo(...point);
+    path.closePath();
+  }else path.rect(...layer.clip);
+  return path;
+}
+
 export class SkinManager {
   constructor({approved,character="xiang", budget=6*1024*1024}={}){
     this.approved=approved;
@@ -91,7 +103,7 @@ export class SkinManager {
         const img=pictures.get(path);return [alias,[img.width,img.height]];
       }));
       validateDefinition(def,sizes);
-      return def.layers.map(layer=>({...layer,image:pictures.get(def.sources[layer.source])}));
+      return def.layers.map(layer=>({...layer,image:pictures.get(def.sources[layer.source]),path:typeof Path2D==="undefined"?null:makeClip(layer)}));
     }).sort((a,b)=>a.order-b.order);
     const activeBytes=[...pictures.values()].reduce((n,image)=>n+image.width*image.height*4,0);
     if(activeBytes>this.budget)fail("Outfit exceeds image budget");
@@ -125,15 +137,26 @@ export class SkinManager {
     for(const layer of this.active.layers){
       const {point,rotation}=transforms[layer.slot];
       const [x,y,w,h]=layer.crop;
-      ctx.save();ctx.translate(...point);ctx.rotate(rotation+(layer.rotation??0)*Math.PI/180);
-      ctx.translate(...(layer.offset??[0,0]));ctx.scale(...(layer.scale??[1,1]));
-      ctx.translate(-layer.pivot[0],-layer.pivot[1]);
-      if(layer.mask){
+      const angle=rotation+(layer.rotation??0)*Math.PI/180;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const [ox,oy]=layer.offset??[0,0], [sx,sy]=layer.scale??[1,1];
+      const [px,py]=layer.pivot;
+      ctx.save();
+      ctx.transform(c*sx,s*sx,-s*sy,c*sy,
+        point[0]+c*(ox-sx*px)-s*(oy-sy*py),point[1]+s*(ox-sx*px)+c*(oy-sy*py));
+      if(layer.path)ctx.clip(layer.path);
+      else if(layer.mask){
         ctx.beginPath();
-        layer.mask.forEach((p,index)=>index===0?ctx.moveTo(...p):ctx.lineTo(...p));
-        ctx.closePath();ctx.clip();
+        for(const [index,point] of layer.mask.entries()){
+          if(index===0)ctx.moveTo(...point);
+          else ctx.lineTo(...point);
+        }
+        ctx.closePath();
+        ctx.clip();
       }
-      if(layer.clip){ctx.beginPath();ctx.rect(...layer.clip);ctx.clip();}
+      if(layer.clip&&(!layer.path||layer.mask)){
+        ctx.beginPath();ctx.rect(...layer.clip);ctx.clip();
+      }
       ctx.drawImage(layer.image,x,y,w,h,0,0,w,h);
       ctx.restore();
     }

@@ -375,7 +375,8 @@ export class CameraController {
 
       // Emit crisp scaled quads anchored at interpolated world (ix, iy, iz)
       const beforeLen = commands.length;
-      const clipInfo = anim.emitCharacterQuads({
+      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
+      const clipInfo = reviewCommand ? anim.resolve(f, delta, game.tick) : anim.emitCharacterQuads({
         f,
         x: ix,
         y: iy,
@@ -389,11 +390,7 @@ export class CameraController {
         tint: [0.97, 1.0, 1.03],
         outCommands: commands
       });
-      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
-      if(reviewCommand){
-        commands.length=beforeLen;
-        commands.push(reviewCommand);
-      }
+      if(reviewCommand)commands.push(reviewCommand);
       // Apply characterHeight viewport normalizer around screen foot anchor
       if (Math.abs(charScale - 1) > 0.001 && commands.length > beforeLen) {
         const anchorSX = ix * scale + matrix.e;

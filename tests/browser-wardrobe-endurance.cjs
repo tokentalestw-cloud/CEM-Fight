@@ -1,12 +1,16 @@
 const assert=require("node:assert/strict");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
+const mixed=process.env.CEM_BENCH_MIXED==="1";
 const rig=process.env.CEM_TEST_RIG==="1";
+const profile=process.env.CEM_BENCH_PROFILE==="1";
+const actors=Number(process.env.CEM_BENCH_ACTORS||0);
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
   try{
     for(const [mode,count] of [["versus",2],["free",4]]){
+      if(actors&&count!==actors)continue;
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true});
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
@@ -17,17 +21,19 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       await page.locator('[data-map="lawn"]').click();
       await page.waitForFunction(expected=>window.__cemEngine3?.game.players.length===expected,count);
       if(rig){
-        await page.evaluate(async count=>{
+        await page.evaluate(async ({count,mixed})=>{
           const {camera,game}=window.__cemEngine3;
           const [{GameLoop},{setupDuelSkins}]=await Promise.all([
             import("/duel/ui/training/engine.mjs"),import("/duel/ui/rig-review/duel-skins.mjs")
           ]);
-          const lineup=Array.from({length:count},(_,i)=>i%2?"fu":"xiang");
+          const lineup=mixed?["xiang","fu","sheng","qi"].slice(0,count):Array.from({length:count},(_,i)=>i%2?"fu":"xiang");
           game.players=new GameLoop("xiang",{lineup,mode:count===2?"versus":"free"}).players;
           const update=await setupDuelSkins(camera);
           const switchOutfits=variant=>{
             for(const fighter of game.players){
-              fighter.cosmetics=fighter.id==="fu"?
+              fighter.cosmetics=["sheng","qi"].includes(fighter.id)?
+                {skin:fighter.id+(variant?"-alt":"-field"),weapon:fighter.id+"-equipment",accessory:"default"}:
+                fighter.id==="fu"?
                 {skin:variant?"fu-rescue":"fu-field",weapon:"fu-unarmed",accessory:"default"}:
                 {skin:variant?"adventure":"campus",weapon:variant?"iron":"energy",accessory:variant?"pin":"default"};
             }
@@ -59,7 +65,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             switchOutfits(variant);
             window.rigMetrics.switches++;
           };
-        },count);
+        },{count,mixed});
         await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
       await page.evaluate(()=>{
@@ -89,6 +95,48 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           requestAnimationFrame(sample);
         });
       });
+      const protocol=profile?await page.context().newCDPSession(page):null;
+      if(protocol){
+        await page.evaluate(()=>{
+          const metrics=window.cemDrawSamples={};
+          const time=(label,call)=>{
+            const start=performance.now();
+            try{return call();}
+            finally{
+              const result=metrics[label]??={calls:0,ms:0};
+              result.calls++;
+              result.ms+=performance.now()-start;
+            }
+          };
+          const {camera,effects}=window.__cemEngine3;
+          for(const method of ["draw","drawFloor","drawCinematicBackdrop"]){
+            const original=effects[method];
+            effects[method]=function(...args){return time("vfx."+method,()=>original.apply(this,args));};
+          }
+          const stats=CanvasRenderingContext2D.prototype;
+          for(const method of ["drawImage","clip"]){
+            const original=stats[method];
+            stats[method]=function(...args){
+              const target=this.canvas===camera.canvas?"stage":
+                this.canvas===camera.foreground?.canvas?"foreground":
+                this.canvas.width===1024&&this.canvas.height===640?"rig":"other";
+              return time(target+"."+method,()=>original.apply(this,args));
+            };
+          }
+          const decode=HTMLImageElement.prototype.decode;
+          HTMLImageElement.prototype.decode=function(){
+            const start=performance.now();
+            return decode.call(this).finally(()=>{
+              const result=metrics["image.decodeLatency"]??={calls:0,ms:0};
+              result.calls++;
+              result.ms+=performance.now()-start;
+            });
+          };
+        });
+        await protocol.send("Profiler.enable");
+        await protocol.send("Profiler.setSamplingInterval",{interval:1000});
+        await protocol.send("Profiler.start");
+      }
       const began=Date.now();
       let i=0;
       const keys=["d","j","u","a","Space","i","k","j"];
@@ -98,6 +146,17 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
         await page.keyboard.down(key);
         await page.waitForTimeout(150);
         await page.keyboard.up(key);
+      }
+      let cpuSamples;
+      if(protocol){
+        const {profile:cpu}=await protocol.send("Profiler.stop");
+        const hits=new Map();
+        for(const {callFrame,hitCount} of cpu.nodes){
+          if(!hitCount)continue;
+          const label=(callFrame.functionName||"(anonymous)")+" "+callFrame.url.split("/").at(-1);
+          hits.set(label,(hits.get(label)??0)+hitCount);
+        }
+        cpuSamples=[...hits].sort((a,b)=>b[1]-a[1]).slice(0,36);
       }
       const result=await page.evaluate(()=>{
         const {camera,game}=window.__cemEngine3;
@@ -109,13 +168,13 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           p95:percentile(.95),p99:percentile(.99),over33:frames.filter(ms=>ms>33.34).length,
           initialHeap,finalHeap:performance.memory.usedJSHeapSize,
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
-          ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.()};
+          lineup:game.players.map(fighter=>fighter.id),ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.(),drawSamples:window.cemDrawSamples};
       });
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));
       if(rig)assert.ok(result.rig.fullFrames>0&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
-      console.log(JSON.stringify({count,seconds:(Date.now()-began)/1000,...result}));
+      console.log(JSON.stringify({count,seconds:(Date.now()-began)/1000,...result,cpuSamples}));
       await page.close();
     }
   }finally{await browser.close();}

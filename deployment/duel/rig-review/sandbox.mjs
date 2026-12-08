@@ -40,7 +40,8 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   let motion=createReviewMotion(),lastFighter,lastKey;
   function renderPose(f,worldScale){
     const identity=network?f.slot:f;
-    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision].join(":");
+    const age=f.state==="Idle"?Math.min(f.age??0,4):f.age;
+    const key=[f.state,age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,worldScale,wardrobe.revision].join(":");
     if(lastFighter!==identity||lastKey!==key){
       if(lastFighter!==identity)motion=createReviewMotion();
       lastFighter=identity;lastKey=key;
