@@ -1,8 +1,10 @@
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
-import {drawRig} from "./rig.mjs";
+import {drawRig,samplePose} from "./rig.mjs";
 import {createReviewMotion,supportsReview} from "./locomotion.mjs";
+
+import {fuActions,fuTarget} from "./fu-rig.mjs";
 
 function canvas(width,height){
   const node=document.createElement("canvas");
@@ -28,12 +30,12 @@ export function cleanReference(image){
   return source;
 }
 
-export function createRigPainter(source,wardrobe,{network=false}={}){
+export function createRigPainter(source,wardrobe,{network=false,character="xiang"}={}){
   const offset=[110,190], width=1024,height=640;
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
-  const base=atlasManifest.xiang.frames.action_main;
-  const px=offset[0]+source.width*base.pivot[0],py=offset[1]+source.height;
+  const base=atlasManifest[character].frames.action_main;
+  const px=offset[0]+(character==="fu"?285:source.width*base.pivot[0]),py=offset[1]+source.height;
   let motion=createReviewMotion(),lastFighter,lastKey;
   function renderPose(f,worldScale){
     const identity=network?f.slot:f;
@@ -44,17 +46,19 @@ export function createRigPainter(source,wardrobe,{network=false}={}){
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
       frameCtx.translate(...offset);
-      const pose=motion(f,worldScale);
+      const target=character==="fu"?fuTarget(f):null;
+      const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
       if(pose.roll){
         frameCtx.translate(px-offset[0],source.height);
         frameCtx.rotate(pose.roll*Math.PI/180);
         frameCtx.translate(offset[0]-px,-source.height);
       }
-      if(!wardrobe.draw(frameCtx,pose))drawRig(frameCtx,source,0,{pose});
+      if(!wardrobe.draw(frameCtx,pose)&&character==="xiang")drawRig(frameCtx,source,0,{pose});
     }
   }
   const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
-    if(!supportsReview(f,network?f.slot:0)){
+    const eligible=character==="fu"?f.id==="fu"&&(network||f.slot===0)&&Object.hasOwn(fuActions,f.state):supportsReview(f,network?f.slot:0);
+    if(!eligible){
       if((network?f.slot:f)===lastFighter){lastFighter=null;lastKey=null;}
       return null;
     }
@@ -69,20 +73,20 @@ export function createRigPainter(source,wardrobe,{network=false}={}){
   return {sprite,renderPose,frame,base,px,py,width,height};
 }
 
-export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
+export async function setupSandbox({camera,getGame,reset,queueAttack,controls,character="xiang"}){
   const {toggle,compare,view,status,scenario,apply,opponent,health}=controls;
   const image=new Image();
-  image.src="/duel/art/xiang_action.png";
+  image.src="/duel/art/"+character+"_action.png";
   await image.decode();
   const source=cleanReference(image);
-  const wardrobe=new SkinManager({approved:source});
+  const wardrobe=new SkinManager({approved:source,character});
   if(controls.wardrobe)await connectSkinControls(wardrobe,controls.wardrobe).catch(()=>{
     controls.wardrobe.status.textContent="換裝載入失敗，使用原版";
   });
   camera.reviewSkinStats=()=>({retainedBytes:wardrobe.memoryBytes,activeBytes:wardrobe.active?.activeBytes,
     sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id)});
 
-  const painter=createRigPainter(source,wardrobe);
+  const painter=createRigPainter(source,wardrobe,{character});
   const {renderPose,frame,base,px,py,width,height}=painter;
   camera.reviewSprite=(...args)=>toggle.checked?painter.sprite(...args):null;
   apply.onclick=()=>{
@@ -99,7 +103,7 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
   compare.onchange=()=>{view.hidden=!compare.checked;previous=null;};
   toggle.onchange=()=>toggle.blur();
   return f=>{
-    const eligible=supportsReview(f);
+    const eligible=character==="fu"?f.id==="fu"&&Object.hasOwn(fuActions,f.state):supportsReview(f);
     const state=eligible&&toggle.checked?"骨骼原型":"原版 Atlas";
     if(status.textContent!==state)status.textContent=state;
     const tick=eligible?f.state+":"+f.age+":"+wardrobe.revision:-1;
@@ -109,9 +113,9 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls}){
     ctx.fillStyle="#def3ff";ctx.font="14px system-ui";
     ctx.fillText("原版",10,16);ctx.fillText("骨骼原型",180,16);
     if(!eligible)return;
-    const anim=camera.animation("xiang");
+    const anim=camera.animation(character);
     const pose=choosePose({...f,legacyAnimation:true});
-    const sprite=atlasManifest.xiang.frames[pose.pose]??base;
+    const sprite=atlasManifest[character].frames[pose.pose]??base;
     const s=.15, h=s*source.height*sprite.worldH/base.worldH, w=sprite.w/sprite.h*h;
     if(anim.atlasImage.complete&&anim.atlasImage.naturalWidth)ctx.drawImage(anim.atlasImage,
       sprite.x,sprite.y,sprite.w,sprite.h,68-w*sprite.pivot[0],110-h*sprite.pivot[1],w,h);

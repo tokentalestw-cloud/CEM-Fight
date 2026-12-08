@@ -241,8 +241,9 @@ function connectDuelSocket(initialPayload) {
 
   ws.addEventListener("open", () => {
     let cosmetics;
-    if (cosmeticSandbox && initialPayload.character === "xiang") {
-      try { cosmetics = JSON.parse(localStorage.getItem("cem.r03.wardrobe.v1")); } catch {}
+    if (cosmeticSandbox && ["xiang","fu"].includes(initialPayload.character)) {
+      const code=initialPayload.character==="fu"?"r01":"r03";
+      try { cosmetics = JSON.parse(localStorage.getItem("cem."+code+".wardrobe.v1")); } catch {}
     }
     ws.send(JSON.stringify({...initialPayload, cosmetics}));
   });

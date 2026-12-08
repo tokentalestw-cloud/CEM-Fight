@@ -101,7 +101,7 @@ def outfit(campus):
     s.add("cuff","armLower",110,limb((90,6),12,suit,seam)+
         [([(55,-12),(80,-10),(82,16),(58,15)],"#eee6dc" if campus else "#ad8557")])
     s.add("palm","hand",130,[([(-27,-11),(-3,-14),(14,-7),(16,8),(6,15),(-25,11)],"#d9ad8e" if campus else "#65422f")])
-    bones = [] if campus else [dict(id="cape",parent="torso",offset=[-5,0],factor=1.25,limit=22)]
+    bones = [] if campus else [dict(id="cape",parent="torso",offset=[-5,0],factor=0.82,limit=14)]
     s.save("campus" if campus else "adventure","校園制服｜原型" if campus else "奇幻冒險服｜原型",bones=bones)
 
 

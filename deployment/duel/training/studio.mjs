@@ -54,7 +54,8 @@ for (const id of roster) {
 }
 
 const urlParams = new URLSearchParams(location.search);
-const rigSandbox = location.pathname.replace(/\/$/,"")==="/training" && urlParams.get("r03rig")==="1";
+const rigCharacter=urlParams.get("r01rig")==="1"?"fu":"xiang";
+const rigSandbox = location.pathname.replace(/\/$/,"")==="/training" && (rigCharacter==="fu"||urlParams.get("r03rig")==="1");
 const mastery = !alphaMode && (urlParams.has("mastery")||rigSandbox);
 let updateRig;
 const masterySource=$("mastery-source"), masteryRate=$("mastery-rate");
@@ -67,7 +68,7 @@ if(mastery){
   $("mastery-attack").onclick=()=>{attackPending=true;};
   $("mastery-step").onclick=()=>{ masteryRate.value="0"; stepPending=true; };
 }
-const initialP1 = mastery ? "xiang" : playable(urlParams.get("p1")) ? urlParams.get("p1") : "xiang";
+const initialP1 = mastery ? rigCharacter : playable(urlParams.get("p1")) ? urlParams.get("p1") : "xiang";
 $("character").value = initialP1;
 
 let game, effects, previous = [], previousTime = 0, stats, config = {}, paused = false, loading = false, started = false;
@@ -310,7 +311,7 @@ reset();
 if(rigSandbox){
   $("rig-sandbox").hidden=false;
   import("../rig-review/sandbox.mjs").then(({setupSandbox})=>setupSandbox({
-    camera,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
+    camera,character:rigCharacter,getGame:()=>game,reset,queueAttack:()=>{attackPending=true;},
     controls:{toggle:$("rig-enable"),compare:$("rig-compare"),view:$("rig-views"),status:$("rig-status"),
       scenario:$("rig-scenario"),apply:$("rig-apply"),opponent:$("opponent"),health:$("health"),
       wardrobe:{skin:$("rig-skin"),weapon:$("rig-weapon"),accessory:$("rig-accessory"),status:$("rig-skin-status")}}

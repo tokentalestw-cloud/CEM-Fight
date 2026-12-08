@@ -16,8 +16,8 @@ async function decodePNG(file){
 }
 
 class PreviewWardrobe extends SkinManager {
-  constructor(approved,manifest,pictures){
-    super({approved});
+  constructor(approved,manifest,pictures,character){
+    super({approved,character});
     this.manifest=manifest;
     this.pictures=pictures;
   }
@@ -29,7 +29,7 @@ class PreviewWardrobe extends SkinManager {
   }
 }
 
-export function setupSkinEditor({source,actions,drawPreview,onPreview}){
+export function setupSkinEditor({source,actions,character="xiang",drawPreview,onPreview}){
   const canvas=$("pivot"),ctx=canvas.getContext("2d",{willReadFrequently:true});
   const status=$("status");
   let manifest, pictures, manager, version=0, dragging=false;
@@ -75,8 +75,8 @@ export function setupSkinEditor({source,actions,drawPreview,onPreview}){
       if(orders.has(item.order))warnings.push(item.id+" 與其他圖層使用相同順序");
       orders.add(item.order);
     }
-    const candidate=new PreviewWardrobe(source,structuredClone(def),images);
-    await candidate.select({skin:def.id});
+    const candidate=new PreviewWardrobe(source,structuredClone(def),images,character);
+    await candidate.select({skin:def.id,weapon:character==="fu"?"fu-unarmed":"energy"});
     return {candidate,warnings};
   }
 
@@ -93,7 +93,7 @@ export function setupSkinEditor({source,actions,drawPreview,onPreview}){
       const file=$("manifest").files[0];
       if(!file||file.size>65536)throw new Error("請選擇 64 KiB 以下的 JSON 設定");
       const def=validateDefinition(JSON.parse(await file.text()));
-      const catalog=await readSkinCatalog();
+      const catalog=await readSkinCatalog(character);
       if(def.kind!=="skin"||Object.values(catalog).flat().includes(def.id))
         throw new Error("請使用新的服裝 ID");
       const files=[...$("pngs").files];

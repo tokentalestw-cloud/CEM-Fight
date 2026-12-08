@@ -3,17 +3,19 @@ const fs=require("node:fs");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 const wardrobe="deployment/duel/rig-review/skins/";
-const png=["assets/r03-skins/r03-campus.png"];
+const isFu=process.env.CEM_TEST_R01==="1";
+const asset=isFu?"r01-rescue.png":"r03-campus.png";
+const referenceName=isFu?"fu_action.png":"xiang_action.png";
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
   try{
     const page=await browser.newPage({acceptDownloads:true});
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
-    await page.goto(base+"/duel/ui/rig-review/index.html");
-    await page.waitForFunction(()=>document.querySelector("#skin-status").textContent.includes("藍黑"));
-    const manifest=JSON.parse(fs.readFileSync(wardrobe+"campus.json"));
-    manifest.id="campus-review";
+    await page.goto(base+"/duel/ui/rig-review/index.html"+(isFu?"?fighter=fu":""));
+    await page.waitForFunction(()=>document.querySelector("#skin-status").textContent.length>3);
+    const manifest=JSON.parse(fs.readFileSync(wardrobe+(isFu?"fu-rescue.json":"campus.json")));
+    manifest.id=isFu?"fu-review":"campus-review";
     manifest.label="Campus round-trip";
     const selectJSON=def=>page.locator("#import-manifest").setInputFiles({
       name:"outfit.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(def))
@@ -22,10 +24,10 @@ const png=["assets/r03-skins/r03-campus.png"];
     await selectJSON(manifest);
     await page.click("#import-preview");
     await page.waitForFunction(()=>document.querySelector("#import-status").textContent.includes("找不到唯一"));
-    const reference=await page.request.get(base+"/duel/art/xiang_action.png");
+    const reference=await page.request.get(base+"/duel/art/"+referenceName);
     await page.locator("#import-pngs").setInputFiles([
-      {name:"r03-campus.png",mimeType:"image/png",buffer:fs.readFileSync(png[0])},
-      {name:"xiang_action.png",mimeType:"image/png",buffer:await reference.body()}
+      {name:asset,mimeType:"image/png",buffer:fs.readFileSync("assets/r03-skins/"+asset)},
+      {name:referenceName,mimeType:"image/png",buffer:await reference.body()}
     ]);
     await selectJSON({...manifest,layers:manifest.layers.filter(layer=>layer.slot!=="torso")});
     await page.click("#import-preview");

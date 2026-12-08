@@ -834,6 +834,32 @@
       ]
     },
     {
+      "id": "rearWrist",
+      "sourceRect": [
+        112,
+        177,
+        12,
+        9
+      ],
+      "radii": [
+        16,
+        11
+      ]
+    },
+    {
+      "id": "coatLining",
+      "sourceRect": [
+        206,
+        203,
+        14,
+        14
+      ],
+      "radii": [
+        26,
+        17
+      ]
+    },
+    {
       "id": "grip",
       "sourceRect": [
         558,

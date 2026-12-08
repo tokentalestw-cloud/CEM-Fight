@@ -44,7 +44,7 @@ function leg(hip,knee,ankle,target,foot=ankle){
   return {hip:target,knee:joint,ankle:foot,reachable:Math.abs(span-d)<.002};
 }
 
-export function samplePose(index,{params=poses[index],feet=plantedFeet}={}) {
+export function samplePose(index,{params=poses[index],feet=plantedFeet,rig:bind=skeleton}={}) {
   const [dx,dy,turn,up,fore,blade,coat]=params;
   const root=add(bind.pelvis,[dx,dy]);
   const body = point=>add(root,rotate(delta(bind.pelvis,point),radians(turn)));
@@ -57,7 +57,7 @@ export function samplePose(index,{params=poses[index],feet=plantedFeet}={}) {
   const backGrip=add(backElbow,rotate(delta(bind.backElbow,bind.backGrip),radians(turn-fore*.15)));
   const front=leg(bind.frontHip,bind.frontKnee,bind.frontAnkle,add(bind.frontHip,[dx*.5,dy]),feet[0]);
   const back=leg(bind.backHip,bind.backKnee,bind.backAnkle,add(bind.backHip,[dx*.39,dy]),feet[1]);
-  return {root,neck:body(bind.neck),turn:radians(turn),coat:radians(turn+coat),shoulder,elbow,grip,tip,bladeAngle,
+  return {bind,root,neck:body(bind.neck),turn:radians(turn),coat:radians(turn+coat),shoulder,elbow,grip,tip,bladeAngle,
     contact:[grip[0]+(tip[0]-grip[0])*.8,grip[1]+(tip[1]-grip[1])*.8],
     backShoulder,backElbow,backGrip,front,back};
 }
@@ -91,6 +91,8 @@ const patches = [
   ["coatRoot", [213,218,16,13], [34,22], p=>p.root, p=>p.coat, "#202d44"],
   ["shoulder", [414,94,22,13], [25,18], p=>p.shoulder, p=>p.turn, "#222d43"],
   ["elbow", [462,86,14,24], [22,21], p=>p.elbow, p=>angle(p.shoulder,p.elbow), "#31445d"],
+  ["rearWrist", [112,177,12,9], [16,11], p=>p.backGrip, p=>angle(p.backElbow,p.backGrip), "#272934"],
+  ["coatLining", [206,203,14,14], [26,17], p=>add(p.root,rotate([-36,11],p.coat)), p=>p.coat, "#222c3a"],
   ["grip", [558,96,15,11], [20,9], p=>p.grip, p=>p.bladeAngle, "#2b2b34"],
 ];
 const pivots = {
@@ -115,6 +117,7 @@ export function seamRegions(p) {
 }
 
 export function attachmentTransforms(p){
+  const bind=p.bind??skeleton;
   const rigid=(point,rotation=0)=>({point,rotation});
   const bone=(a,b,from,to)=>rigid(from,angle(from,to)-angle(a,b));
   return {

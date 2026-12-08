@@ -4,9 +4,10 @@ import {validateDefinition} from "../deployment/duel/rig-review/skins.mjs";
 const directory=new URL("../deployment/duel/rig-review/skins/",import.meta.url);
 const assets=new URL("../assets/",import.meta.url);
 const json=async url=>JSON.parse(await readFile(url,"utf8"));
-const catalog=await json(new URL("catalog.json",directory));
+const catalogs=await Promise.all(["catalog.json","fu-catalog.json"].map(name=>json(new URL(name,directory))));
 const signature=Buffer.from([137,80,78,71,13,10,26,10]);
-for(const [kind,ids] of Object.entries(catalog)){
+const validated=new Set();
+for(const catalog of catalogs)for(const [kind,ids] of Object.entries(catalog)){
   for(const id of ids){
     const def=validateDefinition(await json(new URL(id+".json",directory)));
     if(def.id!==id||def.kind!==kind)throw new Error("Catalog mismatch: "+id);
@@ -18,6 +19,8 @@ for(const [kind,ids] of Object.entries(catalog)){
       sizes[alias]=[png.readUInt32BE(16),png.readUInt32BE(20)];
     }
     validateDefinition(def,sizes);
+    if(validated.has(id))continue;
+    validated.add(id);
     console.log(id,def.layers.length+" attachments",Object.values(sizes));
   }
 }

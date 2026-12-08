@@ -44,13 +44,14 @@ const readJSON=async url=>{
   return response.json();
 };
 
-export async function readSkinCatalog(){
-  return readJSON(new URL("./skins/catalog.json",import.meta.url));
+export async function readSkinCatalog(character="xiang"){
+  return readJSON(new URL(character==="fu"?"./skins/fu-catalog.json":"./skins/catalog.json",import.meta.url));
 }
 
 export class SkinManager {
-  constructor({approved, budget=6*1024*1024}={}){
+  constructor({approved,character="xiang", budget=6*1024*1024}={}){
     this.approved=approved;
+    this.character=character;
     this.budget=budget;
     this.images=new Map();
     this.token=0;
@@ -62,7 +63,7 @@ export class SkinManager {
     return validateDefinition(await readJSON(new URL("./skins/"+id+".json",import.meta.url)));
   }
   async image(path){
-    if(path==="xiang_action.png"&&this.approved)return this.approved;
+    if(path===this.character+"_action.png"&&this.approved)return this.approved;
     const cached=this.images.get(path);
     if(cached){
       this.images.delete(path);this.images.set(path,cached);
@@ -136,8 +137,9 @@ export class SkinManager {
 }
 
 export async function connectSkinControls(manager,controls,onChange=()=>{}){
-  const catalog=await readSkinCatalog();
-  const preferenceKey="cem.r03.wardrobe.v1";
+  const catalog=await readSkinCatalog(manager.character);
+  const initial=Object.fromEntries(kinds.map(kind=>[kind,catalog[kind][0]]));
+  const preferenceKey=manager.character==="fu"?"cem.r01.wardrobe.v1":"cem.r03.wardrobe.v1";
   let preference=null;
   try{preference=JSON.parse(localStorage.getItem(preferenceKey));}catch{}
   const selection=()=>Object.fromEntries(kinds.map(kind=>[kind,controls[kind].value]));
@@ -157,7 +159,7 @@ export async function connectSkinControls(manager,controls,onChange=()=>{}){
   for(const kind of kinds){
     const labels=await Promise.all(catalog[kind].map(id=>manager.definition(id)));
     for(const def of labels)controls[kind].add(new Option(def.label,def.id));
-    controls[kind].value=catalog[kind].includes(preference?.[kind])?preference[kind]:defaults[kind];
+    controls[kind].value=catalog[kind].includes(preference?.[kind])?preference[kind]:initial[kind];
     controls[kind].onchange=apply;
   }
   await apply();

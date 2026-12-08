@@ -18,18 +18,20 @@ ROOM_CODE_DIGITS = 4
 STEP = 1 / 60
 RECONNECT_GRACE_SECONDS = 2.5
 
-COSMETIC_CATALOG = json.loads(
-    (PROJECT / "deployment/duel/rig-review/skins/catalog.json").read_text(encoding="utf-8")
-)
+COSMETIC_CATALOGS = {
+    character: json.loads((PROJECT / "deployment/duel/rig-review/skins" / filename).read_text(encoding="utf-8"))
+    for character, filename in (("xiang", "catalog.json"), ("fu", "fu-catalog.json"))
+}
 
 
 def resolve_cosmetics(character, value):
-    if character != "xiang" or os.getenv("CEM_DUEL_COSMETICS") != "1":
+    catalog = COSMETIC_CATALOGS.get(character)
+    if catalog is None or os.getenv("CEM_DUEL_COSMETICS") != "1":
         return None
     values = value if isinstance(value, dict) else {}
     return {
         kind: values.get(kind) if values.get(kind) in options else options[0]
-        for kind, options in COSMETIC_CATALOG.items()
+        for kind, options in catalog.items()
     }
 
 

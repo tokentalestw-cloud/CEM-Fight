@@ -2,7 +2,8 @@ import {choosePose, resolveMoveStage} from "../training/clips.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {drawRig,poseIndex,seamRegions,samplePose} from "./rig.mjs";
 
-import {actions,reviewFighter} from "./actions.mjs";
+import {actions as xiangActions,reviewFighter as xiangFighter} from "./actions.mjs";
+import {fuActions,fuFighter,fuTarget} from "./fu-rig.mjs";
 import {motionTarget} from "./locomotion.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
 import {setupSkinEditor} from "./skin-editor.mjs";
@@ -14,13 +15,22 @@ const image=src=>{
   result.src=src;
   return result.decode().then(()=>result);
 };
-const atlas=atlasManifest.xiang;
+const character=new URLSearchParams(location.search).get("fighter")==="fu"?"fu":"xiang";
+const isFu=character==="fu";
+const actions=isFu?fuActions:xiangActions;
+const reviewFighter=isFu?fuFighter:xiangFighter;
+const targetFor=(fighter,scale)=>isFu?fuTarget(fighter):motionTarget(fighter,scale);
+const atlas=atlasManifest[character];
+if(isFu){
+  document.title="CEM Fight · R01 換裝原型";
+  document.querySelector("h1").textContent="R01 福哥｜換裝與動作比較";
+}
 const [sprite,reference]=await Promise.all([
   image("/duel/art/"+atlas.image),
-  image("/duel/art/xiang_action.png"),
+  image("/duel/art/"+character+"_action.png"),
 ]);
 const source=cleanReference(reference);
-const wardrobe=new SkinManager({approved:source});
+const wardrobe=new SkinManager({approved:source,character});
 const timeline=$("tick");
 const actionSelect=$("action");
 for(const [state,clip] of Object.entries(actions))actionSelect.add(new Option(clip.name,state));
@@ -48,7 +58,7 @@ function redraw() {
   const age=Math.min(clip.ticks-1,Math.floor(cursor));
   const state=reviewFighter(actionSelect.value,age);
   const frame=atlas.frames[choosePose(state).pose]??atlas.frames.idle_0;
-  const i=state.state==="Attack1"?poseIndex(age):age;
+  const i=!isFu&&state.state==="Attack1"?poseIndex(age):age;
   stage(legacy);stage(hybrid);
   const displayScale=1.65;
   const h=frame.worldH*displayScale,w=frame.w/frame.h*h;
@@ -58,12 +68,12 @@ function redraw() {
   drawLegacy(legacy);
   if(!$("show-hybrid").checked)drawLegacy(hybrid);
   hybrid.save();
-  hybrid.translate(233-source.width*action.pivot[0]*cutoutScale,309-source.height*cutoutScale);
+  hybrid.translate(233-(isFu?285:source.width*action.pivot[0])*cutoutScale,309-source.height*cutoutScale);
   hybrid.scale(cutoutScale,cutoutScale);
-  const target=motionTarget(state,.25);
+  const target=targetFor(state,.25);
   const p=samplePose(0,target);
   if(target.roll){
-    const anchor=source.width*action.pivot[0];
+    const anchor=(isFu?285:source.width*action.pivot[0]);
     hybrid.translate(anchor,source.height);
     hybrid.rotate(target.roll*Math.PI/180);
     hybrid.translate(-anchor,-source.height);
@@ -71,7 +81,7 @@ function redraw() {
   if($("show-hybrid").checked&&!(imported??wardrobe).draw(hybrid,p,{repaired:$("repair").checked})){
     drawRig(hybrid,source,0,{repaired:$("repair").checked,pose:p});
   }
-  if($("show-hybrid").checked&&$("seams").checked){
+  if($("show-hybrid").checked&&!isFu&&$("seams").checked){
     hybrid.lineWidth=2;
     hybrid.strokeStyle="#ffba73";
     for(const {id,center,radii,angle} of seamRegions(p)){
@@ -96,7 +106,7 @@ function redraw() {
   hybrid.restore();
   timeline.value=age;
   const phase=resolveMoveStage(state).stage;
-  $("status").textContent=state.state==="Attack1" ? `第 ${i+1}／10 個姿勢 · Tick ${age} · ${phases[phase]}`
+  $("status").textContent=!isFu&&state.state==="Attack1" ? `第 ${i+1}／10 個姿勢 · Tick ${age} · ${phases[phase]}`
     : `${clip.name} · Tick ${age}／${clip.ticks-1} · ${phases[phase]??"姿勢預覽"}`;
   $("status").dataset.pose=String(i);
   $("status").dataset.phase=phase;
@@ -104,7 +114,7 @@ function redraw() {
 function stop(){playing=false;$("play").textContent="播放";}
 function seek(next){stop();cursor=Number(next);redraw();}
 function step(direction){
-  if(actionSelect.value!=="Attack1"){
+  if(isFu||actionSelect.value!=="Attack1"){
     seek(Math.min(current().ticks-1,Math.max(0,Math.floor(cursor)+direction)));
     return;
   }
@@ -129,10 +139,10 @@ function animate(now) {
 await connectSkinControls(wardrobe,{
   skin:$("skin"),weapon:$("weapon"),accessory:$("accessory"),status:$("skin-status")
 },()=>{imported=null;redraw();}).catch(()=>{$("skin-status").textContent="換裝載入失敗，使用原版";});
-setupSkinEditor({source,actions,drawPreview(ctx,state,age,manager){
+setupSkinEditor({source,actions,character,drawPreview(ctx,state,age,manager){
   const fighter=reviewFighter(state,age);
-  const target=motionTarget(fighter,.25);
-  const anchor=source.width*atlas.frames.action_main.pivot[0];
+  const target=targetFor(fighter,.25);
+  const anchor=isFu?285:source.width*atlas.frames.action_main.pivot[0];
   ctx.save();
   ctx.translate(99,92);
   const scale=.17;
