@@ -73,7 +73,8 @@ const base=process.env.CEM_TEST_URL||"http://127.0.0.1:3155";
     await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Idle");
     assert.equal(await page.locator("#rig-status").textContent(),"骨骼原型");
     await page.locator('[data-action="dash"]').tap();
-    await page.waitForFunction(()=>document.querySelector("#rig-status").textContent==="原版 Atlas");
+    await page.waitForFunction(()=>window.__cemEngine3.game.players[0].state==="Dodge");
+    assert.equal(await page.locator("#rig-status").textContent(),"骨骼原型");
     const chains=await page.evaluate(()=>{
       const {game,camera}=window.__cemEngine3;
       const sample=(state)=>Boolean(camera.reviewSprite(state,camera.animation("xiang"),state.x,state.y,state.z,1,{e:0,f:0},1,1));
