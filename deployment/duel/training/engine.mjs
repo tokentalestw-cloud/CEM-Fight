@@ -1104,7 +1104,7 @@ export class GameLoop {
             const [sx, sy] = spawnCoords[slotIdx % spawnCoords.length];
             this.players.push(createFighter(spec.id, sx, -1, slotIdx + 1, 1, sy, {
               displayName: spec.name,
-              enemyArt: null,
+              enemyArt: `${spec.assetRef}.webp`,
               hp: spec.maxHp,
               speed: spec.speed,
               visualScale: spec.scale,

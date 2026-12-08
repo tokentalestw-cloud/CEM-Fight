@@ -323,56 +323,184 @@ export const soloWaveRoster = [
 ];
 
 // ============================================================================
-// Chapter 2 — Wind City: Register 18 Regular Enemies + Final Boss Zephyr-X
+// Chapter 2 — Wind City: Register 18 Regular Enemies with Unique Signature Moves + Boss Zephyr-X
 // All marked encounterOnly: true so the playable 9-researcher roster & modular skins stay untouched.
 // ============================================================================
-for (const [id, spec] of Object.entries(CH2_ENEMIES)) {
-  const tg = spec.telegraphTicks ?? 14;
-  const ranged = Boolean(spec.projectileKind);
-  const moves = {
-    Attack1: strike(tg, tg + 22, spec.damage, spec.hitbox, {
-      push: spec.knockback,
-      drive: spec.aiType === "ch2_charger" ? 310 : spec.aiType === "ch2_assassin" ? 360 : 120,
-      stop: spec.aiType === "ch2_heavy_melee" ? 5 : 3,
-      down: spec.aiType === "ch2_heavy_melee",
-      telegraph: tg
+const CH2_UNIQUE_MOVES = {
+  // 2-1 竹塹古城
+  ch2_bamboo_imp: () => ({
+    // Rapid 2-hit twin bamboo-dagger flurry
+    Attack1: strike(9, 30, 8, [10, 92, 36, 0, 84], {activeEnd: 21, windows: [[9, 13], [17, 21]], drive: 185, push: 135, stop: 3, telegraph: 9}),
+    // 竹葉旋風斬: leaping forward spin-slash
+    skill1: strike(14, 38, 15, [8, 126, 44, 0, 98], {drive: 360, lift: 180, push: 200, cooldown: 130, stop: 4, telegraph: 14, vfxKind: "wind_slash"})
+  }),
+  ch2_stone_guardian: () => ({
+    // Armored heavy halberd cleave
+    Attack1: strike(20, 46, 21, [12, 124, 48, 0, 118], {armor: true, push: 265, down: true, stop: 5, telegraph: 20}),
+    // 古城震地裂: wide telegraphed ground shockwave that launches
+    skill1: strike(28, 56, 24, [-40, 185, 68, 0, 90], {armor: true, lift: 280, push: 290, down: true, cooldown: 175, stop: 6, telegraph: 28, vfxKind: "ground_shockwave"})
+  }),
+  ch2_wind_sprite: () => ({
+    // Close-range knockback gust
+    Attack1: strike(12, 34, 12, [-10, 118, 50, 0, 100], {push: 320, lift: 160, stop: 3, telegraph: 12}),
+    // Twin staggered crescent wind-blade projectiles
+    skill1: strike(16, 44, 13, [0, 0, 0, 0, 0], {
+      activeEnd: 30, windows: [[16, 20], [25, 30]], cooldown: 125, telegraph: 16, vfxKind: "wind_blade",
+      projectiles: [
+        {pulse: 0, kind: "wind_blade", offset: 34, height: 74, depth: 46, radius: 26, speed: 420, life: 60, damage: 13},
+        {pulse: 1, kind: "wind_blade", offset: 38, height: 56, depth: 46, radius: 26, speed: 460, life: 60, damage: 13}
+      ]
     })
+  }),
+  // 2-2 南寮港灣
+  ch2_kite_phantom: () => ({
+    // Swooping aerial dive-bomb
+    Attack1: strike(16, 40, 16, [10, 138, 44, -18, 120], {drive: 390, push: 210, stop: 4, telegraph: 16}),
+    // 風箏絲線刃: fast razor kite-string projectile
+    skill1: strike(18, 42, 15, [0, 0, 0, 0, 0], {
+      cooldown: 130, telegraph: 18, vfxKind: "kite_blade",
+      projectile: {pulse: 0, kind: "wind_blade", offset: 36, height: 78, depth: 48, radius: 28, speed: 460, life: 56, damage: 15}
+    })
+  }),
+  ch2_mudskipper: () => ({
+    // Springing leap-tackle
+    Attack1: strike(14, 38, 15, [10, 116, 42, 0, 96], {drive: 340, lift: 170, push: 205, stop: 4, telegraph: 14}),
+    // 泥漿飛彈: slowing mud-splash glob
+    skill1: strike(18, 42, 14, [0, 0, 0, 0, 0], {
+      cooldown: 145, slow: 110, telegraph: 18, vfxKind: "mud_glob",
+      projectile: {pulse: 0, kind: "mud_glob", offset: 32, height: 58, depth: 50, radius: 28, speed: 370, life: 62, damage: 14}
+    })
+  }),
+  ch2_fiddler_crab: () => ({
+    // Giant claw slam
+    Attack1: strike(20, 48, 23, [12, 132, 48, 0, 110], {armor: true, push: 300, down: true, stop: 5, telegraph: 20}),
+    // 巨螯夾擊波: armored claw-crush ground wave
+    skill1: strike(26, 54, 24, [10, 175, 56, 0, 98], {
+      armor: true, drive: 210, push: 330, down: true, cooldown: 165, stop: 6, telegraph: 26,
+      projectile: {pulse: 0, kind: "claw_wave", offset: 42, height: 42, depth: 54, radius: 32, speed: 400, life: 44, damage: 18}
+    })
+  }),
+  // 2-3 客家山城
+  ch2_meatball_mimic: () => ({
+    // High-speed rolling charge
+    Attack1: strike(14, 40, 17, [8, 122, 44, 0, 90], {drive: 390, push: 245, stop: 4, telegraph: 14}),
+    // 彈跳震擊: double-bounce slam
+    skill1: strike(18, 48, 13, [-24, 138, 56, 0, 92], {activeEnd: 34, windows: [[18, 23], [29, 34]], drive: 220, lift: 210, push: 240, cooldown: 145, stop: 5, telegraph: 18})
+  }),
+  ch2_noodle_yokai: () => ({
+    // Extended 165px stretching rice-noodle whip
+    Attack1: strike(14, 38, 16, [14, 168, 42, 8, 104], {push: 190, stop: 4, telegraph: 14}),
+    // 米粉纏繞網: mid-range slowing snare wave
+    skill1: strike(20, 46, 15, [12, 198, 54, 0, 104], {slow: 135, push: 150, cooldown: 150, stop: 4, telegraph: 20, vfxKind: "noodle_snare"})
+  }),
+  ch2_persimmon_sprite: () => ({
+    // Spinning persimmon close bonk
+    Attack1: strike(12, 32, 13, [8, 92, 38, 0, 86], {push: 175, stop: 3, telegraph: 12}),
+    // 雙柿連擲: 2-pulse spinning persimmon disc volley
+    skill1: strike(16, 44, 14, [0, 0, 0, 0, 0], {
+      activeEnd: 30, windows: [[16, 20], [25, 30]], cooldown: 135, telegraph: 16, vfxKind: "persimmon_disc",
+      projectiles: [
+        {pulse: 0, kind: "persimmon_disc", offset: 32, height: 70, depth: 46, radius: 26, speed: 395, life: 60, damage: 14},
+        {pulse: 1, kind: "persimmon_disc", offset: 36, height: 56, depth: 46, radius: 26, speed: 435, life: 60, damage: 14}
+      ]
+    })
+  }),
+  ch2_tea_sorcerer: () => ({
+    Attack1: strike(16, 38, 15, [-20, 136, 52, 0, 108], {push: 200, stop: 4, telegraph: 16}),
+    // 擂茶旋波: wide herbal tea magic orb
+    skill1: strike(20, 46, 17, [0, 0, 0, 0, 0], {
+      cooldown: 140, telegraph: 20, vfxKind: "tea_wave",
+      projectile: {pulse: 0, kind: "tea_wave", offset: 36, height: 68, depth: 56, radius: 34, speed: 350, life: 64, damage: 17}
+    }),
+    // 客家擂茶回春陣: limited ally heal
+    skill2: strike(22, 46, 0, [0, 0, 0, 0, 0], {cooldown: 240, healAllies: 28, telegraph: 20, vfxKind: "heal_wave"})
+  }),
+  // 2-4 神木禁地
+  ch2_leopard_cat_assassin: () => ({
+    // Rapid twin-claw cross slash
+    Attack1: strike(11, 34, 11, [12, 128, 40, 4, 96], {activeEnd: 23, windows: [[11, 15], [19, 23]], drive: 290, push: 190, stop: 4, telegraph: 11}),
+    // 影步背刺: high-speed dash-through ambush slash
+    skill1: strike(18, 42, 21, [10, 154, 44, 0, 98], {drive: 480, push: 240, cooldown: 145, stop: 5, telegraph: 18, vfxKind: "shadow_slash"})
+  }),
+  ch2_ancient_tree_spirit: () => ({
+    // Armored root-fist smash
+    Attack1: strike(22, 50, 24, [10, 142, 54, 0, 126], {armor: true, push: 315, down: true, stop: 5, telegraph: 22}),
+    // 盤根地刺: telegraphed wide root eruption
+    skill1: strike(28, 58, 25, [-30, 220, 70, 0, 112], {armor: true, lift: 310, down: true, push: 280, cooldown: 180, stop: 6, telegraph: 28, vfxKind: "root_spike"})
+  }),
+  ch2_rainbow_barbet: () => ({
+    // 彩羽急降: aerial diving strike
+    Attack1: strike(15, 38, 17, [10, 130, 42, -14, 108], {drive: 360, push: 195, stop: 4, telegraph: 15}),
+    // 五彩飛羽連射: 2-feather prism burst
+    skill1: strike(18, 46, 15, [0, 0, 0, 0, 0], {
+      activeEnd: 32, windows: [[18, 22], [27, 32]], cooldown: 135, telegraph: 18, vfxKind: "prism_feather",
+      projectiles: [
+        {pulse: 0, kind: "prism_feather", offset: 34, height: 82, depth: 48, radius: 26, speed: 440, life: 58, damage: 15},
+        {pulse: 1, kind: "prism_feather", offset: 38, height: 64, depth: 48, radius: 26, speed: 470, life: 58, damage: 15}
+      ]
+    })
+  }),
+  ch2_tung_fairy: () => ({
+    Attack1: strike(14, 36, 13, [-18, 126, 48, 0, 96], {push: 170, stop: 3, telegraph: 14}),
+    // 桐花光球: floating glowing blossom orb
+    skill1: strike(18, 44, 16, [0, 0, 0, 0, 0], {
+      cooldown: 140, telegraph: 18, vfxKind: "blossom_orb",
+      projectile: {pulse: 0, kind: "blossom_orb", offset: 34, height: 74, depth: 52, radius: 30, speed: 345, life: 68, damage: 16}
+    }),
+    // 五月雪治癒雨: heals wounded allies
+    skill2: strike(22, 46, 0, [0, 0, 0, 0, 0], {cooldown: 255, healAllies: 34, telegraph: 20, vfxKind: "heal_wave"})
+  }),
+  // 2-5 晶核工廠
+  ch2_wafer_sentinel: () => ({
+    // Close wafer disc cleave
+    Attack1: strike(14, 38, 18, [10, 124, 44, 10, 108], {drive: 190, push: 225, stop: 4, telegraph: 14}),
+    // 雙晶圓飛刃: twin silicon wafer saw-disc throw
+    skill1: strike(18, 46, 17, [0, 0, 0, 0, 0], {
+      activeEnd: 32, windows: [[18, 22], [27, 32]], cooldown: 130, telegraph: 18, vfxKind: "wafer_disc",
+      projectiles: [
+        {pulse: 0, kind: "wafer_disc", offset: 36, height: 82, depth: 50, radius: 28, speed: 465, life: 58, damage: 17},
+        {pulse: 1, kind: "wafer_disc", offset: 40, height: 60, depth: 50, radius: 28, speed: 500, life: 58, damage: 17}
+      ]
+    })
+  }),
+  ch2_cleanroom_android: () => ({
+    // 靜電脈衝: close-range electro shock
+    Attack1: strike(15, 38, 18, [10, 118, 46, 0, 110], {push: 240, stop: 4, telegraph: 15}),
+    // 雷射掃射: clearly telegraphed high-energy laser lane
+    skill1: strike(28, 56, 23, [12, 310, 44, 10, 114], {
+      push: 265, cooldown: 160, stop: 5, telegraph: 28, telegraphKind: "laser", vfxKind: "laser_beam",
+      projectile: {pulse: 0, kind: "laser_beam", offset: 40, height: 76, depth: 46, radius: 34, speed: 560, life: 46, damage: 22}
+    })
+  }),
+  ch2_glass_chimera: () => ({
+    // 折射突進爪: armored crystal charge
+    Attack1: strike(18, 44, 22, [12, 146, 48, 0, 112], {armor: true, drive: 340, push: 275, down: true, stop: 5, telegraph: 18}),
+    // 稜鏡爆裂: crystal shard burst
+    skill1: strike(20, 46, 19, [0, 0, 0, 0, 0], {
+      cooldown: 145, telegraph: 20, vfxKind: "crystal_shard",
+      projectile: {pulse: 0, kind: "wafer_disc", offset: 38, height: 72, depth: 52, radius: 30, speed: 450, life: 56, damage: 19}
+    }),
+    // 琉璃稜鏡護盾: timed damage reduction shield
+    skill2: strike(14, 34, 0, [0, 0, 0, 0, 0], {cooldown: 280, grantShield: 165, vfxKind: "crystal_shield"})
+  }),
+  ch2_patrol_drone: () => ({
+    // 掃描電擊波: downward pulse shock
+    Attack1: strike(16, 40, 17, [-30, 128, 52, -16, 100], {push: 210, stop: 4, telegraph: 16}),
+    // 雙發雷射彈: twin-bolt aerial burst
+    skill1: strike(18, 44, 16, [0, 0, 0, 0, 0], {
+      activeEnd: 30, windows: [[18, 22], [26, 30]], cooldown: 130, telegraph: 18, vfxKind: "drone_bolt",
+      projectiles: [
+        {pulse: 0, kind: "drone_bolt", offset: 34, height: 80, depth: 46, radius: 24, speed: 480, life: 56, damage: 15},
+        {pulse: 1, kind: "drone_bolt", offset: 38, height: 68, depth: 46, radius: 24, speed: 510, life: 56, damage: 15}
+      ]
+    })
+  })
+};
+
+for (const [id, spec] of Object.entries(CH2_ENEMIES)) {
+  const moves = CH2_UNIQUE_MOVES[id] ? CH2_UNIQUE_MOVES[id]() : {
+    Attack1: strike(spec.telegraphTicks ?? 14, (spec.telegraphTicks ?? 14) + 22, spec.damage, spec.hitbox, {push: spec.knockback})
   };
-  if (ranged) {
-    moves.skill1 = strike(tg + 4, tg + 28, spec.damage, [0, 0, 0, 0, 0], {
-      push: spec.knockback,
-      stop: 4,
-      cooldown: spec.attackCooldown,
-      telegraph: tg + 4,
-      vfxKind: spec.projectileKind,
-      projectile: {
-        pulse: 0,
-        kind: spec.projectileKind,
-        offset: 34,
-        height: spec.hoverZ ? 72 : 66,
-        depth: 48,
-        radius: spec.projectileKind === "laser_beam" ? 34 : 26,
-        speed: spec.projectileSpeed ?? 410,
-        life: 62,
-        damage: spec.damage
-      }
-    });
-  }
-  if (spec.aiType === "ch2_support") {
-    moves.skill2 = strike(22, 46, 0, [0, 0, 0, 0, 0], {
-      cooldown: spec.healCooldown ?? 240,
-      healAllies: spec.healAmount ?? 28,
-      telegraph: 20,
-      vfxKind: "heal_wave"
-    });
-  }
-  if (spec.aiType === "ch2_shielded") {
-    moves.skill2 = strike(14, 34, 0, [0, 0, 0, 0, 0], {
-      cooldown: spec.shieldCooldown ?? 300,
-      grantShield: spec.shieldDuration ?? 150,
-      vfxKind: "crystal_shield"
-    });
-  }
   profiles[id] = {
     ...profiles.fu,
     name: spec.name,

@@ -25,13 +25,14 @@ export function drawChapter2StageBack(ctx, stageId, backImg, w, h, camX, tick, q
   ctx.resetTransform();
 
   // Layer 1 & 2: Base generated art rendered with subtle horizontal parallax overscan
+  // Shift slightly upward so the horizon/seawall sits cleanly above bounds.minY (288)
   if (backImg?.complete && backImg.naturalWidth && !backImg.failed) {
-    const overscan = 1.07;
+    const overscan = 1.24;
     const cover = Math.max(w / backImg.naturalWidth, h / backImg.naturalHeight) * overscan;
     const dw = backImg.naturalWidth * cover;
     const dh = backImg.naturalHeight * cover;
-    const ox = (w - dw) * 0.5 - parallax * (dw - w) * 0.42;
-    const oy = (h - dh) * 0.5;
+    const ox = (w - dw) * 0.5 - parallax * (dw - w) * 0.34;
+    const oy = (h - dh) * 0.5 - dh * 0.115;
     ctx.drawImage(backImg, ox, oy, dw, dh);
   } else {
     // Graceful gradient fallback if image hasn't loaded or failed
