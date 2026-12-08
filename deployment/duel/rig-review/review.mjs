@@ -5,6 +5,7 @@ import {drawRig,poseIndex,seamRegions,samplePose} from "./rig.mjs";
 import {actions,reviewFighter} from "./actions.mjs";
 import {motionTarget} from "./locomotion.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
+import {setupSkinEditor} from "./skin-editor.mjs";
 import {cleanReference} from "./sandbox.mjs";
 
 const $=id=>document.getElementById(id);
@@ -41,6 +42,7 @@ function marker(ctx,point,name,color) {
   ctx.font="16px system-ui";
   ctx.fillText(name,point[0]+8,point[1]-7);
 }
+let imported=null;
 function redraw() {
   const clip=current();
   const age=Math.min(clip.ticks-1,Math.floor(cursor));
@@ -66,7 +68,7 @@ function redraw() {
     hybrid.rotate(target.roll*Math.PI/180);
     hybrid.translate(-anchor,-source.height);
   }
-  if($("show-hybrid").checked&&!wardrobe.draw(hybrid,p,{repaired:$("repair").checked})){
+  if($("show-hybrid").checked&&!(imported??wardrobe).draw(hybrid,p,{repaired:$("repair").checked})){
     drawRig(hybrid,source,0,{repaired:$("repair").checked,pose:p});
   }
   if($("show-hybrid").checked&&$("seams").checked){
@@ -126,6 +128,19 @@ function animate(now) {
 }
 await connectSkinControls(wardrobe,{
   skin:$("skin"),weapon:$("weapon"),accessory:$("accessory"),status:$("skin-status")
-},redraw).catch(()=>{$("skin-status").textContent="換裝載入失敗，使用原版";});
+},()=>{imported=null;redraw();}).catch(()=>{$("skin-status").textContent="換裝載入失敗，使用原版";});
+setupSkinEditor({source,actions,drawPreview(ctx,state,age,manager){
+  const fighter=reviewFighter(state,age);
+  const target=motionTarget(fighter,.25);
+  const anchor=source.width*atlas.frames.action_main.pivot[0];
+  ctx.save();
+  ctx.translate(99,92);
+  const scale=.17;
+  ctx.scale(scale,scale);
+  ctx.rotate((target.roll??0)*Math.PI/180);
+  ctx.translate(-anchor,-source.height);
+  manager.draw(ctx,samplePose(0,target));
+  ctx.restore();
+},onPreview(manager){imported=manager;redraw();}});
 redraw();
 requestAnimationFrame(animate);

@@ -26,6 +26,28 @@
 <input id="tick" type="range" min="0" value="0" aria-label="Attack1 時間軸">
 </section>
 <output id="status" aria-live="polite">載入素材</output>
+<details id="skin-editor">
+<summary>服裝匯入與編輯</summary>
+<div class="controls">
+<label>服裝設定 JSON <input id="import-manifest" type="file" accept=".json"></label>
+<label>透明 PNG 圖層 <input id="import-pngs" type="file" accept=".png" multiple></label>
+<button id="import-preview" type="button">驗證並試穿</button>
+<button id="import-clear" type="button">回到目錄服裝</button>
+</div>
+<div class="controls">
+<label>圖層 <select id="import-layer"></select></label>
+<label>縮放 X <input id="import-x" type="number" min=".01" max="3" step=".01"></label>
+<label>縮放 Y <input id="import-y" type="number" min=".01" max="3" step=".01"></label>
+<label>圖層順序 <input id="import-order" type="number" step="1"></label>
+<button id="import-apply" type="button">套用調整</button>
+<button id="import-export" type="button">下載 JSON</button>
+<button id="import-batch" type="button">33 狀態預覽</button>
+</div>
+<p>拖曳圖層上的標記調整旋轉中心。匯出 JSON 時保留原 PNG 檔名，方便下次一併匯入。</p>
+<canvas id="import-pivot" width="360" height="210" style="max-width:360px;touch-action:none"></canvas>
+<output id="import-status" aria-live="polite"></output>
+<section id="import-results" class="panels" aria-label="動作批次預覽"></section>
+</details>
 </main>
 <script type="module" src="./review.mjs"></script>
 </html>
