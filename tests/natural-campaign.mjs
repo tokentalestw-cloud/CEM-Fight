@@ -23,17 +23,28 @@ function command(game) {
   return {x:!hero.move&&hero.face*dx<0?Math.sign(dx):x,y,held,pressed};
 }
 
+const chapter=process.argv.includes("--chapter2")?2:1;
 let winner;
-for(const hero of ["xiang","fu","sheng","wei"]){
- const game=new GameLoop(hero,{mode:"solo"});
- const stages=[];
+for(const hero of chapter===2?["xuan"]:["xiang","fu","sheng","wei"]){
+ const game=new GameLoop(hero,{mode:"solo",chapter});
+ const stages=[], waves=[], phases=[];
+ let wave="";
  let last=-1;
- for(let i=0;i<36000&&game.result===null;i++){
+ for(let i=0;i<(chapter===2?90000:36000)&&game.result===null;i++){
   if(game.soloStageIndex!==last){last=game.soloStageIndex;stages.push({stage:last+1,tick:game.tick,hp:game.players[0].hp});}
-  game.step(command(game));
+  const slot=`${game.soloStageIndex}:${game.soloWaveIndex}`;
+  if(slot!==wave){
+    wave=slot;
+    waves.push({slot,tick:game.tick,enemies:game.players.slice(1).map(f=>f.id)});
+  }
+  for(const event of game.step(command(game))){
+    if(event.kind==="boss-phase")phases.push({phase:event.phase,tick:game.tick});
+  }
  }
- const result={hero,stages,result:game.result,tick:game.tick,hp:game.players[0].hp};
+ const result={hero,chapter,stages,waves,phases,result:game.result,tick:game.tick,hp:game.players[0].hp};
  console.log(JSON.stringify(result));
  if(game.result===0&&stages.length===6){winner=result;break;}
 }
 assert.ok(winner,"natural run must clear all six chapters without state injection");
+
+if(chapter===2)assert.deepEqual(winner.phases.map(p=>p.phase),[2,3]);

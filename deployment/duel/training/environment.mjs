@@ -9,6 +9,12 @@ const palettes = {
   ch2_stage06:["#e2dcff","#947ecf","#251b3f"]
 };
 
+// Horizon height, breeze rate and maximum flecks, calibrated against each latest image.
+const stageDepth = {
+  ch2_stage01:[.70,1,6], ch2_stage02:[.60,1.45,7], ch2_stage03:[.73,.43,4],
+  ch2_stage04:[.77,.28,5], ch2_stage05:[.65,.38,4], ch2_stage06:[.59,1.3,6]
+};
+
 export function stageAtmosphere(stage) {
   return Object.hasOwn(palettes,stage)?palettes[stage]:null;
 }
@@ -59,20 +65,29 @@ export class StageAtmosphere {
     ctx.save();
     ctx.resetTransform();
     ctx.globalAlpha=quality<=1?.36:.60;
-    ctx.drawImage(this.light,-w*(.025+drift),0,w*1.05,h*.74);
+    const [horizon,wind,limit]=stageDepth[stage]??[.74,1,8];
+    ctx.drawImage(this.light,-w*(.025+drift),0,w*1.05,h*horizon);
     // Airborne flecks stay above the playable plane and use no persistent objects.
     if (quality>1 && !reduced) {
-      const count = quality >= 2 ? 8 : 4;
+      const count = Math.min(limit,quality >= 2 ? 8 : 4);
       ctx.fillStyle = palettes[stage][0];
       ctx.globalAlpha=.18;
       for (let i=0;i<count;i++) {
-        const x=w*((i*.193+tick*.00018)%1-drift);
+        const x=w*((i*.193+tick*.00018*wind)%1-drift);
         const y=h*(.15+i%3*.073)+Math.sin(tick/53+i)*h*.012;
         ctx.fillRect(x,y,Math.max(1,w*.0017),Math.max(1,h*.0025));
       }
     }
     ctx.restore();
     return true;
+  }
+
+  floor(ctx, stage, bounds) {
+    if (!Object.hasOwn(stageDepth,stage) || this.stage!==stage) return;
+    ctx.save();
+    ctx.globalAlpha=.23;
+    ctx.drawImage(this.edge,0,bounds.minY,960,bounds.maxY-bounds.minY);
+    ctx.restore();
   }
 
   foreground(ctx, stage, w, h) {

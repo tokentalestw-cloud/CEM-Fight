@@ -1,3 +1,4 @@
+import {EncounterPresentation} from "./encounter-presentation.mjs";
 import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
 import {observeControlVisibility} from "./control-visibility.mjs";
@@ -6,7 +7,7 @@ import {StageLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
-import {hitbox, hurtbox, pushbox, projectileHitbox, phase} from "./engine.mjs";
+import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds} from "./engine.mjs";
 import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
 import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
 import {drawChapter2StageBack, drawChapter2StageForeground, drawChapter2Telegraphs, drawChapter2EnemyVisual} from "./chapter2-stage.mjs";
@@ -71,6 +72,7 @@ export class CameraController {
     this.damageBars = new Map();
     this.stageLight = new StageLight();
     this.environment = new StageAtmosphere();
+    this.encounter = new EncounterPresentation();
     this.x = 480;
     this.y = 297;
     this.zoom = 1;
@@ -315,8 +317,13 @@ export class CameraController {
     effects.drawCinematicBackdrop(ctx,w,h,matrix);
     this.stageLight.ambient(ctx, ambientTick, decorated ? 1 : this.quality);
     if (decorated) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, effects.quality, game);
+    const chapterEncounter = decorated && game.chapter===2 && game.mode==="solo";
+    if (chapterEncounter) {
+      this.encounter.follow(game);
+      this.environment.floor(ctx,game.map,bounds);
+    }
     effects.drawFloor(ctx);
-    drawChapter2Telegraphs(ctx, game, game.tick);
+    drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
 
     const order = this._renderOrder;
     const commands = this._commands;
@@ -379,6 +386,7 @@ export class CameraController {
         this.updateControlVisibility((ix*scale+matrix.e)/w,((iy-iz)*scale+matrix.f)/h,spriteHeight*.38/w,spriteHeight/h);
       }
       this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
+      if (chapterEncounter) this.encounter.arrival(ctx,game,f,ix,iy,reduceStage);
 
       const anim = this.animation(f.id, f.enemyArt);
       const hitFlash = this.hitFlashEnabled && f.freeze > 0 && hitFlashStates.has(f.state);
@@ -696,6 +704,7 @@ export class CameraController {
         ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 23, 2, 18);
         ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 23, 2, 18);
 
+        if (this.stagePresentation && game.bossIntroTicks===0) this.encounter.banner(ctx,game,reduceStage);
         if (this.stagePresentation && game.bossIntroTicks > 0) {
           drawBossEntrance(ctx, CH2_BOSS_ZEPHYR_X.name, game.bossIntroTicks, CH2_BOSS_ZEPHYR_X.introTicks, reduceStage);
         } else if (game.bossIntroTicks > 0) {

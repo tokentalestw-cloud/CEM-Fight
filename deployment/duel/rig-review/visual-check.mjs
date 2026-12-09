@@ -48,6 +48,7 @@ videos.forEach(video => video.addEventListener("ended", pause));
 
 const descriptions = {
   ground:"兩段影片採相同固定時間步進。格線為地面基準。影片展示現有角色素材的定位修正。",
+  chapter2:"第二章六關，由左上至右下。兩側使用相同戰鬥輸入和鏡頭。",
   "stage-lawn":"相同實戰輸入與鏡頭，中畫質。左為原版，右為新增的光霧、空氣微粒和前景色帶。",
   "character-motion":"同一組九角色訓練輸入，依序移動、普攻、技能一、技能二與覺醒。畫面使用低畫質。"
 };

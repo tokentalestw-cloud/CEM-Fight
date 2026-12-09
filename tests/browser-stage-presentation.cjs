@@ -23,6 +23,14 @@ const base = process.env.CEM_TEST_URL || "http://localhost:3000";
         await page.locator("#skip-intro").waitFor({state:"visible"});
         await page.tap("#skip-intro");
         await page.waitForFunction(()=>window.__cemEngine3.game.bossIntroTicks===0);
+        // Controlled presentation check; natural-campaign.mjs independently clears the boss.
+        for(const [ratio,phase] of [[.65,2],[.25,3]]){
+          await page.evaluate(ratio=>{
+            const boss=window.__cemEngine3.game.players[1];
+            boss.hp=Math.ceil(boss.maxHp*ratio);
+          },ratio);
+          await page.waitForFunction(phase=>window.__cemEngine3.camera.encounter.transition?.phase===phase,phase);
+        }
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
       console.log("PASS",stage);

@@ -361,10 +361,10 @@ export function drawChapter2StageForeground(ctx, stageId, w, h, tick, quality, g
 // ============================================================================
 // 2. CLEAR TELEGRAPH DANGER ZONES & BOSS PHASE 3 SAFE ZONES
 // ============================================================================
-export function drawChapter2Telegraphs(ctx, game, tick) {
+export function drawChapter2Telegraphs(ctx, game, tick, {steady=false,cues=false}={}) {
   const zones = game?.telegraphs;
   if (!zones || zones.length === 0) return;
-  const pulse = 0.55 + 0.35 * Math.sin(tick * 0.45);
+  const pulse = steady ? .55 : .55 + .35 * Math.sin(tick * .45);
   ctx.save();
   for (let i = 0; i < zones.length; i++) {
     const z = zones[i];
@@ -405,6 +405,18 @@ export function drawChapter2Telegraphs(ctx, game, tick) {
       ctx.beginPath();
       ctx.ellipse(z.x, z.y, z.rx * progress, z.ry * progress, 0, 0, Math.PI * 2);
       ctx.fill();
+    }
+    if (cues && z.kind !== "safe") {
+      // Mark the real danger footprint and its remaining warning time.
+      const label=z.kind==="laser"?"雷射":"落點";
+      const seconds=Math.max(0,z.remaining/60).toFixed(1);
+      ctx.fillStyle="#241623de";
+      ctx.fillRect(z.x-33,z.y-10,66,17);
+      ctx.fillStyle="#ffe6d9";
+      ctx.font="800 11px system-ui";
+      ctx.textAlign="center";
+      ctx.fillText(`${label} ${seconds}s`,z.x,z.y+2);
+      ctx.textAlign="start";
     }
   }
   ctx.restore();

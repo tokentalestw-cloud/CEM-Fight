@@ -674,6 +674,7 @@ function frameLoop(now) {
       const cmd = input.read();
       const events = soloGame.step(cmd);
       effects.add(events, soloGame.players);
+      if (camera.stagePresentation && soloGame.chapter===2) camera.encounter.onEvents(soloGame,events);
       audio.play(events);
       impactHaptics(events,0,hapticsEnabled);
 

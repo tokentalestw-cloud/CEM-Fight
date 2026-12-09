@@ -1,0 +1,642 @@
+{
+  "before": [
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ]
+      ],
+      "hp": 112,
+      "maxEffects": 37,
+      "meanCpuMs": 5.59722222222869,
+      "p95CpuMs": 6.900000000023283
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ]
+      ],
+      "hp": 142,
+      "maxEffects": 37,
+      "meanCpuMs": 4.363888888875307,
+      "p95CpuMs": 5.599999999976717
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          18
+        ]
+      ],
+      "hp": 162,
+      "maxEffects": 50,
+      "meanCpuMs": 5.416666666666667,
+      "p95CpuMs": 21.300000000046566
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          41,
+          "hit",
+          "Attack1",
+          8
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          18
+        ]
+      ],
+      "hp": 155,
+      "maxEffects": 38,
+      "meanCpuMs": 4.516666666669254,
+      "p95CpuMs": 6.800000000046566
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          28,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          66,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          18
+        ]
+      ],
+      "hp": 182,
+      "maxEffects": 57,
+      "meanCpuMs": 4.427777777768723,
+      "p95CpuMs": 7.199999999953434
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ]
+      ],
+      "hp": 1047,
+      "maxEffects": 24,
+      "meanCpuMs": 4.141666666669254,
+      "p95CpuMs": 4.599999999976717
+    }
+  ],
+  "after": [
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ]
+      ],
+      "hp": 112,
+      "maxEffects": 37,
+      "meanCpuMs": 6.769444444439917,
+      "p95CpuMs": 8.79999999993015
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ]
+      ],
+      "hp": 142,
+      "maxEffects": 37,
+      "meanCpuMs": 4.825000000005174,
+      "p95CpuMs": 9
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          18
+        ]
+      ],
+      "hp": 162,
+      "maxEffects": 50,
+      "meanCpuMs": 4.644444444452852,
+      "p95CpuMs": 9.600000000093132
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          30,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          41,
+          "hit",
+          "Attack1",
+          8
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          18
+        ]
+      ],
+      "hp": 155,
+      "maxEffects": 38,
+      "meanCpuMs": 4.261111111102057,
+      "p95CpuMs": 6
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          28,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          66,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          21
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          18
+        ]
+      ],
+      "hp": 182,
+      "maxEffects": 57,
+      "meanCpuMs": 5.147222222226749,
+      "p95CpuMs": 6.200000000069849
+    },
+    {
+      "id": "xiang",
+      "trace": [
+        [
+          36,
+          "slash",
+          "Attack1",
+          null
+        ],
+        [
+          36,
+          "hit",
+          "Attack1",
+          9
+        ],
+        [
+          61,
+          "skill-prep",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "slash",
+          "skill1",
+          null
+        ],
+        [
+          69,
+          "hit",
+          "skill1",
+          24
+        ]
+      ],
+      "hp": 1047,
+      "maxEffects": 24,
+      "meanCpuMs": 4.669444444440564,
+      "p95CpuMs": 7.599999999976717
+    }
+  ]
+}
