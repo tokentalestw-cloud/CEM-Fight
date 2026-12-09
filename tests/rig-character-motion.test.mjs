@@ -29,11 +29,22 @@ test("all 27 skill cues use their signature with bounded prep submissions and re
     for(const [i,move] of moves.entries()){
       const event={kind:"skill-prep",id,move,x:50,y:80,z:16,face:-1};
       fx.pools.ribbons.clear();
+      fx.rosterEffects.effects.clear();
       fx.add(Array(12).fill(event));
       if(id==="xiang"&&move==="awaken"){
         assert.equal(fx.pools.ribbons.count,0);
         fx.add([{...event,kind:"slash",vfxKind:"skyblade"}]);
         assert.equal(fx.pools.ribbons.count,0);
+        continue;
+      }
+      if(fx.rosterEffects.effects.count){
+        assert.equal(fx.rosterEffects.effects.count,10);
+        assert.equal(fx.pools.ribbons.count,0);
+        assert.ok(fx.rosterEffects.effects.active.every(item=>item.phase==="prepare"));
+        fx.add([{...event,kind:"slash"}]);
+        assert.equal(fx.rosterEffects.effects.active.at(-1).phase,"release");
+        fx.step(1);
+        assert.equal(fx.rosterEffects.effects.count,0);
         continue;
       }
       assert.equal(fx.pools.ribbons.count,6);
@@ -44,4 +55,24 @@ test("all 27 skill cues use their signature with bounded prep submissions and re
       assert.equal(fx.pools.ribbons.active.at(-1).prep,false);
     }
   }
+});
+
+test("the upgraded fifteen moves have distinct active forms and bounded impact lifetimes",()=>{
+  const fx=new EffectManager(), forms=new Set();
+  for(const id of ["sheng","chi","min","wei","yun"]){
+    for(const move of ["skill1","skill2","awaken"]){
+      const cue={id,move,x:300,y:370,z:78,face:-1};
+      for(const [kind,phase] of [["skill-prep","prepare"],["slash","release"],["hit","contact"],["block","guard"],["skill-dissolve","recover"]]){
+        fx.add([{...cue,kind}]);
+        const effect=fx.rosterEffects.effects.active.at(-1);
+        assert.equal(effect.phase,phase);
+        assert.equal(effect.face,-1);
+        if(phase==="release")forms.add(effect.type);
+      }
+    }
+  }
+  assert.equal(forms.size,15);
+  assert.equal(fx.rosterEffects.effects.count,24);
+  fx.step(1);
+  assert.equal(fx.rosterEffects.effects.count,0);
 });

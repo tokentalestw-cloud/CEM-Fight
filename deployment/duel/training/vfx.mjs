@@ -1,3 +1,4 @@
+import {RosterEffects} from "./roster-effects.mjs";
 import {drawSliceProjectile,drawRosterImpact} from "./slice-art.mjs";
 import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} from "./cinematic.mjs";
 // Combat Engine 3.0 — Independent 4-Stage VFX & Unified Impact Presentation System
@@ -402,6 +403,7 @@ function getBakedArt(id) {
 export class EffectManager {
   constructor() {
     this.pools = createVfxPools();
+    this.rosterEffects = new RosterEffects();
     this.shake = 0;
     this.reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     this.shakeEnabled = !this.reducedMotion;
@@ -419,7 +421,7 @@ export class EffectManager {
 
   get activeCount() {
     const p = this.pools;
-    return p.particles.count + p.ribbons.count + p.afterimages.count +
+    return this.rosterEffects.effects.count + p.particles.count + p.ribbons.count + p.afterimages.count +
       p.shockwaves.count + p.decals.count + p.numbers.count;
   }
 
@@ -466,6 +468,14 @@ export class EffectManager {
       const weight = feedbackWeight(ev.power ?? 3);
       const face = ev.face ?? 1;
       const z = ev.z ?? 0;
+      const bespoke=this.rosterEffects.add(ev,this.quality);
+      if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
+        cinematics[id] && this.quality>1 && !this.reducedMotion && this.flashEnabled){
+        preloadCinematic(id);
+        this.cinematic={id,face,x:ev.originX??ev.x,y:ev.y,z:z*.45,age:0,life:.88,strength:.36};
+      }
+      // Keep damage numbers and guard feedback on the shared impact path.
+      if (bespoke && ev.kind!=="hit" && ev.kind!=="block")continue;
 
       // Stage 1: Skill Anticipation / Prep
       if (ev.kind === "skill-prep") {
@@ -722,6 +732,7 @@ export class EffectManager {
   }
 
   step(dt) {
+    this.rosterEffects.step(dt);
     if (this.focal) {
       this.focal.life = Math.max(0, this.focal.life - dt);
       if (this.focal.life <= 0) this.focal = null;
@@ -1089,6 +1100,7 @@ export class EffectManager {
 
   draw(ctx, delta) {
     this.step(delta);
+    this.rosterEffects.draw(ctx,this.quality,this.reducedMotion||!this.flashEnabled);
 
     // 1. Additive Slash Ribbons, Live CV Plots & Bespoke Hit Sparks
     ctx.save();

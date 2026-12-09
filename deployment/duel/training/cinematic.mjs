@@ -1,12 +1,12 @@
 export const cinematics = {
   fu:{title:"炎龍破陣",layout:"sweep",color:"#e7562b",angle:-.09},
-  sheng:{title:"重盾破城",layout:"crest",color:"#d5a85c",angle:0},
+  sheng:{title:"巨盾堡壘",layout:"crest",color:"#d5a85c",angle:0},
   qi:{title:"結晶聖域",layout:"rise",color:"#8750e7",angle:0},
   xuan:{title:"萬葉綻放",layout:"bloom",color:"#56be5d",angle:.04},
-  chi:{title:"磁極共振",layout:"orbit",color:"#f29145",angle:-.12},
-  min:{title:"記憶重現",layout:"scan",color:"#45bfef",angle:.065},
-  wei:{title:"雷翼天翔",layout:"sweep",color:"#efbd50",angle:.1},
-  yun:{title:"分子超臨界",layout:"orbit",color:"#df518c",angle:.13}
+  chi:{title:"巨掌擒摔",layout:"orbit",color:"#f29145",angle:-.12},
+  min:{title:"殘響重演",layout:"scan",color:"#45bfef",angle:.065},
+  wei:{title:"引雷風暴",layout:"sweep",color:"#efbd50",angle:.1},
+  yun:{title:"分子渦爆",layout:"orbit",color:"#df518c",angle:.13}
 };
 const images=new Map();
 const ease=n=>n*n*(3-2*n);
@@ -43,7 +43,7 @@ export function drawCinematicBackdrop(ctx,w,h,scene,quality,matrix){
   if(!scene)return;
   const motif=cinematics[scene.id], img=images.get(scene.id);
   const {x,y,t,dir}=cinematicTravel(scene,w,h,matrix);
-  const fade=ease(clamp(t/.11))*ease(clamp((1-t)/.41));
+  const fade=ease(clamp(t/.11))*ease(clamp((1-t)/.41))*(scene.strength??1);
   if (fade<=0) return;
   ctx.save();ctx.resetTransform();
   ctx.globalAlpha=fade*.70;ctx.fillStyle="#080e20";ctx.fillRect(0,0,w,h);

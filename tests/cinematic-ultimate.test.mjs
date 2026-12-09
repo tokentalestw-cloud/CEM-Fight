@@ -17,7 +17,7 @@ for (const [id,theme] of Object.entries(cinematics)) {
     for(let i=0;i<90;i++){
       const events=game.step({x:0,y:0,held:{},pressed:new Set(i===0?["awaken"]:[])});
       effect.add(events,game.players);
-      if(effect.cinematic?.id===id)played=true;
+      if(effect.cinematic?.id===id || effect.rosterEffects.effects.active.some(fx=>fx.phase==="release"))played=true;
       if(events.some(e=>e.kind==="hit"&&e.move==="awaken"))hit=true;
       effect.step(1/60);
     }

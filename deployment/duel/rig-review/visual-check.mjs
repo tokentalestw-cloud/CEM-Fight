@@ -47,6 +47,7 @@ before.addEventListener("timeupdate", () => {
 videos.forEach(video => video.addEventListener("ended", pause));
 
 const descriptions = {
+  "roster-effects":"五位研究員各施放三招。相同輸入、場景與鏡頭，並排檢查技能形體、方向與命中位置。",
   ground:"兩段影片採相同固定時間步進。格線為地面基準。影片展示現有角色素材的定位修正。",
   chapter2:"第二章六關，由左上至右下。兩側使用相同戰鬥輸入和鏡頭。",
   "stage-lawn":"相同實戰輸入與鏡頭，中畫質。左為原版，右為新增的光霧、空氣微粒和前景色帶。",
