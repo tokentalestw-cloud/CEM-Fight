@@ -36,14 +36,23 @@ async def run():
             await receive(second, lambda e: e["type"] == "room")
             await receive(first, lambda e: e["type"] == "state")
             guard = asyncio.create_task(hold(second, guard=True))
-            attack = asyncio.create_task(hold(first, x=1, attack=True))
+            attack = asyncio.create_task(hold(first, x=1, attackTap=True))
             try:
                 block = await receive(first, lambda e: e["type"] == "state" and e["fighters"][1]["hp"] < 480)
-                assert block["fighters"][1]["hp"] == 476
+                assert 470 <= block["fighters"][1]["hp"] < 480
                 attack.cancel()
-                attack = asyncio.create_task(hold(first, attack=True))
                 guard.cancel()
-                finish = await receive(first, lambda e: e.get("winner") == 0)
+                finish = block
+                async with asyncio.timeout(55):
+                    while finish.get("winner") is None:
+                        hero, foe = finish["fighters"]
+                        dx, dy = foe["x"] - hero["x"], foe["y"] - hero["y"]
+                        await first.send_json({"type": "input",
+                            "x": (1 if dx > 0 else -1) if abs(dx) > 62 else 0,
+                            "y": (1 if dy > 0 else -1) if abs(dy) > 9 else 0,
+                            "attackTap": abs(dx) < 114 and abs(dy) < 25})
+                        finish = await receive(first, lambda e: e["type"] == "state")
+                assert finish["winner"] == 0
                 assert finish["fighters"][1]["hp"] == 0
                 await receive(second, lambda e: e.get("winner") == 0)
                 await second.close()

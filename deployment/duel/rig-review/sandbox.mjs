@@ -41,10 +41,10 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];
   const px=offset[0]+(pilot?.pivot??source.width*base.pivot[0]),py=offset[1]+source.height;
-  let motion=createReviewMotion(),lastFighter,lastKey;
+  let motion=createReviewMotion(),lastFighter,lastKey,jointPose,jointTransform;
   function renderPose(f,worldScale){
     const identity=network?f.slot:f;
-    const key=[f.state,f.age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,f.state==="Turn"?f.x:0,f.state==="Turn"?f.y:0,worldScale,wardrobe.revision].join(":");
+    const key=[f.state,f.age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,f.bindKind,f.state==="Turn"?f.x:0,f.state==="Turn"?f.y:0,worldScale,wardrobe.revision].join(":");
     if(lastFighter!==identity||lastKey!==key){
       if(lastFighter!==identity)motion=createReviewMotion();
       lastFighter=identity;lastKey=key;
@@ -66,6 +66,8 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
         frameCtx.rotate(pose.roll*Math.PI/180);
         frameCtx.translate(offset[0]-px,-source.height);
       }
+      jointPose=pose;
+      jointTransform=f.bindKind==="crystal"?frameCtx.getTransform():null;
       if(!wardrobe.draw(frameCtx,pose)&&character==="xiang")drawRig(frameCtx,source,0,{pose});
       srcRect=bounds?.rect()??null;
     }
@@ -81,7 +83,14 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     const size=worldScale*scale;
     const left=x*scale+matrix.e-f.face*px*size;
     const top=(y-z)*scale+matrix.f-py*size;
-    return {image:frame,transient:true,srcRect,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
+    const bindJoints=jointTransform&&[
+      jointPose.grip,jointPose.backGrip,jointPose.elbow,jointPose.backElbow,
+      jointPose.front.knee,jointPose.back.knee,jointPose.front.ankle,jointPose.back.ankle
+    ].map(([jx,jy])=>{
+      const p=jointTransform.transformPoint({x:jx,y:jy});
+      return [(p.x-px)*worldScale*charScale*f.face,(p.y-py)*worldScale*charScale];
+    });
+    return {image:frame,transient:true,srcRect,bindJoints,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
       opacity,flash:0,tint:[1,1,1]};
   };
   return {sprite,renderPose,frame,base,px,py,width,height,get srcRect(){return srcRect;}};

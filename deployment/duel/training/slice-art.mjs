@@ -7,6 +7,10 @@ const polygon=(ctx,color,points)=>{
 };
 
 export function drawSliceProjectile(ctx,p) {
+  if (["magnetic_blade","memory_echo","lightning_spear","storm_bolt","molecular_orb"].includes(p.kind)) {
+    drawRosterProjectile(ctx,p);
+    return true;
+  }
   if (["skyblade","skyblade_final","floating_blade"].includes(p.kind)) {
     drawSwordProjectile(ctx,p);
     return true;
@@ -55,14 +59,19 @@ export function drawPlantDecoy(ctx,p) {
   ctx.restore();
 }
 
-export function drawSkillBind(ctx,kind) {
+export function drawSkillBind(ctx,kind,joints,face=1) {
   if(kind==="roots"){
     ctx.strokeStyle="#9cb75d";ctx.lineWidth=5;
     for(const dir of [-1,1]){
       ctx.beginPath();ctx.moveTo(33*dir,1);ctx.quadraticCurveTo(-13*dir,-39,13*dir,-68);ctx.stroke();
     }
+  }else if(kind==="metal"){
+    ctx.strokeStyle="#efbe74";ctx.lineWidth=6;
+    ctx.strokeRect(-22,-44,44,28);
+    for(const x of [-19,-9,1,11])ctx.fillRect(x,-56,8,16);
   }else{
-    for(const [x,y] of [[-20,-78],[20,-78],[-27,-62],[27,-62],[-12,-25],[12,-25],[-17,-7],[17,-7]]){
+    const fallback=[[-20,-78],[20,-78],[-27,-62],[27,-62],[-12,-25],[12,-25],[-17,-7],[17,-7]];
+    for(const [x,y] of joints??fallback.map(([x,y])=>[x*face,y])){
       polygon(ctx,"#7c6ec4",[[x-6,y-4],[x,y-8],[x+7,y-4],[x+7,y+4],[x,y+8],[x-6,y+4]]);
       polygon(ctx,"#dbceff",[[x-6,y-4],[x,y-8],[x+7,y-4],[x,y]]);
     }
@@ -88,4 +97,57 @@ function drawSwordProjectile(ctx,p) {
   polygon(ctx,"#569cf4",[[-3,-4],[15,-4],[25,0],[15,4],[-3,4]]);
   polygon(ctx,"#dbf6ff",[[-3,-4],[15,-4],[25,0],[-3,0]]);
   ctx.restore();
+}
+
+function drawRosterProjectile(ctx,p) {
+  ctx.save();
+  ctx.translate(p.x,p.y-p.z);
+  ctx.scale(Math.sign(p.vx)||1,1);
+  if(p.kind==="magnetic_blade"){
+    polygon(ctx,"#c69b5a",[[-32,-8],[3,-15],[35,0],[3,11],[-19,8]]);
+    polygon(ctx,"#fff0bd",[[0,-13],[35,0],[1,1],[-11,-5]]);
+  }else if(p.kind==="memory_echo"){
+    ctx.fillStyle="#296b7b94";ctx.fillRect(-22,-29,43,58);
+    ctx.strokeStyle="#88e3e8";ctx.lineWidth=2;ctx.strokeRect(-22,-29,43,58);
+    polygon(ctx,"#acf1ed",[[-13,12],[-8,-7],[-2,-10],[-5,-19],[4,-21],[10,-14],[8,-9],[14,8],[8,19],[-1,9],[-7,18]]);
+  }else if(p.kind==="molecular_orb"){
+    ctx.strokeStyle="#eeb4cb";ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(-16,-9);ctx.lineTo(14,-13);ctx.lineTo(13,14);ctx.closePath();ctx.stroke();
+    for(const [x,y,r] of [[-16,-9,9],[14,-13,7],[13,14,10]]){
+      ctx.fillStyle="#f8c3dc";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+  }else{
+    if(p.kind==="storm_bolt")ctx.rotate(Math.PI/2);
+    polygon(ctx,"#fff2a6",[[-40,-3],[-9,-11],[-14,-2],[11,-9],[38,0],[10,8],[11,2],[-13,8]]);
+  }
+  ctx.restore();
+}
+
+export function drawRosterImpact(ctx,r,t) {
+  if(!["shield_charge","fortress_slam","metal_hand","molecular_vortex","molecular_field","lightning_dash"].includes(r.style))return false;
+  ctx.save();
+  ctx.translate(r.x,r.y-r.z);
+  ctx.scale(r.face,1);
+  ctx.globalAlpha=(1-t)*.85;
+  if(r.style==="shield_charge"||r.style==="fortress_slam"){
+    const size=r.style==="fortress_slam"?1.5:.85;
+    ctx.scale(size,size);
+    polygon(ctx,"#a2aa65",[[-23,-26],[23,-26],[30,-16],[23,19],[0,34],[-24,19],[-30,-16]]);
+    polygon(ctx,"#eee9a4",[[0,-24],[8,-23],[8,21],[0,29],[-7,19],[-7,-23]]);
+  }else if(r.style==="metal_hand"){
+    ctx.fillStyle="#d6aa66";ctx.fillRect(-24,-10,46,28);
+    for(let i=0;i<4;i++)ctx.fillRect(-25+i*13,-33+Math.abs(i-1)*4,10,27);
+    polygon(ctx,"#edd5a1",[[-25,5],[-39,-11],[-33,-20],[-17,-1],[-15,13]]);
+  }else if(r.style==="lightning_dash"){
+    polygon(ctx,"#fff0a0",[[-55,0],[-12,-14],[-19,-2],[16,-13],[61,-3],[23,10],[28,2],[-14,14]]);
+  }else{
+    ctx.strokeStyle="#df8eb0";ctx.lineWidth=3;
+    const span=r.style==="molecular_vortex"?33:21;
+    ctx.beginPath();ctx.moveTo(-span,-15);ctx.lineTo(0,23);ctx.lineTo(span,-15);ctx.closePath();ctx.stroke();
+    for(const [x,y] of [[-span,-15],[0,23],[span,-15]]){
+      ctx.fillStyle="#ffe0ea";ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.restore();
+  return true;
 }

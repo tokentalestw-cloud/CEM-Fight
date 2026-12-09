@@ -96,7 +96,8 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     auraUntil: 0,
     reactionReady: 0,
     slowUntil: 0,
-    shieldUntil: 0,
+    shieldUntil: 0, defenseWeakUntil: 0, counterWallUntil: 0,
+    rewindHistory:id==="min"?[]:null,
     aiGuardUntil: 0,
     shieldCounterUntil: 0,
     aiAttackCooldown: extra.initialAttackCooldown ?? 0,
@@ -796,7 +797,8 @@ function applyHit(a, b, move, point, game) {
       bonus *
       Math.max(combat.minimumDamage, 1 - (combo - 1) * combat.decay) *
       (block ? blockRatio : 1) *
-      (b.shieldUntil > game.tick || (b.shieldTicks ?? 0) > 0 ? 0.52 : 1)
+      (b.shieldUntil > game.tick || (b.shieldTicks ?? 0) > 0 ? 0.52 : 1) *
+      (b.defenseWeakUntil>game.tick ? 1.16 : 1)
     )
   );
   if (move.telegraphKind === "cataclysm_safe_zone" && game.activeSafeZone) {
@@ -891,7 +893,21 @@ function applyHit(a, b, move, point, game) {
     }
   }
 
+  if (block && b.counterWallUntil>game.tick) {
+    b.counterWallUntil=0;
+    game.pending.push({at:game.tick+8,source:b,target:a,action:{
+      damage:19,range:145,depth:65,push:200,lift:0}});
+  }
   if (!block) {
+    if (move.defenseDebuff && b.hp>0) b.defenseWeakUntil=game.tick+move.defenseDebuff;
+    if (move.followup && b.hp>0) game.pending.push({at:game.tick+move.followup.delay,source:a,target:b,key:moveKey,action:move.followup});
+    if (move.chain && b.hp>0) {
+      const {damage,range,depth}=move.chain;
+      const next=game.players.find(target=>target!==b&&target.team!==a.team&&target.hp>0&&
+        Math.abs(target.x-b.x)<=range&&Math.abs(target.y-b.y)<=depth&&Math.abs(target.z-b.z)<105);
+      if(next)game.pending.push({at:game.tick+7,source:a,target:next,key:moveKey,anchor:{x:b.x,y:b.y,z:b.z},
+        action:{damage,range,depth,push:60,lift:0}});
+    }
     if (move.immobilize && !armor && b.hp > 0 && !b.knock && b.z <= 2) {
       b.bindKind = null;
       b.immobilizedUntil = game.tick + move.immobilize + stop;
@@ -1059,6 +1075,7 @@ export class GameLoop {
     this.props=this.props?.filter(prop=>!prop.decoy)??[];
     this.aiGlobalAttackCooldown = 18;
     const hero = this.players[0];
+    if(hero.rewindHistory)hero.rewindHistory.length=0;
 
     if (this.chapter === 2) {
       const stage = CH2_STAGES[clamp(index, 0, CH2_STAGES.length - 1)];
@@ -1309,12 +1326,17 @@ export class GameLoop {
 
     for (let i = 0; i < this.players.length; i++) {
       const f = this.players[i];
+      if(f.bindKind&&(f.hp<=0||f.immobilizedUntil<=this.tick))f.bindKind=null;
       if (f.hp <= 0 && f.state === "Defeat") {
         f.age++;
         continue;
       }
       if (f !== hero && !f.move && f.aiAttackCooldown > 0) {
         f.aiAttackCooldown--;
+      }
+      if(f.rewindHistory && this.tick%5===0){
+        if(f.rewindHistory.length>=12)f.rewindHistory.shift();
+        f.rewindHistory.push({x:f.x,y:f.y});
       }
       const target = this.nearestOpponent(f);
       const canAiAttack = f.team === hero.team || this.aiGlobalAttackCooldown <= 0;
@@ -1452,8 +1474,15 @@ export class GameLoop {
         attacker.emitted.add(pulse);
         const m = attacker.move;
         if (m.self === "heal") attacker.hp = Math.min(attacker.maxHp, attacker.hp + m.power);
+        if (m.self === "rewind" && attacker.rewindHistory?.length) {
+          const point=attacker.rewindHistory[0];
+          attacker.x=point.x;attacker.y=point.y;
+          attacker.vx=attacker.vy=0;
+          attacker.rewindHistory.length=0;
+        }
         if (m.self === "shield") {
           attacker.shieldUntil = this.tick + m.hold;
+          if(m.counterWall)attacker.counterWallUntil=this.tick+m.counterWall;
           attacker.guard = Math.min(100, attacker.guard + m.power);
         }
         this.events.push({
@@ -1493,7 +1522,7 @@ export class GameLoop {
             radius: spec.radius,
             vx: origin.face * spec.speed,
             ...(spec.fall?{vz:-spec.fall,delay:spec.delay,face:origin.face,
-              targets:waveContacts[spec.group]??=new Set()}:{}),
+              targets:waveContacts[spec.group??0]??=new Set()}:{}),
             life: spec.life,
             ...(spec.kind==="floating_blade"?{targets:waveContacts[0]??=new Set()}:{}),
             ...(["thorn_field","fire_dragon"].includes(spec.kind)?{targets:new Set()}:{}),
@@ -1519,7 +1548,7 @@ export class GameLoop {
         const target = this.players[tIdx];
         if (target.team === attacker.team || target.hp <= 0) continue;
         const key = pulse * 10 + target.slot;
-        if (!attacker.contacts.has(key) && recordContact(attacker, target, move, box)) {
+        if (!attacker.contacts.has(key) && recordContact(attacker, target, move.vortex&&pulse>0 ? {...move,push:315,lift:205} : move, box)) {
           attacker.contacts.add(key);
           attacker.struck = true;
         }
@@ -1578,7 +1607,16 @@ export class GameLoop {
       const event = this.pending[i];
       if (event.at > this.tick) continue;
       const t = event.target;
-      if (t.hp > 0) {
+      if(event.action && t.hp>0 && event.source.hp>0 && t.team!==event.source.team && !t.invul &&
+        !["Knockdown","GetUp","Defeat"].includes(t.state)){
+        const origin=event.anchor??event.source;
+        const {damage,range,depth,push,lift}=event.action;
+        if(Math.abs(t.x-origin.x)<=range&&Math.abs(t.y-origin.y)<=depth&&Math.abs(t.z-origin.z)<115){
+          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null},
+            [t.x,t.y,t.z+74],this);
+        }
+      }
+      if (!event.action && t.hp > 0) {
         t.hp = Math.max(damageFloor(t, this), t.hp - event.amount);
         if (!t.hp) enter(t, "Defeat");
         this.events.push({

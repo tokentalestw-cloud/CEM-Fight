@@ -1,5 +1,5 @@
 import {skyblades,skybladeTiming} from "./skyblades.mjs";
-import {installSkillSlice} from "./skill-slice.mjs";
+import {installSkillSlice,installRemainingSkills} from "./skill-slice.mjs";
 import {amplifyUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Authoritative Move Timelines, Physics Profiles & Combo Cancel Rules
 // Frame counts at fixed 60Hz. Box format: [frontMinX, frontMaxX, halfDepthY, minZ, maxZ].
@@ -186,6 +186,7 @@ for (const [id, profile] of Object.entries(profiles)) {
 }
 
 installSkillSlice(profiles);
+installRemainingSkills(profiles);
 const blade=profiles.xiang;
 Object.assign(blade.moves.skill2,{
   projectiles:[0,1,2].map((index)=>({pulse:0,group:0,kind:"floating_blade",offset:16-index*12,

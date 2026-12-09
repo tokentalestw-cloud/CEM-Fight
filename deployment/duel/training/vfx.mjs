@@ -1,4 +1,4 @@
-import {drawSliceProjectile} from "./slice-art.mjs";
+import {drawSliceProjectile,drawRosterImpact} from "./slice-art.mjs";
 import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} from "./cinematic.mjs";
 // Combat Engine 3.0 — Independent 4-Stage VFX & Unified Impact Presentation System
 // Pooled emitters, additive slash trails, tinted afterimages, ground decals, shockwaves,
@@ -1109,6 +1109,7 @@ export class EffectManager {
         drawSignature(ctx,r,t,r.signature,{low,reduced:subdued,prep:true});
         continue;
       }
+      if (drawRosterImpact(ctx,r,t))continue;
       if (r.ultimate && cinematics[r.id] && !subdued) continue;
       if (r.signature && subdued) {
         drawSignature(ctx,r,t,r.signature,{low,reduced:true});

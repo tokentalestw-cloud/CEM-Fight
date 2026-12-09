@@ -472,7 +472,7 @@ export class CameraController {
       } else {
         this._tips.delete(f.slot);
       }
-      details.push({f, x: ix, y: iy, z: iz, clipInfo, drewSprite: commands.length > beforeLen});
+      details.push({f, x: ix, y: iy, z: iz, clipInfo, bindJoints:reviewCommand?.bindJoints, drewSprite: commands.length > beforeLen});
     }
     ctx.restore();
 
@@ -522,7 +522,7 @@ export class CameraController {
     ctx.setTransform(matrix);
 
     for (let i = 0; i < details.length; i++) {
-      const {f, x, y, z, clipInfo, drewSprite} = details[i];
+      const {f, x, y, z, clipInfo, bindJoints, drewSprite} = details[i];
 
       // Zero-latency silhouette fallback if neither atlas nor PNG fallback has decoded yet on frame 0
       if (!drewSprite) {
@@ -563,21 +563,21 @@ export class CameraController {
         ctx.restore();
       }
 
-      if (f.id==="qi" && f.shieldUntil>game.tick) {
+      if (["qi","sheng"].includes(f.id) && f.shieldUntil>game.tick) {
         ctx.save();
         ctx.translate(x,y-z);
-        ctx.strokeStyle="#c9b6ffbc";
-        ctx.fillStyle="#856cd43b";
+        ctx.strokeStyle=f.id==="sheng"?"#dbe3a8ca":"#c9b6ffbc";
+        ctx.fillStyle=f.id==="sheng"?"#6776505d":"#856cd43b";
         ctx.lineWidth=2;
         ctx.beginPath();
         ctx.moveTo(-45,-25);ctx.lineTo(-45,-105);ctx.lineTo(0,-133);
         ctx.lineTo(45,-105);ctx.lineTo(45,-25);ctx.lineTo(0,-8);
         ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
       }
-      if (f.immobilizedUntil > game.tick) {
+      if (f.hp>0 && f.immobilizedUntil > game.tick) {
         ctx.save();
         ctx.translate(x, y - z);
-        if(f.bindKind)drawSkillBind(ctx,f.bindKind);
+        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face);
         else {
           const ice = ctx.createLinearGradient(0, 0, 0, -128);
           ice.addColorStop(0, "#2098d6b0");

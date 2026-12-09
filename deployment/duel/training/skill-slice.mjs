@@ -36,3 +36,43 @@ export function installSkillSlice(profiles) {
 }
 
 export const decoySpec={hp:46,lifetime:270,offset:114,aggro:235};
+
+export function installRemainingSkills(profiles) {
+  const {sheng,chi,min,wei,yun}=profiles;
+  const projectile=(kind,damage,{speed=440,depth=48,radius=24,height=72,offset=28,life=40,pulse=0,delay=0,lane=0,fall=0}={})=>
+    ({kind,damage,speed,depth,radius,height,offset,life,pulse,delay,lane,fall});
+  const configure=(fighter,labels,skills,moves)=>{
+    fighter.labels=labels;
+    fighter.skills=skills;
+    for(const [i,key] of ["skill1","skill2","awaken"].entries())Object.assign(fighter.moves[key],moves[i]);
+  };
+  configure(sheng,["盾鋒衝撞","反擊壁壘","巨盾堡壘"],["持盾衝鋒並擊退。","壁壘期間正面格擋一次，反擊近敵。","先立堡壘，接著以巨盾砸擊地面。"],[
+    {drive:445,armor:true,push:420,vfxKind:"shield_charge"},
+    {self:"shield",hold:126,counterWall:126},
+    {start:12,activeEnd:39,end:56,cancelStart:47,cancelEnd:55,windows:[[12,16],[32,39]],
+      barrierTicks:90,damage:41,box:[-95,166,92,0,132],drive:0,vfxKind:"fortress_slam"}
+  ]);
+  configure(chi,["磁浮飛刃","磁極牽引","巨掌擒摔"],["發射磁浮飛刃。","在地面牽引敵人。","金屬巨掌束縛，留在範圍內者會被摔擊。"],[
+    {damage:22,projectile:projectile("magnetic_blade",22,{speed:530}),tag:"metal"},
+    {damage:15,push:-370,box:[-65,175,90,0,155],tag:"magnet",vfxKind:"magnet_pull"},
+    {damage:16,push:-220,windows:null,activeEnd:20,start:13,bind:{duration:28,kind:"metal"},
+      followup:{kind:"grab",delay:18,damage:27,range:190,depth:75,push:250,lift:315},vfxKind:"metal_hand"}
+  ]);
+  configure(min,["記憶迴放","回溯座標","殘響重演"],["投影命中後延遲回放一次。","回到最近一秒的位置，保留當前生命。","三組記憶投影依序放出。"],[
+    {projectile:projectile("memory_echo",18),followup:{kind:"echo",delay:18,damage:9,range:235,depth:55,push:40,lift:0}},
+    {self:"rewind",damage:0,drive:0,box:[0,0,0,0,0]},
+    {projectile:null,windows:[[14,19],[28,33],[41,47]],activeEnd:47,end:64,cancelStart:53,cancelEnd:63,projectiles:[0,1,2].map((pulse)=>projectile("memory_echo",17,{pulse,height:64+pulse*13,lane:(pulse-1)*16,speed:435+pulse*35}))}
+  ]);
+  configure(wei,["雷光突進","連鎖雷矛","引雷風暴"],["短距離雷光衝刺。","雷矛命中可傳給附近第二個敵人。","三道雷柱依序落在施術者前方。"],[
+    {drive:690,evade:9,damage:25,vfxKind:"lightning_dash"},
+    {projectile:projectile("lightning_spear",23,{speed:650}),chain:{damage:11,range:135,depth:60}},
+    {drive:0,evade:0,windows:[[8,13],[19,24],[28,32]],activeEnd:32,
+      projectiles:[0,1,2].map((pulse)=>projectile("storm_bolt",20,{pulse,speed:0,offset:85+pulse*52,height:174,fall:570,depth:49,radius:23,life:25}))}
+  ]);
+  configure(yun,["分子爆珠","解構凝膠","分子渦爆"],["爆珠命中可波及附近一名敵人。","降低命中對象的傷害抗性。","先牽引到中心，再分段爆開。"],[
+    {projectile:projectile("molecular_orb",23,{speed:400,radius:26}),chain:{damage:10,range:76,depth:48}},
+    {defenseDebuff:105,damage:16,slow:74,vfxKind:"molecular_field"},
+    {windows:[[19,23],[32,37]],activeEnd:37,lift:0,damage:22,push:-245,vortex:true,
+      box:[-105,174,100,0,174],vfxKind:"molecular_vortex"}
+  ]);
+}

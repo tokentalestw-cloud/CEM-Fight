@@ -323,6 +323,7 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
     immobilizedUntil: sf.immobilizedUntil ?? 0,
     bindKind: sf.bindKind ?? null,
     shieldUntil: sf.shieldUntil ?? 0,
+    defenseWeakUntil: sf.defenseWeakUntil ?? 0,
     queued: new Map(),
     combo: sf.combo ?? 0,
     cooldown: sf.cooldowns ?? {skill1: 0, skill2: 0, awaken: 0},

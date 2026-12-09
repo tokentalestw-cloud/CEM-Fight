@@ -136,7 +136,7 @@ test("the nine passive traits have observable effects",()=>{
   const plant=practice("xuan");plant.players[0].energy=10;frames(plant,30);
   assert.ok(plant.players[0].energy>19);
   assert.ok(Math.abs(hit("chi","skill1","metal").b.vx)>Math.abs(hit("chi").b.vx));
-  assert.equal(hit("min").g.pending[0].name,"記憶餘響");
+  assert.ok(hit("min").g.pending.some(item=>item.name==="記憶餘響"));
   const lightning=practice("wei");lightning.step(input("dash"));assert.ok(lightning.players[0].invul>10);
   assert.ok(hit("yun","skill1","fire").a.energy>hit("yun").a.energy+8);
 });
