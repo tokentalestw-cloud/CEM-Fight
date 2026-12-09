@@ -2,6 +2,7 @@ import {SkinManager,readSkinCatalog,wardrobePreferenceKey} from "./skins.mjs";
 import {cleanReference,createRigPainter} from "./sandbox.mjs";
 
 export async function setupDuelSkins(camera,{baked=new URLSearchParams(location.search).get("rigMode")==="baked"}={}){
+  const offline=new URLSearchParams(location.search).get("rigMode")==="offline";
   const resources=new Map();
   const load=character=>{
     if(!resources.has(character)){
@@ -19,7 +20,7 @@ export async function setupDuelSkins(camera,{baked=new URLSearchParams(location.
   };
   camera.reviewRigResources=()=>[...slots.values()].map(({wardrobe,painter})=>({
     decodedBytes:wardrobe?.memoryBytes??0,
-    workingBytes:painter?painter.width*painter.height*4:0,bake:painter?.bakeStatus
+    workingBytes:painter?painter.width*painter.height*4:0,bake:painter?.bakeStatus,offline:painter?.offlineStats
   }));
   return fighters=>{
     for(const [slot,entry] of slots){
@@ -51,6 +52,7 @@ export async function setupDuelSkins(camera,{baked=new URLSearchParams(location.
         if(await current.wardrobe.select(selection)){
           current.ready=true;
           if(baked)current.painter.prepareBake();
+          if(offline)current.painter.prepareOffline(selection);
         }
       }).catch(()=>{});
     }

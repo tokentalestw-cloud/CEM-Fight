@@ -68,8 +68,12 @@ export function createReviewMotion(){
     prior=from&&age<duration ? blendPose(from,target,(age+(validAttack(f)?1:0))/duration) : target;
     if(turnPlant){
       const safeScale=Math.max(.19,scale);
-      prior={...prior,feet:turnPlant.feet.map(([x,y])=>[
-        x-((f.x??0)-turnPlant.x)*(f.face??1)/safeScale,y-((f.y??0)-turnPlant.y)/safeScale
+      // Hold the planted feet during the reversal, then ease into the new
+      // stride before RunLoop takes over at the end of the authored turn.
+      const release=smooth(clamp((age-3)/Math.max(1,actions.Turn.ticks-4)));
+      prior={...prior,feet:turnPlant.feet.map(([x,y],index)=>[
+        mix(x-((f.x??0)-turnPlant.x)*(f.face??1)/safeScale,target.feet[index][0],release),
+        mix(y-((f.y??0)-turnPlant.y)/safeScale,target.feet[index][1],release)
       ])};
     }
     last={x:f.x??0,y:f.y??0,face:f.face??1};

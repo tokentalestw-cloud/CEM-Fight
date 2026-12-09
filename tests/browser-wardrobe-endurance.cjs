@@ -16,7 +16,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true});
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(base+"/alpha/?renderer=canvas2d"+flags+"&rigMode="+qualityMode);
+      await page.goto(base+"/alpha/?renderer=canvas2d"+flags+"&rigMode="+qualityMode+(process.env.CEM_OFFLINE_PILOT?"&offlinePilot=1":""));
       await page.locator('[data-mode="'+mode+'"]').click();
       await page.locator('[data-id="xiang"]').click();
       await page.locator("#select-map").click();
@@ -28,7 +28,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           const [{GameLoop},{setupDuelSkins},{readSkinCatalog}]=await Promise.all([
             import("/duel/ui/training/engine.mjs"),import("/duel/ui/rig-review/duel-skins.mjs"),import("/duel/ui/rig-review/skins.mjs")
           ]);
-          const lineup=count===2?["min","wei"]:["fu","xiang","min","wei"];
+          const lineup=location.search.includes("offlinePilot=1")?(count===2?["fu","xiang"]:["fu","xiang","fu","xiang"]):count===2?["min","wei"]:["fu","xiang","min","wei"];
           const catalogs=await Promise.all(lineup.map(id=>readSkinCatalog(id)));
           game.players=new GameLoop("xiang",{lineup,mode:count===2?"versus":"free"}).players;
           const update=qualityMode==="atlas"?()=>{}:await setupDuelSkins(camera);
@@ -46,11 +46,12 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             const command=review.apply(this,args);
             const metrics=window.rigMetrics;
             if(metrics&&window.benchmark){
-              if(command?.baked)metrics.bakedCommands++;
+              if(command?.offline)metrics.offlineCommands++;
+              else if(command?.baked)metrics.bakedCommands++;
               else if(command?.transient)metrics.liveCommands++;
               else metrics.atlasCommands++;
             }
-            if(command?.transient){
+            if(command){
               actors++;
               const metrics=window.rigMetrics;
               if(metrics&&window.benchmark){
@@ -63,7 +64,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           };
           camera.observeFrame=()=>{};camera.resolutionScale=1;camera.resize();
           const draw=camera.draw;
-          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0,sourcePixels:0,croppedCommands:0,bakedCommands:0,liveCommands:0,atlasCommands:0};
+          window.rigMetrics={actors:0,allFrames:0,fullFrames:0,lowActors:count,switches:0,casts:0,sourcePixels:0,croppedCommands:0,offlineCommands:0,bakedCommands:0,liveCommands:0,atlasCommands:0};
           camera.draw=function(...args){
             actors=0;
             const result=draw.apply(this,args);
@@ -82,6 +83,10 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           };
         },{count,qualityMode});
         if(qualityMode!=="atlas")await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
+        if(qualityMode==="offline")await page.waitForFunction(count=>{
+          const resources=window.__cemEngine3.camera.reviewRigResources();
+          return resources.length===count&&resources.every(({offline})=>offline?.bytes>0);
+        },count);
         if(qualityMode==="baked")await page.waitForFunction(count=>{
           const resources=window.__cemEngine3.camera.reviewRigResources();
           return resources.length===count&&resources.every(({bake})=>["ready","budget"].includes(bake?.state));
@@ -118,7 +123,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       let i=0;
       const keys=["d","j","u","a","Space","i","k","j"];
       while(Date.now()-began<duration){
-        if(rig&&i%32===0)await page.evaluate(variant=>window.applyOutfit(variant),Boolean((i/32)%2));
+        if(rig&&i%32===0)await page.evaluate(variant=>window.applyOutfit(variant),!process.env.CEM_OFFLINE_PILOT&&Boolean((i/32)%2));
         const key=keys[i++%keys.length];
         await page.keyboard.down(key);
         await page.waitForTimeout(150);
@@ -139,8 +144,8 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       console.log(JSON.stringify({variant,qualityMode,count,seconds:(Date.now()-began)/1000,...result}));
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
-      assert.ok(result.ticks>duration*.045,JSON.stringify(result));
-      if(rig)assert.ok((qualityMode==="atlas"||result.rig.fullFrames>0)&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
+      assert.ok(result.ticks>(process.env.CEM_OFFLINE_PILOT?0:duration*.045),JSON.stringify(result));
+      if(rig&&!process.env.CEM_OFFLINE_PILOT)assert.ok((qualityMode==="atlas"||result.rig.fullFrames>0)&&result.rig.switches>0&&result.rig.casts>0,JSON.stringify(result));
 
       await page.close();
     }

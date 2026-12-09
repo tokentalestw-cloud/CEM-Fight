@@ -1,3 +1,4 @@
+import {loadOfflineAtlas,offlineFrame,offlineSelection} from "./offline-atlas.mjs";
 import {createRigBake} from "./rig-atlas-bake.mjs";
 import {actions,reviewFighter} from "./actions.mjs";
 import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
@@ -95,6 +96,18 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     }
     return cache.prepare(poses);
   }
+  let offlineBook=null,offlineError=null,offlineRevision=-1;
+  function prepareOffline(selection){
+    offlineBook=null;
+    offlineError=null;
+    const revision=wardrobe.revision;
+    if(!offlineSelection(character,selection))return Promise.resolve();
+    return loadOfflineAtlas(character).then(book=>{
+      if(wardrobe.revision===revision){offlineBook=book;offlineRevision=revision;}
+    }).catch(error=>{
+      if(wardrobe.revision===revision)offlineError=error.message;
+    });
+  }
   const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
     const eligible=pilot?f.id===character&&(network||f.slot===0)&&Object.hasOwn(pilot.actions,f.state):supportsReview(f,network?f.slot:0);
     if(!eligible){
@@ -103,16 +116,18 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     }
     const worldScale=base.worldH*anim.stature(f)/source.height;
     const pose=solve(f,worldScale*charScale);
-    const entry=cache&&bakeRevision===wardrobe.revision?cache.get(pose):null;
+    const offline=offlineRevision===wardrobe.revision?offlineFrame(offlineBook,f):null;
+    const entry=offline??(cache&&bakeRevision===wardrobe.revision?cache.get(pose):null);
     if(!entry)renderPose(f,worldScale*charScale,pose);
     const size=worldScale*scale;
     const left=x*scale+matrix.e-f.face*px*size;
     const top=(y-z)*scale+matrix.f-py*size;
-    return {image:entry?.image??frame,transient:true,srcRect:entry?.rect??srcRect,baked:Boolean(entry),
+    return {image:entry?.image??frame,transient:!offline,srcRect:entry?.rect??srcRect,baked:Boolean(entry),offline:Boolean(offline),
       quad:rigQuad(entry?.source??srcRect,width,height,left,top,size,f.face),
       opacity,flash:0,tint:[1,1,1]};
   };
-  return {sprite,renderPose,frame,base,px,py,width,height,prepareBake,
+  return {sprite,renderPose,frame,base,px,py,width,height,prepareBake,prepareOffline,
+    get offlineStats(){return offlineBook?{bytes:offlineBook.bytes,manifestMs:offlineBook.manifestMs,pageLoadDecodeMs:offlineBook.pageLoadDecodeMs}:offlineError?{error:offlineError}:null;},
     clearBake:()=>cache?.clear(),get bakeStatus(){return cache?.status;},get srcRect(){return srcRect;}};
 }
 
@@ -124,16 +139,22 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
   const source=cleanReference(image);
   const wardrobe=new SkinManager({approved:source,character});
   const requested=new URLSearchParams(location.search).get("rigMode");
-  if(mode&&["atlas","live","baked"].includes(requested)){
+  if(mode&&["atlas","live","baked","offline"].includes(requested)){
     mode.value=requested;
     toggle.checked=requested!=="atlas";
   }
   const painter=createRigPainter(source,wardrobe,{character});
   let bakingPainter;
+  let offlinePainter;
   let activeMode=mode?.value??"live",lastCommand=null;
   const updateMode=()=>{
     lastCommand=null;
     activeMode=mode?.value??"live";
+    if(activeMode==="offline"){
+      offlinePainter??=createRigPainter(source,wardrobe,{character});
+      const selection=Object.fromEntries(wardrobe.active?.definitions.map(({kind,id})=>[kind,id])??[]);
+      offlinePainter.prepareOffline(selection);
+    }
     if(activeMode==="baked"&&toggle.checked){
       bakingPainter??=createRigPainter(source,wardrobe,{character,baked:true});
       bakingPainter.prepareBake();
@@ -144,13 +165,13 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
   });
   camera.reviewSkinStats=()=>({retainedBytes:wardrobe.memoryBytes,activeBytes:wardrobe.active?.activeBytes,
     sources:wardrobe.images.size,ids:wardrobe.active?.definitions.map(def=>def.id),bake:bakingPainter?.bakeStatus,
-    rendered:lastCommand?.baked?"baked":lastCommand?"live":"atlas"});
+    offline:offlinePainter?.offlineStats,rendered:lastCommand?.offline?"offline":lastCommand?.baked?"baked":lastCommand?"live":"atlas"});
   camera.reviewBakePending=()=>activeMode==="baked"&&toggle.checked&&bakingPainter?.bakeStatus.state==="baking";
   const {renderPose,frame,base,px,py,width,height}=painter;
   camera.reviewSprite=(fighter,...args)=>{
     if(fighter.slot!==0)return null;
     lastCommand=toggle.checked&&activeMode!=="atlas"?
-      (activeMode==="baked"&&bakingPainter?bakingPainter:painter).sprite(fighter,...args):null;
+      (activeMode==="offline"?offlinePainter:activeMode==="baked"&&bakingPainter?bakingPainter:painter).sprite(fighter,...args):null;
     return lastCommand;
   };
   if(mode)mode.onchange=()=>{
@@ -183,13 +204,13 @@ export async function setupSandbox({camera,getGame,reset,queueAttack,controls,ch
     const pending=camera.reviewBakePending();
     apply.disabled=pending;
     if(cancel)cancel.hidden=!pending;
-    const progressLabel=activeMode!=="baked"?"":
+    const progressLabel=activeMode==="offline"?(offlinePainter?.offlineStats?.error??"原版服裝的已收錄姿勢使用離線圖集，其餘由即時骨骼繪製"):activeMode!=="baked"?"":
       pending?`烘焙 ${progress.done}／${progress.total}`:
       progress.state==="error"?"烘焙失敗 · 使用即時骨骼":
       `已封裝 ${progress.packed} 格 · ${(progress.bytes/1048576).toFixed(1)} MiB · 未封裝姿勢即時繪製`;
     if(bakeOutput&&bakeOutput.textContent!==progressLabel)bakeOutput.textContent=progressLabel;
     const state=eligible&&toggle.checked&&activeMode!=="atlas"?
-      (activeMode==="baked"?(lastCommand?.baked?"烘焙 Atlas":"即時骨骼（烘焙模式）"):"骨骼原型"):"原版 Atlas";
+      (activeMode==="offline"?(lastCommand?.offline?"離線圖集":"即時骨骼（離線模式）"):activeMode==="baked"?(lastCommand?.baked?"烘焙 Atlas":"即時骨骼（烘焙模式）"):"骨骼原型"):"原版 Atlas";
     if(status.textContent!==state)status.textContent=state;
     const tick=eligible?f.state+":"+f.age+":"+wardrobe.revision:-1;
     if(!compare.checked||previous===tick)return;
