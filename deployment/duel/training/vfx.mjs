@@ -1,3 +1,4 @@
+import {drawSliceProjectile} from "./slice-art.mjs";
 import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} from "./cinematic.mjs";
 // Combat Engine 3.0 — Independent 4-Stage VFX & Unified Impact Presentation System
 // Pooled emitters, additive slash trails, tinted afterimages, ground decals, shockwaves,
@@ -834,6 +835,7 @@ export class EffectManager {
   }
 
   projectile(ctx, p) {
+    if(drawSliceProjectile(ctx,p))return;
     const dir = Math.sign(p.vx) || 1;
     if (p.kind === "bicycle") {
       this.bicycle(ctx, p.x, p.y - p.z, dir, (p.age ?? 0) * .09);

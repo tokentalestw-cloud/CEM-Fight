@@ -8,7 +8,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
   const errors=[]; page.on("pageerror",error=>errors.push(error.message));
   await page.goto(base+"/training/?r01rig=1&rigCrop=1&staticBackground=1");
-  await page.waitForFunction(()=>window.__cemEngine3?.camera.reviewSkinStats);
+  await page.waitForFunction(()=>window.__cemEngine3?.camera.reviewSkinStats&&window.__cemEngine3.camera.staticBackgroundImage);
   const result=await page.evaluate(async()=>{
    const root="/duel/ui/";
    const [{GameLoop},{pilotRigs},{actions,reviewFighter},{readSkinCatalog,SkinManager},{createRigPainter,cleanReference}]=await Promise.all([

@@ -1,3 +1,4 @@
+import {drawPlantDecoy,drawSkillBind} from "./slice-art.mjs";
 import {EncounterPresentation} from "./encounter-presentation.mjs";
 import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
@@ -372,7 +373,10 @@ export class CameraController {
     for (let i = 0; i < order.length; i++) {
       const f = order[i];
       if (f.slot === undefined) {
-        if (f.hp > 0) this.stageLight.prop(ctx, f);
+        if (f.hp > 0) {
+          if(f.decoy){this.stageLight.contact(ctx,f.x,f.y,0);drawPlantDecoy(ctx,f);}
+          else this.stageLight.prop(ctx,f);
+        }
         continue;
       }
       const old = previous?.[f.slot] ?? f;
@@ -390,7 +394,7 @@ export class CameraController {
 
       const anim = this.animation(f.id, f.enemyArt);
       const hitFlash = this.hitFlashEnabled && f.freeze > 0 && hitFlashStates.has(f.state);
-      const flash = f.immobilizedUntil > game.tick ? .39 : hitFlash ? .42 : 0;
+      const flash = !f.bindKind && f.immobilizedUntil > game.tick ? .39 : hitFlash ? .42 : 0;
       const opacity = f.hp === 0 && f.enemyArt ? 0.35 : 1;
 
       if (f.state === "Dodge" || (f.move?.drive ?? 0) > 480) {
@@ -559,26 +563,40 @@ export class CameraController {
         ctx.restore();
       }
 
+      if (f.id==="qi" && f.shieldUntil>game.tick) {
+        ctx.save();
+        ctx.translate(x,y-z);
+        ctx.strokeStyle="#c9b6ffbc";
+        ctx.fillStyle="#856cd43b";
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.moveTo(-45,-25);ctx.lineTo(-45,-105);ctx.lineTo(0,-133);
+        ctx.lineTo(45,-105);ctx.lineTo(45,-25);ctx.lineTo(0,-8);
+        ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+      }
       if (f.immobilizedUntil > game.tick) {
         ctx.save();
         ctx.translate(x, y - z);
-        const ice = ctx.createLinearGradient(0, 0, 0, -128);
-        ice.addColorStop(0, "#2098d6b0");
-        ice.addColorStop(.67, "#9decff35");
-        ice.addColorStop(1, "#ecffffaa");
-        ctx.fillStyle = ice;
-        ctx.strokeStyle = "#a5f2ffe0";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-37,-5);ctx.lineTo(-31,-67);ctx.lineTo(-16,-119);
-        ctx.lineTo(13,-125);ctx.lineTo(34,-80);ctx.lineTo(42,-13);
-        ctx.lineTo(23,0);ctx.lineTo(-15,2);ctx.closePath();
-        ctx.fill();ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-31,-67);ctx.lineTo(-7,-78);ctx.lineTo(-15,2);
-        ctx.moveTo(-7,-78);ctx.lineTo(13,-125);
-        ctx.moveTo(-7,-78);ctx.lineTo(25,-44);ctx.lineTo(42,-13);
-        ctx.stroke();
+        if(f.bindKind)drawSkillBind(ctx,f.bindKind);
+        else {
+          const ice = ctx.createLinearGradient(0, 0, 0, -128);
+          ice.addColorStop(0, "#2098d6b0");
+          ice.addColorStop(.67, "#9decff35");
+          ice.addColorStop(1, "#ecffffaa");
+          ctx.fillStyle = ice;
+          ctx.strokeStyle = "#a5f2ffe0";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-37,-5);ctx.lineTo(-31,-67);ctx.lineTo(-16,-119);
+          ctx.lineTo(13,-125);ctx.lineTo(34,-80);ctx.lineTo(42,-13);
+          ctx.lineTo(23,0);ctx.lineTo(-15,2);ctx.closePath();
+          ctx.fill();ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-31,-67);ctx.lineTo(-7,-78);ctx.lineTo(-15,2);
+          ctx.moveTo(-7,-78);ctx.lineTo(13,-125);
+          ctx.moveTo(-7,-78);ctx.lineTo(25,-44);ctx.lineTo(42,-13);
+          ctx.stroke();
+        }
         ctx.restore();
       }
       if (f.id === "bike_admin" && f.moveKey === "skill1" && f.move && f.age < f.move.start) {
@@ -725,7 +743,7 @@ export class CameraController {
       } else {
         if (a.immobilizedUntil > game.tick) {
           ctx.fillStyle = "#c5f6ff";ctx.font = "800 17px system-ui";
-          ctx.fillText(`❄ Industry 冷凍 · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 100);
+          ctx.fillText(`${a.bindKind==="roots"?"根系束縛":a.bindKind==="crystal"?"結晶束縛":"❄ Industry 冷凍"} · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 100);
         }
         if (game.hyAlliesCalled) {
           ctx.font = "bold 12px system-ui";

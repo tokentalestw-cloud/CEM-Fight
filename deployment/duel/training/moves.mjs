@@ -1,3 +1,4 @@
+import {installSkillSlice} from "./skill-slice.mjs";
 import {amplifyUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Authoritative Move Timelines, Physics Profiles & Combo Cancel Rules
 // Frame counts at fixed 60Hz. Box format: [frontMinX, frontMaxX, halfDepthY, minZ, maxZ].
@@ -182,6 +183,8 @@ for (const [id, profile] of Object.entries(profiles)) {
     profile.moves[key] = key === "awaken" ? amplifyUltimate(move) : move;
   }
 }
+
+installSkillSlice(profiles);
 
 // Chapter 1 Final Boss — HY (Electrochemistry Principal Investigator)
 profiles.hy = {

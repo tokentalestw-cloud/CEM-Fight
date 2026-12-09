@@ -1,3 +1,4 @@
+import {decoySpec} from "./skill-slice.mjs";
 import {impactImpulse} from "./impact.mjs";
 // CEM Fight — Combat Engine 3.0
 // Fixed 60Hz Authoritative Simulation, 32-State CombatStateMachine, LF2 3D Physics,
@@ -100,6 +101,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     aiAttackCooldown: extra.initialAttackCooldown ?? 0,
     attackRecoveryMultiplier: extra.attackRecoveryMultiplier ?? 1,
     immobilizedUntil: 0,
+    bindKind: null, bindImmuneUntil: 0, burnUntil: 0,
     prevState: "Idle",
     state: "Idle",
     age: 0,
@@ -169,7 +171,7 @@ export function phase(f) {
 
 export function hitbox(f) {
   const pulse = activePulse(f);
-  if (pulse < 0 || f.move.projectile?.pulse === pulse) return null;
+  if (pulse < 0 || f.move.projectile?.pulse === pulse || f.move.projectiles?.some(entry=>entry.pulse===pulse) || f.move.spawnDecoy || (f.move.barrierTicks && pulse===0)) return null;
   const [start, end, depth, lo, hi] = f.move.box;
   return [
     f.x + f.face * (f.face === 1 ? start : end),
@@ -889,9 +891,25 @@ function applyHit(a, b, move, point, game) {
 
   if (!block) {
     if (move.immobilize && !armor && b.hp > 0 && !b.knock && b.z <= 2) {
+      b.bindKind = null;
       b.immobilizedUntil = game.tick + move.immobilize + stop;
       b.vx = 0; b.vy = 0;
       game.events.push({kind: "immobilized", x: b.x, y: b.y, z: 62, id: a.id, color: "#a9f6ff", power: 3});
+    }
+    if (move.bind && !armor && b.hp>0 && !b.knock && b.z<=2 && game.tick>=b.bindImmuneUntil) {
+      const duration=profiles[b.id].isBoss?Math.min(14,move.bind.duration):move.bind.duration;
+      b.immobilizedUntil=game.tick+duration+stop;
+      b.bindKind=move.bind.kind;
+      b.bindImmuneUntil=b.immobilizedUntil+84;
+      b.vx=b.vy=0;
+    }
+    if (move.burn && b.hp>0 && game.tick>=b.burnUntil) {
+      const {amount,pulses,interval}=move.burn;
+      b.burnUntil=game.tick+interval*(pulses+1);
+      for(let pulse=1;pulse<=pulses;pulse++)game.pending.push({
+        at:game.tick+pulse*interval,amount,source:a,target:b,
+        name:move.bind?.kind==="roots"?"根傷":"燃燒"
+      });
     }
     if (move.slow) b.slowUntil = game.tick + move.slow;
     if (a.id === "fu" && moveKey === "HeavyAttack") {
@@ -1036,6 +1054,7 @@ export class GameLoop {
     this.activeSafeZone = null;
     this.pending.length = 0;
     this.projectiles.length = 0;
+    this.props=this.props?.filter(prop=>!prop.decoy)??[];
     this.aiGlobalAttackCooldown = 18;
     const hero = this.players[0];
 
@@ -1187,6 +1206,15 @@ export class GameLoop {
         best = other;
       }
     }
+    if (this.mode==="solo" && f.team!==0) {
+      for(const prop of this.props) {
+        if(!prop.decoy || prop.team===f.team || prop.hp<=0)continue;
+        const distance=Math.hypot(prop.x-f.x,prop.y-f.y);
+        if(distance<=decoySpec.aggro && distance*.65<bestDist){
+          best=prop;bestDist=distance*.65;
+        }
+      }
+    }
     return best;
   }
 
@@ -1200,7 +1228,7 @@ export class GameLoop {
     const projectiles = this.projectiles.map(p => ({
       owner: p.owner.slot, x: p.x, y: p.y, z: p.z, life: p.life, move: p.move.key, kind: p.kind ?? null
     }));
-    return {tick: this.tick, mode: this.mode, fighters, projectiles, result: this.result};
+    return {tick: this.tick, mode: this.mode, fighters, projectiles, props:this.props.map(p=>({...p})), result: this.result};
   }
 
   spawnHyAllies() {
@@ -1261,6 +1289,10 @@ export class GameLoop {
 
     if (this.aiGlobalAttackCooldown > 0) this.aiGlobalAttackCooldown--;
 
+    for(let i=this.props.length-1;i>=0;i--){
+      const prop=this.props[i];
+      if(prop.decoy && (prop.hp<=0 || prop.until<=this.tick))this.props.splice(i,1);
+    }
     const hero = this.players[0];
     if (this.mode === "training" && this.freeHealth) {
       if (this.result !== null) this.result = null;
@@ -1398,6 +1430,20 @@ export class GameLoop {
         });
       }
 
+      if (attacker.move.spawnDecoy || (attacker.move.barrierTicks && pulse===0)) {
+        if(attacker.emitted.has(pulse))continue;
+        attacker.emitted.add(pulse);
+        if(attacker.move.spawnDecoy){
+          const previous=this.props.findIndex(p=>p.decoy&&p.owner===attacker.slot);
+          if(previous>=0)this.props.splice(previous,1);
+          this.props.push({decoy:true,owner:attacker.slot,team:attacker.team,
+            x:clamp(attacker.x+attacker.face*decoySpec.offset,bounds.minX,bounds.maxX),
+            y:attacker.y,z:0,hp:decoySpec.hp,maxHp:decoySpec.hp,until:this.tick+decoySpec.lifetime});
+        }else attacker.shieldUntil=this.tick+attacker.move.barrierTicks;
+        this.events.push({kind:"support",x:attacker.x,y:attacker.y,z:74,id:attacker.id,
+          move:attacker.moveKey,sourceSlot:attacker.slot});
+        continue;
+      }
       if (attacker.move.self) {
         if (attacker.emitted.has(pulse)) continue;
         attacker.emitted.add(pulse);
@@ -1428,6 +1474,7 @@ export class GameLoop {
           const spec = projSpecs[sIdx];
           if (spec.pulse !== pulse) continue;
           attacker.emitted.add(pulse);
+          if(move.healOnCast)attacker.hp=Math.min(attacker.maxHp,attacker.hp+move.healOnCast);
           this.projectiles.push({
             owner: attacker,
             id: attacker.id,
@@ -1441,6 +1488,7 @@ export class GameLoop {
             radius: spec.radius,
             vx: attacker.face * spec.speed,
             life: spec.life,
+            ...(["thorn_field","fire_dragon"].includes(spec.kind)?{targets:new Set()}:{}),
             move: {...move, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
           });
         }
@@ -1449,8 +1497,8 @@ export class GameLoop {
       const box = hitbox(attacker);
       for (let pIdx = 0; pIdx < this.props.length; pIdx++) {
         const prop = this.props[pIdx];
-        const key = 1000 + pulse * 10 + pIdx;
-        if (!box || prop.hp === 0 || attacker.contacts.has(key)) continue;
+        const key = prop.decoy ? `decoy:${pulse}:${prop.owner}` : 1000 + pulse * 10 + pIdx;
+        if (!box || prop.hp === 0 || (prop.decoy && prop.team===attacker.team) || attacker.contacts.has(key)) continue;
         if (!intersects(box, [prop.x - 18, prop.x + 18, prop.y - 16, prop.y + 16, 0, 62])) continue;
         attacker.contacts.add(key);
         prop.hp = Math.max(0, prop.hp - move.damage);
@@ -1479,12 +1527,20 @@ export class GameLoop {
       const box = projectileHitbox(proj);
       box[0] = Math.min(box[0], lastX - proj.radius);
       box[1] = Math.max(box[1], lastX + proj.radius);
-      for (let tIdx = 0; tIdx < this.players.length; tIdx++) {
-        const target = this.players[tIdx];
-        if (target.team === proj.owner.team || target.hp <= 0) continue;
-        if (recordContact(proj.owner, target, proj.move, box)) {
-          proj.life = 0;
+      for(const prop of this.props){
+        if(!prop.decoy || prop.hp<=0 || prop.team===proj.owner.team || proj.targets)continue;
+        if(intersects(box,[prop.x-20,prop.x+20,prop.y-17,prop.y+17,0,100])){
+          prop.hp=Math.max(0,prop.hp-proj.move.damage);
+          proj.life=0;
           break;
+        }
+      }
+      for (let tIdx = 0; proj.life>0 && tIdx < this.players.length; tIdx++) {
+        const target = this.players[tIdx];
+        if (proj.targets?.has(target.slot) || target.team === proj.owner.team || target.hp <= 0) continue;
+        if (recordContact(proj.owner, target, proj.move, box)) {
+          if(proj.targets)proj.targets.add(target.slot);
+          else {proj.life = 0;break;}
         }
       }
       proj.life--;

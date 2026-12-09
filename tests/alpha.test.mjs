@@ -42,10 +42,11 @@ for(const [id,p] of Object.entries(profiles).filter(([,p]) => !p.encounterOnly))
       assert.ok(owner.cooldown[key]>0,key);
       assert.ok(energy-owner.energy>0,key);
       const events=[...initial,...frames(k,115)];
-      assert.ok(events.some(e=>e.kind===(m.self?"support":"hit")),key+" active");
+      assert.ok(events.some(e=>e.kind===(m.self||m.spawnDecoy?"support":"hit")),key+" active");
       if(m.self==="heal")assert.ok(owner.hp>hp);
       if(m.self==="shield")assert.ok(owner.shieldUntil>0);
-      if(!m.self)assert.ok(target.hp<target.maxHp);
+      if(m.spawnDecoy)assert.ok(k.props.some(prop=>prop.decoy&&prop.hp>0));
+      if(!m.self&&!m.spawnDecoy)assert.ok(target.hp<target.maxHp);
     }
     const recovery=practice("fu",id),states=new Set();
     recovery.step(input("heavy"));

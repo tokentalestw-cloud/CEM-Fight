@@ -321,6 +321,8 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
     freeze: sf.freeze ?? 0,
     invul: sf.invul ?? (sf.dash ? 6 : 0),
     immobilizedUntil: sf.immobilizedUntil ?? 0,
+    bindKind: sf.bindKind ?? null,
+    shieldUntil: sf.shieldUntil ?? 0,
     queued: new Map(),
     combo: sf.combo ?? 0,
     cooldown: sf.cooldowns ?? {skill1: 0, skill2: 0, awaken: 0},
@@ -502,7 +504,7 @@ function connectDuelSocket(initialPayload) {
         map: msg.stageKey ?? netSession?.stageKey ?? "lawn",
         tick,
         players: mapped,
-        props: [],
+        props: msg.sharedCore ? (msg.props ?? []) : [],
         projectiles: msg.sharedCore ? msg.projectiles : [],
         inputBufferTicks: 8
       };
