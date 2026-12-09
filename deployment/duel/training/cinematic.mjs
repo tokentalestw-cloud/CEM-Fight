@@ -1,7 +1,6 @@
 export const cinematics = {
   fu:{title:"炎龍破陣",layout:"sweep",color:"#e7562b",angle:-.09},
   sheng:{title:"重盾破城",layout:"crest",color:"#d5a85c",angle:0},
-  xiang:{title:"無限刃域",layout:"spin",color:"#458bea",angle:-.19},
   qi:{title:"結晶聖域",layout:"rise",color:"#8750e7",angle:0},
   xuan:{title:"萬葉綻放",layout:"bloom",color:"#56be5d",angle:.04},
   chi:{title:"磁極共振",layout:"orbit",color:"#f29145",angle:-.12},

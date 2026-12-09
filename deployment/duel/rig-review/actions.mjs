@@ -1,3 +1,4 @@
+import {skybladeTiming} from "../training/skyblades.mjs";
 import {accentAttack} from "./character-motion.mjs";
 import {poses,plantedFeet,poseIndex} from "./rig.mjs";
 import {profiles} from "../training/moves.mjs";
@@ -21,7 +22,7 @@ const states={
   Knockdown:[25,"倒地"],GetUp:[25,"起身"],Defeat:[35,"敗北"],Dodge:[15,"閃避"],Victory:[30,"勝利"],
 };
 const names={Attack1:"正手快斬",Attack2:"普攻二段",Attack3:"普攻三段",HeavyAttack:"重擊",
-  AirAttack:"空中攻擊",DashAttack:"衝刺攻擊",Skill1:"穿斬",Skill2:"浮空刃",Skill3:"刃域"};
+  AirAttack:"空中攻擊",DashAttack:"衝刺攻擊",Skill1:"穿斬",Skill2:"浮空刃",Skill3:"天穹萬刃"};
 export const actions=Object.fromEntries([
   ...Object.entries(keys).map(([state,key])=>[state,{key,name:names[state],ticks:profiles.xiang.moves[key].end}]),
   ...Object.entries(states).map(([state,[ticks,name]])=>[state,{ticks,name}]),
@@ -36,6 +37,18 @@ export function attackPose(f){
   const {move,age}=f;
   const index=f.state==="Attack1" ? poseIndex(age) : Math.min(9,Math.floor(age*10/move.end));
   if(f.state==="Attack1")return {params:poses[index],feet:plantedFeet,roll:0};
+  if(f.state==="Skill3"){
+    const ready=poses[0];
+    const raised=[-13,10,-9,-47,-70,-43,8];
+    const forward=[-8,8,-5,-19,-24,-16,12];
+    const {summon,release,recover,end}=skybladeTiming;
+    const [from,to,t]=age<summon?[ready,raised,age/summon]:
+      age<release?[raised,raised,0]:
+      age<release+12?[raised,forward,(age-release)/12]:
+      age<recover?[forward,forward,0]:[forward,ready,Math.min(1,(age-recover)/(end-recover))];
+    const smooth=t*t*(3-2*t);
+    return {params:from.map((v,i)=>v+(to[i]-v)*smooth),feet:plantedFeet,roll:0};
+  }
   const {stage}=resolveMoveStage(f);
   const active=activeAngles[f.state];
   const travel=stage==="active"?1:stage==="startup"?Math.min(.85,age/Math.max(1,move.start)) :

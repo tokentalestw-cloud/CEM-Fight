@@ -30,6 +30,12 @@ test("all 27 skill cues use their signature with bounded prep submissions and re
       const event={kind:"skill-prep",id,move,x:50,y:80,z:16,face:-1};
       fx.pools.ribbons.clear();
       fx.add(Array(12).fill(event));
+      if(id==="xiang"&&move==="awaken"){
+        assert.equal(fx.pools.ribbons.count,0);
+        fx.add([{...event,kind:"slash",vfxKind:"skyblade"}]);
+        assert.equal(fx.pools.ribbons.count,0);
+        continue;
+      }
       assert.equal(fx.pools.ribbons.count,6);
       assert.equal(fx.pools.ribbons.active[0].signature,signatures[id][i]);
       assert.equal(fx.pools.particles.count,0);

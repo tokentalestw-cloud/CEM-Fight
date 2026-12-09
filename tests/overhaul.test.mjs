@@ -23,7 +23,7 @@ test("each active pulse and its presentation share one fixed-tick clock", () => 
         }
       }
     }
-    assert.deepEqual(ticks, [11, 21, 30]);
+    assert.deepEqual(ticks, [24]);
   }
 });
 

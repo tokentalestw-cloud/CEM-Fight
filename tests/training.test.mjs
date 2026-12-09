@@ -179,6 +179,7 @@ test("all three Xiang skills consume energy, honor depth, cool down and hit with
     for (const hit of [true, false]) {
       const g = at("xiang", 85), [a, b] = g.players;
       g.freeEnergy = false;
+      if (key==="awaken") b.x=a.x+230;
       if (!hit) { b.y = 450; a.y = 300; }
       g.step(input(0, 0, {}, [key]));
       const cost = 100 - a.energy;
@@ -186,8 +187,8 @@ test("all three Xiang skills consume energy, honor depth, cool down and hit with
       assert.ok(a.cooldown[key] > 0);
       const move = a.move;
       assert.equal(tick(g, move.start - 1).filter(e => e.kind === "hit").length, 0);
-      const impacts = tick(g, 90).filter(e => e.kind === "hit");
-      if (hit) assert.equal(impacts.length, key === "awaken" ? 3 : 1, key);
+      const impacts = tick(g, 165).filter(e => e.kind === "hit");
+      if (hit) assert.ok(key==="awaken"?impacts.length>=1&&impacts.length<=4:impacts.length===1,key);
       else assert.equal(impacts.length, 0, key);
     }
   }

@@ -91,7 +91,7 @@ test("Scenario 2: Continuous skill casting while moving across all 9 researchers
       b.y = a.y;
 
       const dirX = cycle % 2 === 0 ? 1 : -1;
-      for (let t = 0; t < 38; t++) {
+      for (let t = 0; t < (a.id==="xiang"&&sk==="awaken"?170:38); t++) {
         const evs = g.step(cmd(dirX, (cycle % 3) - 1, {run: t < 5}, t === 4 ? [sk] : []));
         vfx.add(evs, g.players);
         vfx.step(1 / 60);

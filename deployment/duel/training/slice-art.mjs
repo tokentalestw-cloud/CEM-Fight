@@ -7,6 +7,10 @@ const polygon=(ctx,color,points)=>{
 };
 
 export function drawSliceProjectile(ctx,p) {
+  if (["skyblade","skyblade_final","floating_blade"].includes(p.kind)) {
+    drawSwordProjectile(ctx,p);
+    return true;
+  }
   if (!["flame_fist","fire_dragon","thorn_field"].includes(p.kind)) return false;
   ctx.save();
   ctx.translate(p.x,p.y-p.z);
@@ -63,4 +67,25 @@ export function drawSkillBind(ctx,kind) {
       polygon(ctx,"#dbceff",[[x-6,y-4],[x,y-8],[x+7,y-4],[x,y]]);
     }
   }
+}
+
+function drawSwordProjectile(ctx,p) {
+  const delayed=p.delay>0, strong=p.kind==="skyblade_final";
+  ctx.save();
+  ctx.translate(p.x,p.y-p.z);
+  const face=Math.sign(p.vx)||1;
+  ctx.scale(face,1);
+  ctx.rotate(p.vz?Math.atan2(-p.vz,Math.abs(p.vx)):-.08);
+  ctx.globalAlpha=delayed?.80:1;
+  if(strong)ctx.scale(1.4,1.4);
+  if(!delayed){
+    const trail=strong?64:46;
+    polygon(ctx,"#569fff35",[[-trail,-6],[-5,-4],[12,0],[-9,5],[-trail,7]]);
+    polygon(ctx,"#8ddfff80",[[-trail+11,0],[-8,-2],[8,1],[-8,3]]);
+  }
+  ctx.fillStyle="#2e506b";ctx.fillRect(-15,-2,10,4);
+  polygon(ctx,"#d5bd71",[[-7,-7],[-3,-6],[-3,6],[-7,7]]);
+  polygon(ctx,"#569cf4",[[-3,-4],[15,-4],[25,0],[15,4],[-3,4]]);
+  polygon(ctx,"#dbf6ff",[[-3,-4],[15,-4],[25,0],[-3,0]]);
+  ctx.restore();
 }

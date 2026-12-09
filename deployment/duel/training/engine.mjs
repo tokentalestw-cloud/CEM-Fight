@@ -1,3 +1,4 @@
+import {bladeContact} from "./skyblades.mjs";
 import {decoySpec} from "./skill-slice.mjs";
 import {impactImpulse} from "./impact.mjs";
 // CEM Fight — Combat Engine 3.0
@@ -248,6 +249,7 @@ function startMove(f, key, game) {
   enter(f, key === "guardCounter" ? "HeavyAttack" : skillStates[key] ?? key);
   f.move = move;
   f.moveKey = key;
+  f.castOrigin = move.fixedOrigin ? {x:f.x,y:f.y,z:f.z,face:f.face} : null;
   if (move.evade) f.invul = Math.max(f.invul, move.evade);
   f.vx *= 0.28;
   f.vy *= 0.28;
@@ -1226,7 +1228,7 @@ export class GameLoop {
       aura: f.aura, auraUntil: f.auraUntil, invul: f.invul, freeze: f.freeze
     }));
     const projectiles = this.projectiles.map(p => ({
-      owner: p.owner.slot, x: p.x, y: p.y, z: p.z, life: p.life, move: p.move.key, kind: p.kind ?? null
+      owner: p.owner.slot, x: p.x, y: p.y, z: p.z, vx:p.vx, vz:p.vz??0, delay:p.delay??0, life: p.life, move: p.move.key, kind: p.kind ?? null
     }));
     return {tick: this.tick, mode: this.mode, fighters, projectiles, props:this.props.map(p=>({...p})), result: this.result};
   }
@@ -1387,12 +1389,13 @@ export class GameLoop {
     const contacts = this._contacts;
     contacts.length = 0;
 
-    const recordContact = (attacker, target, move, box) => {
+    const recordContact = (attacker, target, move, box, sweep=null) => {
       if (!box || target.invul > 0 || target.hp <= 0) return false;
       if (target.state === "Knockdown" || target.state === "GetUp" || target.state === "Defeat") return false;
       const hurt = hurtbox(target);
-      if (!intersects(box, hurt)) return false;
-      const point = [
+      const crossing=sweep?bladeContact(sweep.proj,sweep.from,hurt):null;
+      if (sweep ? !crossing : !intersects(box, hurt)) return false;
+      const point = crossing ?? [
         (Math.max(box[0], hurt[0]) + Math.min(box[1], hurt[1])) * 0.5,
         (Math.max(box[2], hurt[2]) + Math.min(box[3], hurt[3])) * 0.5,
         (Math.max(box[4], hurt[4]) + Math.min(box[5], hurt[5])) * 0.5
@@ -1470,6 +1473,8 @@ export class GameLoop {
       const move = attacker.move;
       const projSpecs = move.projectiles ?? (move.projectile ? [move.projectile] : null);
       if (projSpecs && !attacker.emitted.has(pulse)) {
+        const origin=attacker.castOrigin??attacker;
+        const waveContacts=[];
         for (let sIdx = 0; sIdx < projSpecs.length; sIdx++) {
           const spec = projSpecs[sIdx];
           if (spec.pulse !== pulse) continue;
@@ -1481,13 +1486,16 @@ export class GameLoop {
             kind: spec.kind ?? null,
             age: 0,
             color: profiles[attacker.id].color,
-            x: attacker.x + attacker.face * spec.offset,
-            y: attacker.y,
-            z: attacker.z + spec.height,
+            x: origin.x + origin.face * spec.offset,
+            y: origin.y+(spec.lane??0),
+            z: origin.z + spec.height,
             depth: spec.depth ?? 56,
             radius: spec.radius,
-            vx: attacker.face * spec.speed,
+            vx: origin.face * spec.speed,
+            ...(spec.fall?{vz:-spec.fall,delay:spec.delay,face:origin.face,
+              targets:waveContacts[spec.group]??=new Set()}:{}),
             life: spec.life,
+            ...(spec.kind==="floating_blade"?{targets:waveContacts[0]??=new Set()}:{}),
             ...(["thorn_field","fire_dragon"].includes(spec.kind)?{targets:new Set()}:{}),
             move: {...move, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
           });
@@ -1521,9 +1529,12 @@ export class GameLoop {
     // Step projectiles with swap-pop compaction (zero array allocation)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
+      if(proj.delay>0){proj.delay--;continue;}
       proj.age = (proj.age ?? 0) + 1;
       const lastX = proj.x;
+      const sweep=proj.vz?{proj,from:[proj.x,proj.y,proj.z]}:null;
       proj.x += proj.vx * STEP;
+      if(proj.vz)proj.z=Math.max(0,proj.z+proj.vz*STEP);
       const box = projectileHitbox(proj);
       box[0] = Math.min(box[0], lastX - proj.radius);
       box[1] = Math.max(box[1], lastX + proj.radius);
@@ -1538,12 +1549,18 @@ export class GameLoop {
       for (let tIdx = 0; proj.life>0 && tIdx < this.players.length; tIdx++) {
         const target = this.players[tIdx];
         if (proj.targets?.has(target.slot) || target.team === proj.owner.team || target.hp <= 0) continue;
-        if (recordContact(proj.owner, target, proj.move, box)) {
+        if (recordContact(proj.owner, target, proj.move, box, sweep)) {
+          if(proj.owner.moveKey===proj.move.key && proj.owner.move)proj.owner.struck=true;
           if(proj.targets)proj.targets.add(target.slot);
           else {proj.life = 0;break;}
         }
       }
       proj.life--;
+      if(proj.vz && proj.z===0){
+        if(proj.kind==="skyblade_final")this.events.push({kind:"debris",x:proj.x,y:proj.y,z:0,
+          color:"#84cfff",power:3});
+        proj.life=0;
+      }
       if (proj.life <= 0 || proj.x < bounds.minX - 60 || proj.x > bounds.maxX + 60) {
         const tail = this.projectiles.length - 1;
         if (i !== tail) this.projectiles[i] = this.projectiles[tail];

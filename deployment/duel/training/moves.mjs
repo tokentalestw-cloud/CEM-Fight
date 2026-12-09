@@ -1,3 +1,4 @@
+import {skyblades,skybladeTiming} from "./skyblades.mjs";
 import {installSkillSlice} from "./skill-slice.mjs";
 import {amplifyUltimate} from "./ultimate.mjs";
 // Combat Engine 3.0 — Authoritative Move Timelines, Physics Profiles & Combo Cancel Rules
@@ -65,7 +66,7 @@ export const profiles = {
     airControl: 0.70,
     guardMitigation: 0.70,
     style: "blade",
-    labels: ["穿斬", "浮空刃", "刃域"],
+    labels: ["穿斬", "浮空刃", "天穹萬刃"],
     moves: {
       Attack1: strike(5, 17, 9, [22, 134, 32, 44, 162], {stop: 2, drive: 185, stun: 16}),
       Attack2: strike(6, 20, 12, [18, 150, 38, 46, 175], {stop: 2, drive: 230, stun: 17}),
@@ -99,7 +100,7 @@ const known = {
   xiang: {
     role: "金屬刃師", hp: 460, mp: 100, mass: 0.98,
     passive: ["edge", "刃勢", "第三段普攻可提早銜接技能或追擊浮空。"],
-    skills: ["穿斬壓低重心高速穿越斬擊。", "浮空刃踏步上挑將對手擊飛。", "刃域放出連續斬擊與遠程刃波。"],
+    skills: ["穿斬壓低重心高速穿越斬擊。", "浮空刃踏步上挑將對手擊飛。", "從施術者一側的高空召刃，再分波斜向前落。"],
     tags: ["metal", "metal", "metal"]
   }
 };
@@ -185,6 +186,16 @@ for (const [id, profile] of Object.entries(profiles)) {
 }
 
 installSkillSlice(profiles);
+const blade=profiles.xiang;
+Object.assign(blade.moves.skill2,{
+  projectiles:[0,1,2].map((index)=>({pulse:0,group:0,kind:"floating_blade",offset:16-index*12,
+    height:68+index*13,lane:(index-1)*12,depth:30,radius:17,speed:525,life:31,damage:22}))
+});
+blade.skills[1]="三把浮空刃沿前方平飛，命中可浮空接技。";
+blade.moves.awaken=strike(skybladeTiming.summon,skybladeTiming.end,14,[0,380,100,0,240],{
+  activeEnd:skybladeTiming.recover,cancelStart:skybladeTiming.recover,cost:56,cooldown:460,
+  projectiles:skyblades,fixedOrigin:true,push:85,stop:2,stun:12,tag:"metal",vfxKind:"skyblade"
+});
 
 // Chapter 1 Final Boss — HY (Electrochemistry Principal Investigator)
 profiles.hy = {

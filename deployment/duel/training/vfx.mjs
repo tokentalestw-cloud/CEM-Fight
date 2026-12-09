@@ -469,6 +469,7 @@ export class EffectManager {
 
       // Stage 1: Skill Anticipation / Prep
       if (ev.kind === "skill-prep") {
+        if (id==="xiang" && ev.move==="awaken") continue;
         const signature = signatures[id]?.[skillIndex[ev.move]];
         if (ev.move === "awaken" && !this.reducedMotion && this.flashEnabled) preloadCinematic(id);
         if (signature && this.pools.ribbons.count < (this.quality <= 1 ? 6 : 12)) {
@@ -539,7 +540,7 @@ export class EffectManager {
 
       // Stage 2: Active Attack / Skill Release (Slash Trails + Ground Decals + Afterimages)
       if (ev.kind === "slash") {
-        if (ev.vfxKind === "bicycle") continue;
+        if (ev.vfxKind === "bicycle" || ev.vfxKind === "skyblade") continue;
         const r = this.pools.ribbons.acquire();
         r.id = id;
         r.prep = false;
