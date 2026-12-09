@@ -1,3 +1,4 @@
+import {r05RootImpact} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {pilotImpactArt,pilotReleaseArt,pilotSprite} from "./skill-pilot-art.mjs";
 import {RosterEffects} from "./roster-effects.mjs";
@@ -473,7 +474,7 @@ export class EffectManager {
       const painted=pilotImpactArt(ev,id);
       if (painted && this.pools.ribbons.count < (this.quality<=1?7:12)) {
         Object.assign(this.pools.ribbons.acquire(),{style:"pilotImpact",painted,x:ev.x,y:ev.y,z,
-          face,guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
+          face,roots:id==="xuan",guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
       }
       const bespoke=this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
@@ -1155,7 +1156,7 @@ export class EffectManager {
           pilotSprite(ctx,echo,9+19*held,-5,width*.88,width*.34);
           ctx.restore();
         }
-        pilotSprite(ctx,r.painted,0,-8*held,width,r.painted==="sword"?width*.293:width*.51);
+        if(!r.roots || !r05RootImpact(ctx,width)) pilotSprite(ctx,r.painted,0,-8*held,width,r.painted==="sword"?width*.293:width*.51);
         ctx.restore();
         continue;
       }

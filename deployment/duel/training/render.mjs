@@ -1,3 +1,4 @@
+import {preloadR05Art} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotCast,drawPilotTelegraph} from "./skill-pilot-art.mjs";
 import {drawPlantDecoy,drawSkillBind} from "./slice-art.mjs";
@@ -182,6 +183,7 @@ export class CameraController {
   }
 
   preloadLineup(players, stage) {
+    if(players.some(f=>f.id==="xuan"))preloadR05Art();
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));

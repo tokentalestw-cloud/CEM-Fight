@@ -1,3 +1,4 @@
+import {r05CastCue,r05Field} from "./r05-production-art.mjs";
 import {castMotion,dragonBend,ease,skillMotion,skillPolish} from "./skill-motion.mjs";
 
 // Visual-only sprites. None of these dimensions are used for collision.
@@ -63,6 +64,7 @@ function drawDragon(ctx,age,quiet) {
 }
 
 export function drawPilotProjectile(ctx,p,quiet) {
+  if(p.kind==="thorn_field" && r05Field(ctx,p,quiet)) return true;
   if (!atlas?.naturalWidth) return false;
   const {kind}=p;
   const sword = kind==="skyblade" || kind==="skyblade_final" || kind==="floating_blade";
@@ -139,6 +141,10 @@ export function drawPilotCast(ctx,f,x,y,z,quiet,anchors) {
   ctx.translate(x+dx,y-z+dy);
   ctx.scale(face,1);
   ctx.globalAlpha=recovery ? aura*.38*(1-motion.t) : aura;
+  if (f.id==="xuan" && motion && r05CastCue(ctx,f.moveKey,motion.phase,motion.t,quiet)){
+    ctx.restore();
+    return;
+  }
   if (motion && art==="fist") ctx.rotate(prep?-.22*motion.t:recovery?.22*motion.t:0);
   if (anchor && art==="sword" && f.moveKey==="skill1"){
     ctx.rotate(Math.atan2(anchors.tip[1]-anchors.grip[1],face*(anchors.tip[0]-anchors.grip[0])));

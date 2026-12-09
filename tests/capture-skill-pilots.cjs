@@ -7,23 +7,30 @@ const dir="deployment/duel/rig-review/evidence";
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
  const comparison={};
+ const r05=process.argv.includes("--r05");
+ const prefix=r05?"r05-production":"polish";
  try{
   for(const version of ["before","after"]){
    const page=await browser.newPage({viewport:{width:500,height:300}});
-   await page.goto(base+"/health?renderer=canvas2d&pilotMotion=1&pilotPolish="+(version==="before"?0:1));
-   for(const id of ["fu","xiang","xuan","qi"])for(const key of ["skill1","skill2","awaken"]){
-    const result=await page.evaluate(async({id,key})=>{
+   const flag=r05?"r05Art":"pilotPolish";
+   await page.goto(base+"/health?renderer=canvas2d&pilotMotion=1&"+flag+"="+(version==="before"?0:1));
+   for(const id of (r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
+    const result=await page.evaluate(async({id,key,r05,version})=>{
      const [{GameLoop},{CameraController},{EffectManager},{createRigPainter,cleanReference},{SkinManager,readSkinCatalog}]=await Promise.all(
        ["training/engine","training/render","training/vfx","rig-review/sandbox","rig-review/skins"].map(name=>import("/duel/ui/"+name+".mjs")));
      {
       const art=new Image();
       art.src="/duel/art/vfx/skill-pilots.webp";
       await art.decode();
+      if(r05&&version==="after"){
+       const production=new Image();production.src="/duel/art/vfx/r05-production.webp";
+       await production.decode();
+      }
      }
      const game=new GameLoop(id,{mode:"duel",lineup:[id,"sheng"],map:"lawn"});
      const [hero,target]=game.players;
      Object.assign(hero,{x:350,y:385,face:1});
-     Object.assign(target,{x:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
+     Object.assign(target,{x:r05&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
      const canvas=document.createElement("canvas");
      canvas.style.cssText="width:480px;height:260px";
      document.body.append(canvas);
@@ -70,7 +77,9 @@ const dir="deployment/duel/rig-review/evidence";
       if(target.bindKind)rootAge++;
       const active=hero.move && hero.age>=hero.move.start && hero.age<hero.move.activeEnd;
       const traveling=game.projectiles.filter(p=>!p.delay).length;
-      const score=(active?4:0)+traveling*4+game.props.filter(p=>p.decoy).length*3+
+      const fullyGrown=game.props.some(p=>p.decoy&&p.until-game.tick<248);
+      const mature=r05 && (rootAge>=19 && target.bindKind==="roots" || game.projectiles.some(p=>p.kind==="thorn_field" && p.age>=17));
+      const score=(mature?25:0)+(fullyGrown?20:0)+(active?4:0)+traveling*4+game.props.filter(p=>p.decoy).length*3+
         Math.min(rootAge,6)*(target.bindKind?.9:0)+(tick-lastImpact<=4?3:0);
       if(score>pickScore){best=frame;pickScore=score;}
      }
@@ -78,10 +87,10 @@ const dir="deployment/duel/rig-review/evidence";
      if(!best) throw Error("No frame captured");
      times.sort((a,b)=>a-b);
      return {frames,best,events,rigDraws,hp:target.hp,peakProjectiles,mean:times.reduce((a,b)=>a+b,0)/times.length,p95:times[Math.floor(times.length*.95)]};
-    },{id,key,version});
+    },{id,key,version,r05});
     const {frames,best,...trace}=result;
     assert.ok(trace.rigDraws>0,id+" "+key+" uses rig");
-    const name="polish-"+id+"-"+key+"-"+version;
+    const name=prefix+"-"+id+"-"+key+"-"+version;
     const ff=spawnSync("ffmpeg",["-y","-loglevel","error","-f","image2pipe","-framerate","30","-i","pipe:0",
       "-c:v","libx264","-crf","26","-pix_fmt","yuv420p","-movflags","+faststart",dir+"/"+name+".mp4"],
       {input:Buffer.concat(frames.map(frame=>Buffer.from(frame,"base64")))});
@@ -98,6 +107,6 @@ const dir="deployment/duel/rig-review/evidence";
    }
    await page.close();
   }
-  fs.writeFileSync(dir+"/polish-comparison.json",JSON.stringify(comparison));
+  fs.writeFileSync(dir+"/"+prefix+"-comparison.json",JSON.stringify(comparison));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

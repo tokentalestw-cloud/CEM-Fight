@@ -1,0 +1,105 @@
+import {ease} from "./skill-motion.mjs";
+
+const frames={
+  rupture:[0,0,340,226], rear:[350,0,340,258], front:[700,0,322,170],
+  decoy:[0,260,270,412], cuff:[282,272,300,330], debris:[590,274,320,315]
+};
+const enabled=typeof Image!=="undefined" && new URLSearchParams(globalThis.location?.search).get("r05Art")!=="0";
+let atlas;
+
+function ready(){
+  if(!enabled)return false;
+  if(!atlas){
+    atlas=new Image();
+    atlas.src="/duel/art/vfx/r05-production.webp";
+    atlas.decode?.().catch(()=>{});
+  }
+  return atlas.complete && atlas.naturalWidth===1024;
+}
+
+export function preloadR05Art(){
+  ready();
+}
+
+function sprite(ctx,key,x,y,width,height,pivotY=.5){
+  ctx.drawImage(atlas,...frames[key],x-width*.5,y-height*pivotY,width,height);
+}
+
+function growFromGround(ctx,key,x,y,w,h,growth){
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x-w*.51,y-h,w*1.02,h+1);
+  ctx.clip();
+  sprite(ctx,key,x,y+h*(1-growth),w,h,1);
+  ctx.restore();
+}
+
+export function r05Decoy(ctx,remaining){
+  if(!ready())return false;
+  const growth=ease((270-remaining)/19);
+  ctx.save();
+  ctx.globalAlpha*=ease(remaining/13);
+  sprite(ctx,"rupture",0,4,89,48,.9);
+  growFromGround(ctx,"decoy",0,0,81,139,growth);
+  ctx.restore();
+  return true;
+}
+
+export function r05Field(ctx,p,quiet){
+  if(!ready())return false;
+  const growth=ease(((p.age??0)+1)/15);
+  ctx.save();
+  ctx.globalAlpha*=Math.min(quiet?.83:1,(p.life??15)/15);
+  if(quiet) sprite(ctx,"rupture",p.x,p.y+7,152,96,.89);
+  else growFromGround(ctx,"rupture",p.x,p.y+10,170,122,growth);
+  ctx.restore();
+  return true;
+}
+
+export function r05Bind(ctx,joints,face,remaining,quiet,behind){
+  if(!ready())return false;
+  const growth=ease((47-remaining)/13);
+  const release=ease(1-remaining/11);
+  const width=(quiet?113:130)+18*release;
+  const waist=joints?.length?(joints[2][0]+joints[3][0])*.5:face*4;
+  const wristA=joints?.[0]??[face*17,-72];
+  const wristB=joints?.[1]??[-face*18,-65];
+  ctx.save();
+  ctx.globalAlpha*=Math.min(1,remaining/6)*(quiet?.87:1);
+  if(behind){
+    growFromGround(ctx,"rear",waist*.36,4,width,116,growth);
+  }else{
+    const wrap=ease((44-remaining)/15);
+    sprite(ctx,"front",waist*.52,4-37*wrap+18*release,width,38+10*wrap,1);
+    if(!quiet){
+      const cuffSize=12+20*wrap;
+      for(const [x,y] of [wristA,wristB])sprite(ctx,"cuff",x,y+9*release,cuffSize,cuffSize);
+      if(release>0)sprite(ctx,"debris",waist,-33,90+50*release,73);
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
+export function r05RootImpact(ctx,width){
+  if(!ready())return false;
+  sprite(ctx,"debris",0,0,width*1.18,width*.86);
+  return true;
+}
+
+export function r05CastCue(ctx,key,phase,progress,quiet){
+  if(!ready())return false;
+  if(phase==="release" && key!=="awaken")return true;
+  ctx.save();
+  ctx.globalAlpha*=phase==="recover" ? .58*(1-progress) : .78;
+  const reach=quiet?0:12*progress;
+  if(key==="skill1"){
+    sprite(ctx,"debris",reach,-10,45+15*progress,37);
+  }else if(key==="skill2"){
+    sprite(ctx,"rupture",reach,2,77,29,.9);
+  }else{
+    sprite(ctx,phase==="recover"?"debris":"cuff",reach,-10,42+12*progress,46);
+  }
+  ctx.restore();
+  return true;
+}

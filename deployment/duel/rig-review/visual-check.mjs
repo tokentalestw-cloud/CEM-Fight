@@ -78,6 +78,13 @@ for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
   }
 }
 
+for(const [index,key] of ["skill1","skill2","awaken"].entries()){
+  const value=`r05-production-xuan-${key}`;
+  pilots[value]="xuan";
+  descriptions[value]=`小萱｜${pilotLabels.xuan[index+1]}。同場景、同出招，左舊右新。`;
+  byId("production-options").append(new Option(pilotLabels.xuan[index+1],value));
+}
+
 function selectClip(clip) {
   pause();
   if (!Object.hasOwn(descriptions,clip)) return;
@@ -85,7 +92,7 @@ function selectClip(clip) {
   training.hidden=!pilots[clip];
   if(pilots[clip]){
     const id=pilots[clip];
-    training.href=/^(motion|polish)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
+    training.href=/^(motion|polish|r05-production)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
   }
   position.textContent = "載入影片";
   byId("clip-description").textContent = descriptions[clip];

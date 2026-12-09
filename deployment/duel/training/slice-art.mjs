@@ -1,3 +1,4 @@
+import {r05Bind,r05Decoy} from "./r05-production-art.mjs";
 import {ease,skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotProjectile,pilotSprite} from "./skill-pilot-art.mjs";
 
@@ -53,25 +54,29 @@ export function drawSliceProjectile(ctx,p,quiet=false) {
 export function drawPlantDecoy(ctx,p,tick) {
   ctx.save();
   ctx.translate(p.x,p.y);
-  const growth=Math.min(1,Math.max(.2,1-((p.until??tick)-tick-256)/14));
-  pilotSprite(ctx,"fissure",0,0,63,22,.5,.68);
-  ctx.save();
-  if(skillMotion){
-    const emergence=ease(growth);
-    ctx.beginPath();
-    ctx.rect(-45,-105,90,107);
-    ctx.clip();
-    ctx.translate(0,81*(1-emergence));
-    ctx.globalAlpha*=ease(((p.until??tick+14)-tick)/14);
-  }
-  const painted=pilotSprite(ctx,"decoy",0,1,58,skillMotion?91:91*growth,.5,1);
-  ctx.restore();
-  if(!painted){
-    ctx.strokeStyle="#526a36";ctx.lineWidth=8;
-    ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-4,-31);ctx.lineTo(8,-31);ctx.lineTo(15,0);
-    ctx.moveTo(-19,-36);ctx.lineTo(2,-51);ctx.lineTo(22,-41);ctx.stroke();
-    polygon(ctx,"#819d50",[[-13,-57],[13,-56],[17,-33],[2,-23],[-12,-35]]);
-    polygon(ctx,"#b0c46f",[[-11,-65],[-5,-85],[4,-78],[17,-89],[11,-65],[0,-56]]);
+  const remaining=(p.until??tick+270)-tick;
+  const growth=Math.min(1,Math.max(.2,1-(remaining-256)/14));
+  const production=r05Decoy(ctx,remaining);
+  if(!production){
+    pilotSprite(ctx,"fissure",0,0,63,22,.5,.68);
+    ctx.save();
+    if(skillMotion){
+      const emergence=ease(growth);
+      ctx.beginPath();
+      ctx.rect(-45,-105,90,107);
+      ctx.clip();
+      ctx.translate(0,81*(1-emergence));
+      ctx.globalAlpha*=ease(((p.until??tick+14)-tick)/14);
+    }
+    const painted=pilotSprite(ctx,"decoy",0,1,58,skillMotion?91:91*growth,.5,1);
+    ctx.restore();
+    if(!painted){
+      ctx.strokeStyle="#526a36";ctx.lineWidth=8;
+      ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-4,-31);ctx.lineTo(8,-31);ctx.lineTo(15,0);
+      ctx.moveTo(-19,-36);ctx.lineTo(2,-51);ctx.lineTo(22,-41);ctx.stroke();
+      polygon(ctx,"#819d50",[[-13,-57],[13,-56],[17,-33],[2,-23],[-12,-35]]);
+      polygon(ctx,"#b0c46f",[[-11,-65],[-5,-85],[4,-78],[17,-89],[11,-65],[0,-56]]);
+    }
   }
   ctx.fillStyle="#152615";ctx.fillRect(-7,-10,17,4);
   ctx.fillStyle="#a8df77";ctx.fillRect(-7,-10,17*p.hp/p.maxHp,4);
@@ -79,6 +84,7 @@ export function drawPlantDecoy(ctx,p,tick) {
 }
 
 export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0,behind=false) {
+  if (kind==="roots" && r05Bind(ctx,joints,face,remaining,quiet,behind))return;
   if (kind==="roots" || kind==="crystal") {
     ctx.save();
     const rise=kind==="roots"?Math.min(1,Math.max(.22,(47-remaining)/12)):skillMotion?.24+.76*ease((hitAge+1)/8):1;
