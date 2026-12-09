@@ -1,3 +1,4 @@
+import {setStride,accentAttack} from "./character-motion.mjs";
 import {campusBinds} from "./campus-binds.mjs";
 import {campusClips} from "./campus-clips.mjs";
 import {actions,reactionPose,reviewFighter} from "./actions.mjs";
@@ -26,13 +27,9 @@ const makePilot=(id,rig,stance,strikes,names)=>{
     const f=reviewFighter(state,age);
     return {...f,id,move:f.moveKey?profiles[id].moves[f.moveKey]:undefined};
   };
-  const target=f=>{
+  const target=(f,scale=.25)=>{
     const age=f.age??0;
-    const feet=[rig.frontAnkle,rig.backAnkle].map(([x,y],i)=>{
-      const stride=Math.min(1,Math.hypot(f.vx??0,f.vy??0)/240);
-      const cycle=Math.sin((f.walkPhase??0)*3.3+(i?Math.PI:0));
-      return [x+cycle*stride*20,y-Math.max(0,cycle)*stride*15];
-    });
+    const feet=[rig.frontAnkle,rig.backAnkle];
     const reaction=reactionPose(f);
     const attack=strikes[f.moveKey];
     const windup=f.move&&age<f.move.start;
@@ -44,7 +41,7 @@ const makePilot=(id,rig,stance,strikes,names)=>{
     if(["JumpRise","JumpApex","JumpFall"].includes(f.state))params[1]-=9;
     if(f.state==="Dodge"){params[1]+=16;params[2]+=12;}
     if(f.state==="HitHeavy"){params[0]-=12;params[2]-=9;}
-    return {rig,feet,params,roll:reaction.roll};
+    return {rig,...setStride(f,scale,feet,accentAttack(f,params),rig,id),roll:reaction.roll};
   };
   return {actions:clips,fighter,target,pivot:rig.pelvis[0]};
 };

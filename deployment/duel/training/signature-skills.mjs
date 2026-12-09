@@ -27,16 +27,17 @@ export function upgradeSpecial(move, multiplier) {
   };
 }
 
-export function drawSignature(ctx, ribbon, age, signature) {
+export function drawSignature(ctx, ribbon, age, signature, {low=false, reduced=false, prep=false}={}) {
   const [motif, path] = signature;
-  const spread = ribbon.radius * (0.8 + age * 0.4);
+  const phase = reduced ? .38 : age;
+  const spread = ribbon.radius * (prep ? 1.1-phase*.66 : .8+phase*.4);
   ctx.save();
   ctx.translate(ribbon.x, ribbon.y - ribbon.z);
   ctx.scale(ribbon.face, 1);
-  const count = path === "halo" ? 10 : 7;
+  const count = reduced ? 3 : low ? 4 : path === "halo" ? 10 : 7;
   for (let i = 0; i < count; i++) {
-    const t = i / (count - 1), a = i * 2 * Math.PI / count + age * 1.4;
-    const sway = Math.sin(i * 2.4 + age * 3);
+    const t = i / (count - 1), a = i * 2 * Math.PI / count + phase * 1.4;
+    const sway = Math.sin(i * 2.4 + phase * 3);
     const xy = path === "halo" ? [Math.cos(a) * spread, Math.sin(a) * spread * .59] :
       path === "rise" ? [sway * spread * .44, spread * (.6 - t * 1.53)] :
       path === "ground" ? [(t * 2 - 1) * spread, 28 + Math.abs(t - .5) * 38] :
@@ -45,15 +46,17 @@ export function drawSignature(ctx, ribbon, age, signature) {
     ctx.save();
     ctx.translate(...xy);
     ctx.rotate(path === "halo" ? a : sway * .38);
-    const size = (8 + (i % 3) * 4) * (1 + age * .3);
-    const gradient = ctx.createLinearGradient(-size, size, size, -size);
-    gradient.addColorStop(0, ribbon.color);
-    gradient.addColorStop(.7, ribbon.core);
-    gradient.addColorStop(1, "#ffffff");
-    ctx.fillStyle = gradient;
-    ctx.strokeStyle = gradient;
+    const size = (8 + (i % 3) * 4) * (1 + phase * .3);
+    let paint = ribbon.color;
+    if (!low && !reduced) {
+      paint = ctx.createLinearGradient(-size, size, size, -size);
+      paint.addColorStop(0, ribbon.color);
+      paint.addColorStop(1, ribbon.core);
+    }
+    ctx.fillStyle = paint;
+    ctx.strokeStyle = paint;
     ctx.lineWidth = 2.8;
-    ctx.globalAlpha = Math.sin(Math.PI * Math.min(.98, age + .08)) * .76;
+    ctx.globalAlpha = Math.sin(Math.PI * Math.min(.98, age + .08)) * (reduced ? .38 : prep ? .53 : .76);
     ctx.beginPath();
     if (motif === "bolts") {
       ctx.moveTo(-size * 1.5, size);ctx.lineTo(-size * .15,-size * .2);

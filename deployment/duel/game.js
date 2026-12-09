@@ -66,6 +66,8 @@ try {
   $("stick-zone").classList.toggle("floating", input.floating);
   const savedQuality = localStorage.getItem("cem.alpha.quality");
   if (savedQuality) camera.setQuality(+savedQuality);
+  const savedFlash = localStorage.getItem("cem.alpha.hit-flash");
+  if (savedFlash !== null) camera.hitFlashEnabled = effects.flashEnabled = savedFlash === "true";
   const savedShake = localStorage.getItem("cem.alpha.shake");
   if (savedShake !== null) effects.shakeEnabled = savedShake === "true";
 } catch {}
@@ -107,6 +109,7 @@ async function startSoloCampaign() {
   const campaign = new GameLoop(heroId, {mode: "solo", level: "normal"});
   soloGame = campaign;
   effects = new EffectManager();
+  effects.flashEnabled = camera.hitFlashEnabled;
   try {
     const savedShake = localStorage.getItem("cem.alpha.shake");
     if (savedShake !== null) effects.shakeEnabled = savedShake === "true";
@@ -466,13 +469,20 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
   $("status").textContent = statusMsg;
 }
 
+function resetDuelEffects() {
+  const shakeEnabled = effects.shakeEnabled;
+  effects = new EffectManager();
+  effects.shakeEnabled = shakeEnabled;
+  effects.flashEnabled = camera.hitFlashEnabled;
+}
+
 // UI Button Bindings
 $("create").addEventListener("click", () => {
   audio.unlock();
   if (solo) {
     startSoloCampaign();
   } else {
-    effects = new EffectManager();
+    resetDuelEffects();
     camera.damageBars.clear();
     connectDuelSocket({
       type: "create",
@@ -489,7 +499,7 @@ $("join")?.addEventListener("click", () => {
     $("status").textContent = "請輸入四位數房號";
     return;
   }
-  effects = new EffectManager();
+  resetDuelEffects();
   camera.damageBars.clear();
   connectDuelSocket({
     type: "join",

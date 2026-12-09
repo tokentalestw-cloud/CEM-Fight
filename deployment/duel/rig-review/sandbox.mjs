@@ -52,7 +52,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       frameCtx.clearRect(0,0,width,height);
       bounds?.reset();
       frameCtx.translate(...offset);
-      const target=pilot?.target(f);
+      const target=pilot?.target(f,worldScale);
       let pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
       if(pose.roll&&["Defeat","Knockdown","GetUp"].includes(f.state)){
         pose=settleGroundPose(pose);

@@ -45,3 +45,18 @@ before.addEventListener("timeupdate", () => {
   }
 });
 videos.forEach(video => video.addEventListener("ended", pause));
+
+const descriptions = {
+  ground:"兩段影片採相同固定時間步進。格線為地面基準。影片展示現有角色素材的定位修正。",
+  "character-motion":"同一組九角色訓練輸入，依序移動、普攻、技能一、技能二與覺醒。畫面使用低畫質。"
+};
+byId("clip").onchange = ({target}) => {
+  pause();
+  const clip = target.value;
+  if (!Object.hasOwn(descriptions,clip)) return;
+  position.textContent = "載入影片";
+  byId("clip-description").textContent = descriptions[clip];
+  for (const [index,video] of videos.entries()) {
+    video.src = `./evidence/${clip}-${index===0?"before":"after"}.mp4`;
+  }
+};

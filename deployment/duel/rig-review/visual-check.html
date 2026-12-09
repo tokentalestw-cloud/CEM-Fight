@@ -13,8 +13,12 @@ fieldset{margin:1rem 0;display:flex;flex-wrap:wrap;gap:.7rem;border:1px solid #5
 </style>
 <main>
 <a href="./">返回角色編輯器</a>
-<h1>倒地與起身｜九位研究員</h1>
-<p>兩段影片採相同固定時間步進。格線為地面基準。影片展示現有角色素材的定位修正。</p>
+<h1>九位研究員｜動畫驗收</h1>
+<label>片段 <select id="clip">
+<option value="ground">倒地與起身</option>
+<option value="character-motion">步態、出招與技能試打</option>
+</select></label>
+<p id="clip-description">兩段影片採相同固定時間步進。格線為地面基準。影片展示現有角色素材的定位修正。</p>
 <div aria-label="播放控制">
 <button type="button" id="play">播放</button><button type="button" id="pause">暫停</button>
 <button type="button" id="normal">1×</button><button type="button" id="slow">0.25×</button>

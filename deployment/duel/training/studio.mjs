@@ -78,7 +78,10 @@ let selection = initialP1, mode = "versus", stage = "mode", stamp = 0, previewTo
 
 function syncImpactPreferences() {
   if (effects && $("shake")) effects.shakeEnabled = $("shake").checked;
-  if ($("hit-flash")) camera.hitFlashEnabled = $("hit-flash").checked;
+  if ($("hit-flash")) {
+    camera.hitFlashEnabled = $("hit-flash").checked;
+    if (effects) effects.flashEnabled = camera.hitFlashEnabled;
+  }
 }
 
 document.addEventListener("visibilitychange",()=>{if(document.hidden)audio.music(false);});

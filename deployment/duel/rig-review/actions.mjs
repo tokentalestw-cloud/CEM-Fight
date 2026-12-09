@@ -1,3 +1,4 @@
+import {accentAttack} from "./character-motion.mjs";
 import {poses,plantedFeet,poseIndex} from "./rig.mjs";
 import {profiles} from "../training/moves.mjs";
 import {resolveMoveStage} from "../training/clips.mjs";
@@ -41,7 +42,7 @@ export function attackPose(f){
     Math.max(0,Math.min(1,1-(age-move.activeEnd)/Math.max(1,move.end-move.activeEnd)));
   const params=poses[index].map((v,i)=>v+(active[i]-v)*travel);
   const feet=f.state==="AirAttack"?[[420,340],[108,337]]:plantedFeet;
-  return {params,feet,roll:0};
+  return {params:accentAttack(f,params),feet,roll:0};
 }
 
 export function reactionPose(f){

@@ -1,3 +1,4 @@
+import {setStride,accentAttack} from "./character-motion.mjs";
 import {actions,reviewFighter,reactionPose} from "./actions.mjs";
 import {profiles} from "../training/moves.mjs";
 import {resolveMoveStage} from "../training/clips.mjs";
@@ -25,7 +26,7 @@ const strike={
   AirAttack:[0,-3,14,24,26,-26,11],DashAttack:[12,4,15,-8,2,0,19],
   Skill1:[15,5,11,1,-8,2,20],Skill2:[1,16,19,61,67,-57,12],Skill3:[8,0,8,-9,9,-6,17],
 };
-export function fuTarget(f){
+export function fuTarget(f,scale=.25){
   const age=f.age??0;
   if(f.move&&strike[f.state]){
     const {stage}=resolveMoveStage(f);
@@ -33,16 +34,12 @@ export function fuTarget(f){
     const extension=stage==="active"?1:stage==="startup"?.32*(age/Math.max(1,start))**2:
       Math.max(0,1-(age-activeEnd)/Math.max(1,end-activeEnd))**1.5;
     const params=guard.map((value,i)=>value+(strike[f.state][i]-value)*extension);
-    return {params,feet:fuFeet,roll:0,rig:fuSkeleton};
+    return {params:accentAttack(f,params),feet:fuFeet,roll:0,rig:fuSkeleton};
   }
   const reaction=reactionPose(f);
-  const step=Math.sin((f.walkPhase??0)*3.3);
-  const stride=Math.min(1,Math.hypot(f.vx??0,f.vy??0)/240);
-  const gait=["Walk","RunLoop","RunStart","RunStop","Turn"].includes(f.state);
   const air=["JumpRise","JumpApex","JumpFall","Launch","AirHit"].includes(f.state);
-  const feet=fuFeet.map(([x,y],i)=>[x+(i?-1:1)*step*stride*30,y-(air?24:gait?Math.max(0,(i?-1:1)*step)*stride*21:0)]);
+  const feet=air?fuFeet.map(([x,y])=>[x,y-24]):fuFeet;
   const params=guard.slice();
-  if(gait){params[2]+=stride*8;params[3]+=step*stride*18;}
   if(air){params[1]-=10;params[3]-=16;}
   if(f.state.startsWith("Guard")){
     params[3]-=12;params[4]+=15;
@@ -63,5 +60,5 @@ export function fuTarget(f){
     params[3]-=Math.min(1,age/18)*39;
     params[4]+=Math.min(1,age/18)*43;
   }
-  return {params,feet,roll:reaction.roll,rig:fuSkeleton};
+  return {...setStride(f,scale,feet,params,fuSkeleton,"fu"),roll:reaction.roll,rig:fuSkeleton};
 }

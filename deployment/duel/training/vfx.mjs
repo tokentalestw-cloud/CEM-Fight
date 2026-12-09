@@ -402,7 +402,9 @@ export class EffectManager {
   constructor() {
     this.pools = createVfxPools();
     this.shake = 0;
-    this.shakeEnabled = true;
+    this.reducedMotion = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    this.shakeEnabled = !this.reducedMotion;
+    this.flashEnabled = !this.reducedMotion;
     this.focal = null;
     this.cinematic=null;
     this.quality = 2;
@@ -434,10 +436,11 @@ export class EffectManager {
     const color = themeOf(id);
     const ribbon = this.pools.ribbons.acquire();
     Object.assign(ribbon,{id,y,face,style:"authoredTrail",life:.11,color:color.main,core:color.hot,
-      sockets:{from:{x:from.x,z:y-from.y},to:{x:to.x,z:y-to.y}},signature:null,ultimate:false});
+      prep:false,sockets:{from:{x:from.x,z:y-from.y},to:{x:to.x,z:y-to.y}},signature:null,ultimate:false});
   }
 
   spawnAfterimage(f) {
+    if (this.reducedMotion) return;
     if (this.quality <= 1 && this.pools.afterimages.count >= 6) return;
     const t = themeOf(f.id);
     const a = this.pools.afterimages.acquire();
@@ -465,7 +468,15 @@ export class EffectManager {
 
       // Stage 1: Skill Anticipation / Prep
       if (ev.kind === "skill-prep") {
-        if (ev.move === "awaken") preloadCinematic(id);
+        const signature = signatures[id]?.[skillIndex[ev.move]];
+        if (ev.move === "awaken" && !this.reducedMotion && this.flashEnabled) preloadCinematic(id);
+        if (signature && this.pools.ribbons.count < (this.quality <= 1 ? 6 : 12)) {
+          const glyph = this.pools.ribbons.acquire();
+          Object.assign(glyph,{id,x:ev.x,y:ev.y,z,face,radius:ev.move==="awaken"?62:39,
+            life:.24,color:t.main,core:t.hot,signature,prep:true,style:"signaturePrep",
+            ultimate:false,sockets:null});
+        }
+        if(this.reducedMotion)continue;
         const s = this.pools.shockwaves.acquire();
         s.x = ev.x - face * 18;
         s.y = ev.y;
@@ -530,6 +541,7 @@ export class EffectManager {
         if (ev.vfxKind === "bicycle") continue;
         const r = this.pools.ribbons.acquire();
         r.id = id;
+        r.prep = false;
         r.x = ev.x;
         r.y = ev.y;
         r.z = z;
@@ -545,7 +557,7 @@ export class EffectManager {
         if (r.ultimate) {
           r.radius = Math.max(104,Math.min(134,(ev.range ?? 198)*.5));
           r.life = .65;
-          if(cinematics[id]){
+          if(cinematics[id] && !this.reducedMotion && this.flashEnabled){
             preloadCinematic(id);
             this.cinematic={id,face,x:ev.originX ?? ev.x,y:ev.y,z:ev.z*.45,age:0,life:1.14};
           }
@@ -623,7 +635,7 @@ export class EffectManager {
         if (this.shakeEnabled) {
           this.shake = Math.max(this.shake, shakeAmt);
         }
-        if (ev.move === "awaken" && ev.sourceSlot === 0 && weight >= 3 && !blocked) {
+        if (!this.reducedMotion && ev.move === "awaken" && ev.sourceSlot === 0 && weight >= 3 && !blocked) {
           this.focal = {x: ev.x, life: 0.20};
         }
 
@@ -1069,8 +1081,8 @@ export class EffectManager {
     ctx.restore();
   }
 
-  drawCinematicBackdrop(ctx,w,h,matrix) {drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix);}
-  drawCinematicTitle(ctx,w,h) {drawCinematicTitle(ctx,w,h,this.cinematic);}
+  drawCinematicBackdrop(ctx,w,h,matrix) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix);}
+  drawCinematicTitle(ctx,w,h) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicTitle(ctx,w,h,this.cinematic);}
 
   draw(ctx, delta) {
     this.step(delta);
@@ -1088,7 +1100,17 @@ export class EffectManager {
         this._drawLiveCvPlot(ctx, r, t, fade);
         continue;
       }
-      if (r.ultimate && cinematics[r.id]) continue;
+      const subdued = this.reducedMotion || !this.flashEnabled;
+      const low = this.quality <= 1;
+      if (r.prep) {
+        drawSignature(ctx,r,t,r.signature,{low,reduced:subdued,prep:true});
+        continue;
+      }
+      if (r.ultimate && cinematics[r.id] && !subdued) continue;
+      if (r.signature && subdued) {
+        drawSignature(ctx,r,t,r.signature,{low,reduced:true});
+        continue;
+      }
       if(r.sockets){
         const {from,to}=r.sockets;
         const y0=r.y-from.z,y1=r.y-to.z;
@@ -1104,7 +1126,7 @@ export class EffectManager {
         ctx.stroke();ctx.restore();
       }
       if (r.style === "authoredTrail") continue;
-      if (r.signature) drawSignature(ctx, r, t, r.signature);
+      if (r.signature) drawSignature(ctx, r, t, r.signature, {low});
       const art = getBakedArt(r.id);
       if (!art.slashTex) continue;
       const w = (r.radius * 2.1) * (0.92 + t * 0.24);
