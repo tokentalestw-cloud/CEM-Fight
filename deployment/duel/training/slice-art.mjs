@@ -1,3 +1,5 @@
+import {drawPilotProjectile,pilotSprite} from "./skill-pilot-art.mjs";
+
 // Original vector prototypes for the new authoritative objects.
 const polygon=(ctx,color,points)=>{
   ctx.fillStyle=color;
@@ -6,7 +8,8 @@ const polygon=(ctx,color,points)=>{
   ctx.closePath();ctx.fill();
 };
 
-export function drawSliceProjectile(ctx,p) {
+export function drawSliceProjectile(ctx,p,quiet=false) {
+  if (drawPilotProjectile(ctx,p,quiet)) return true;
   if (["magnetic_blade","memory_echo","lightning_spear","storm_bolt","molecular_orb"].includes(p.kind)) {
     drawRosterProjectile(ctx,p);
     return true;
@@ -46,20 +49,33 @@ export function drawSliceProjectile(ctx,p) {
   return true;
 }
 
-export function drawPlantDecoy(ctx,p) {
+export function drawPlantDecoy(ctx,p,tick) {
   ctx.save();
   ctx.translate(p.x,p.y);
-  ctx.strokeStyle="#526a36";ctx.lineWidth=8;
-  ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-4,-31);ctx.lineTo(8,-31);ctx.lineTo(15,0);
-  ctx.moveTo(-19,-36);ctx.lineTo(2,-51);ctx.lineTo(22,-41);ctx.stroke();
-  polygon(ctx,"#819d50",[[-13,-57],[13,-56],[17,-33],[2,-23],[-12,-35]]);
-  polygon(ctx,"#b0c46f",[[-11,-65],[-5,-85],[4,-78],[17,-89],[11,-65],[0,-56]]);
+  const growth=Math.min(1,Math.max(.2,1-((p.until??tick)-tick-256)/14));
+  pilotSprite(ctx,"fissure",0,0,63,22,.5,.68);
+  const painted=pilotSprite(ctx,"decoy",0,1,58,91*growth,.5,1);
+  if(!painted){
+    ctx.strokeStyle="#526a36";ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-4,-31);ctx.lineTo(8,-31);ctx.lineTo(15,0);
+    ctx.moveTo(-19,-36);ctx.lineTo(2,-51);ctx.lineTo(22,-41);ctx.stroke();
+    polygon(ctx,"#819d50",[[-13,-57],[13,-56],[17,-33],[2,-23],[-12,-35]]);
+    polygon(ctx,"#b0c46f",[[-11,-65],[-5,-85],[4,-78],[17,-89],[11,-65],[0,-56]]);
+  }
   ctx.fillStyle="#152615";ctx.fillRect(-7,-10,17,4);
   ctx.fillStyle="#a8df77";ctx.fillRect(-7,-10,17*p.hp/p.maxHp,4);
   ctx.restore();
 }
 
-export function drawSkillBind(ctx,kind,joints,face=1) {
+export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false) {
+  if (kind==="roots" || kind==="crystal") {
+    ctx.save();
+    const rise=kind==="roots"?Math.min(1,Math.max(.22,(47-remaining)/12)):1;
+    ctx.globalAlpha=(quiet?.58:.83)*Math.min(1,remaining/5);
+    const painted=pilotSprite(ctx,kind==="roots"?"vine":"crystal",0,2,kind==="roots"?96:100,96*rise,.5,1);
+    ctx.restore();
+    if (painted && kind==="roots") return;
+  }
   if(kind==="roots"){
     ctx.strokeStyle="#9cb75d";ctx.lineWidth=5;
     for(const dir of [-1,1]){
@@ -72,6 +88,7 @@ export function drawSkillBind(ctx,kind,joints,face=1) {
   }else{
     const fallback=[[-20,-78],[20,-78],[-27,-62],[27,-62],[-12,-25],[12,-25],[-17,-7],[17,-7]];
     for(const [x,y] of joints??fallback.map(([x,y])=>[x*face,y])){
+      if (pilotSprite(ctx,"cube",x,y,17,17)) continue;
       polygon(ctx,"#7c6ec4",[[x-6,y-4],[x,y-8],[x+7,y-4],[x+7,y+4],[x,y+8],[x-6,y+4]]);
       polygon(ctx,"#dbceff",[[x-6,y-4],[x,y-8],[x+7,y-4],[x,y]]);
     }

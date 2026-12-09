@@ -53,13 +53,38 @@ const descriptions = {
   "stage-lawn":"相同實戰輸入與鏡頭，中畫質。左為原版，右為新增的光霧、空氣微粒和前景色帶。",
   "character-motion":"同一組九角色訓練輸入，依序移動、普攻、技能一、技能二與覺醒。畫面使用低畫質。"
 };
-byId("clip").onchange = ({target}) => {
+const pilotLabels = {
+  fu:["福哥","炎拳","炎衝","火龍"],
+  xiang:["阿祥","穿斬","浮空刃","天穹萬刃"],
+  xuan:["小萱","植偶","棘地","盤根"],
+  qi:["阿棋","晶牢","晶壁","鎖晶"]
+};
+const pilots = {};
+for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
+  for (const [index,key] of ["skill1","skill2","awaken"].entries()) {
+    const value = `pilot-${id}-${key}`;
+    pilots[value] = id;
+    descriptions[value] = `${name}｜${skills[index]}。兩側使用相同戰鬥指令與鏡頭。`;
+    byId("pilot-options").append(new Option(`${name} · ${skills[index]}`,value));
+  }
+}
+
+function selectClip(clip) {
   pause();
-  const clip = target.value;
   if (!Object.hasOwn(descriptions,clip)) return;
+  const training=byId("pilot-training");
+  training.hidden=!pilots[clip];
+  if(pilots[clip])training.href=`/training/?p1=${pilots[clip]}`;
   position.textContent = "載入影片";
   byId("clip-description").textContent = descriptions[clip];
   for (const [index,video] of videos.entries()) {
     video.src = `./evidence/${clip}-${index===0?"before":"after"}.mp4`;
   }
-};
+}
+const selector=byId("clip");
+selector.onchange=()=>selectClip(selector.value);
+const requested=new URLSearchParams(location.search).get("clip");
+if (Object.hasOwn(descriptions,requested)) {
+  selector.value=requested;
+  selectClip(requested);
+}

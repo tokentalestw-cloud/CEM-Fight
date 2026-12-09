@@ -1,3 +1,4 @@
+import {drawPilotCast} from "./skill-pilot-art.mjs";
 import {drawPlantDecoy,drawSkillBind} from "./slice-art.mjs";
 import {EncounterPresentation} from "./encounter-presentation.mjs";
 import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
@@ -374,7 +375,7 @@ export class CameraController {
       const f = order[i];
       if (f.slot === undefined) {
         if (f.hp > 0) {
-          if(f.decoy){this.stageLight.contact(ctx,f.x,f.y,0);drawPlantDecoy(ctx,f);}
+          if(f.decoy){this.stageLight.contact(ctx,f.x,f.y,0);drawPlantDecoy(ctx,f,game.tick);}
           else this.stageLight.prop(ctx,f);
         }
         continue;
@@ -574,10 +575,11 @@ export class CameraController {
         ctx.lineTo(45,-105);ctx.lineTo(45,-25);ctx.lineTo(0,-8);
         ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
       }
+      drawPilotCast(ctx,f,x,y,z,effects.reducedMotion || effects.quality<=1);
       if (f.hp>0 && f.immobilizedUntil > game.tick) {
         ctx.save();
         ctx.translate(x, y - z);
-        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face);
+        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1);
         else {
           const ice = ctx.createLinearGradient(0, 0, 0, -128);
           ice.addColorStop(0, "#2098d6b0");

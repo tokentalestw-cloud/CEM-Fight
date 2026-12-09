@@ -1,3 +1,4 @@
+import {pilotImpactArt,pilotReleaseArt,pilotSprite} from "./skill-pilot-art.mjs";
 import {RosterEffects} from "./roster-effects.mjs";
 import {drawSliceProjectile,drawRosterImpact} from "./slice-art.mjs";
 import {cinematics,preloadCinematic,drawCinematicBackdrop,drawCinematicTitle} from "./cinematic.mjs";
@@ -468,6 +469,11 @@ export class EffectManager {
       const weight = feedbackWeight(ev.power ?? 3);
       const face = ev.face ?? 1;
       const z = ev.z ?? 0;
+      const painted=pilotImpactArt(ev,id);
+      if (painted && this.pools.ribbons.count < (this.quality<=1?7:12)) {
+        Object.assign(this.pools.ribbons.acquire(),{style:"pilotImpact",painted,x:ev.x,y:ev.y,z,
+          face,guarded:ev.kind==="block",life:.23});
+      }
       const bespoke=this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
         cinematics[id] && this.quality>1 && !this.reducedMotion && this.flashEnabled){
@@ -563,6 +569,11 @@ export class EffectManager {
         r.color = t.main;
         r.core = t.hot;
         r.style = ev.vfxKind ?? t.form;
+        const release = pilotReleaseArt(id,ev.move,ev.pulse);
+        if (release) {
+          r.style="pilotRelease";
+          r.painted=release;
+        }
         r.sockets = ev.sockets ?? null;
         r.signature = signatures[id]?.[skillIndex[ev.move]] ?? null;
         r.ultimate = ev.move === "awaken" && r.signature && (ev.pulse ?? 0) === 0;
@@ -571,7 +582,7 @@ export class EffectManager {
           r.life = .65;
           if(cinematics[id] && !this.reducedMotion && this.flashEnabled){
             preloadCinematic(id);
-            this.cinematic={id,face,x:ev.originX ?? ev.x,y:ev.y,z:ev.z*.45,age:0,life:1.14};
+            this.cinematic={id,face,x:ev.originX ?? ev.x,y:ev.y,z:ev.z*.45,age:0,life:1.14,strength:release?.62:1};
           }
         } else if (r.signature) {
           r.radius *= 1.27;
@@ -847,7 +858,7 @@ export class EffectManager {
   }
 
   projectile(ctx, p) {
-    if(drawSliceProjectile(ctx,p))return;
+    if(drawSliceProjectile(ctx,p,this.reducedMotion || this.quality<=1))return;
     const dir = Math.sign(p.vx) || 1;
     if (p.kind === "bicycle") {
       this.bicycle(ctx, p.x, p.y - p.z, dir, (p.age ?? 0) * .09);
@@ -1111,6 +1122,33 @@ export class EffectManager {
       const r = ribbons[i];
       const t = r.age / r.life;
       const fade = 1 - t;
+      if (r.style === "pilotRelease") {
+        if (r.painted==="projectile") continue;
+        ctx.save();
+        ctx.globalCompositeOperation="source-over";
+        ctx.globalAlpha=(1-t)*(this.reducedMotion?.48:.86);
+        const ground=r.painted==="ember" || r.painted==="fissure";
+        const advance=r.painted==="sword" ? 54*t : 0;
+        ctx.translate(r.x+r.face*advance,r.y-(ground?0:r.z*.6));
+        ctx.scale(r.face,1);
+        if (r.painted==="sword") ctx.rotate(-.62+1.02*t);
+        const width=ground?140:r.painted==="crystal"?95:105;
+        pilotSprite(ctx,r.painted,0,0,width,r.painted==="sword"?32:ground?47:90,.5,ground?.65:.5);
+        ctx.restore();
+        continue;
+      }
+      if (r.style === "pilotImpact") {
+        ctx.save();
+        ctx.globalCompositeOperation="source-over";
+        ctx.globalAlpha=(1-t)*(r.guarded?.38:this.reducedMotion?.44:.85);
+        ctx.translate(r.x,r.y-r.z);
+        ctx.scale(r.face,1);
+        if (r.painted==="sword") ctx.rotate(-.72);
+        const width=(r.guarded?40:66)*(1+.18*t);
+        pilotSprite(ctx,r.painted,0,-8*t,width,r.painted==="sword"?width*.293:width*.51);
+        ctx.restore();
+        continue;
+      }
       if (r.style === "cvcurve") {
         this._drawLiveCvPlot(ctx, r, t, fade);
         continue;
