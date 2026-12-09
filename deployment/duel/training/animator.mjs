@@ -88,6 +88,8 @@ export class AnimationController {
     this.idle = this.atlasImage; // Backward-compat handle for readiness check
     this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
     this.enemyStrike = enemyArtUrl && id === "strange_person" ? makeImage("/duel/art/enemy-strange-punch.webp") : null;
+    this.bambooContact = enemyArtUrl && id === "ch2_bamboo_imp"
+      ? makeImage("/duel/art/chapter2/enemies/bamboo_imp_attack1_contact.webp") : null;
     this.fallbackIdle = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_idle.png");
     this.fallbackAction = null;
     this.slotStates = new Map();
@@ -105,6 +107,7 @@ export class AnimationController {
     const imgs = [this.atlasImage];
     if (this.enemyImage) imgs.push(this.enemyImage);
     if (this.enemyStrike) imgs.push(this.enemyStrike);
+    if (this.bambooContact) imgs.push(this.bambooContact);
     if (this.fallbackIdle) imgs.push(this.fallbackIdle);
     const opening = productionManifest[this.id]?.Attack1;
     if (!this.enemyImage && opening) {
@@ -315,9 +318,12 @@ export class AnimationController {
       const worldH = (state === "Knockdown" || state === "Defeat" ? 88 : 148) * stature;
       const striking = this.enemyStrike?.complete && this.enemyStrike.naturalWidth &&
         f.moveKey === "Attack1" && f.move && f.age >= f.move.start && f.age < f.move.activeEnd + 4;
-      const art = striking ? this.enemyStrike : this.enemyImage;
+      const firstCut = f.move?.windows?.[0];
+      const bambooContact = this.bambooContact?.complete && this.bambooContact.naturalWidth &&
+        f.moveKey === "Attack1" && firstCut && f.age >= firstCut[0] && f.age < firstCut[1];
+      const art = bambooContact ? this.bambooContact : striking ? this.enemyStrike : this.enemyImage;
       const worldW = (art.naturalWidth / Math.max(1, art.naturalHeight)) * worldH;
-      const left = x - f.face * worldW * (striking ? 0.42 : 0.48);
+      const left = x - f.face * worldW * (striking || bambooContact ? 0.42 : 0.48);
       const right = left + f.face * worldW;
       const top = y - z - stepBob - worldH;
       const bottom = y - z - stepBob;
@@ -331,7 +337,7 @@ export class AnimationController {
         flash,
         tint
       });
-      return {pose: "enemy", mode: "frames", frameIndex: 0, frameCount: 1};
+      return {pose: bambooContact ? "enemy-attack1-contact" : "enemy", mode: "frames", frameIndex: 0, frameCount: 1};
     }
 
     const info = this.resolve(f, dtSeconds, tick);

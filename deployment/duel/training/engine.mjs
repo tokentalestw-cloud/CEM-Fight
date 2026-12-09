@@ -67,6 +67,26 @@ function enter(f, state) {
   CombatStateMachine.enter(f, state);
 }
 
+// Solo AI only. Each independently started action contributes at most one stack.
+const pvePoise = Object.freeze({normalWindow:72, eliteWindow:120, bossWindow:150, normal:3, elite:5, boss:6, down:90, rise:21, grace:42});
+
+function countPoiseHit(f, castToken, tick, weight) {
+  if (castToken == null) return false;
+  const casts = f.poiseCasts ??= new WeakSet();
+  if (casts.has(castToken)) return false;
+  casts.add(castToken);
+  if (tick < (f.poiseImmuneUntil ?? 0)) return false;
+  const hits = f.poiseHits ??= [];
+  const window = pvePoise[f.poiseType + "Window"];
+  while (hits.length && tick - hits[0] >= window) hits.shift();
+  hits.push(tick);
+  if (weight === 2) hits.push(tick);
+  if (hits.length < pvePoise[f.poiseType]) return false;
+  hits.length = 0;
+  f.poiseImmuneUntil = tick + window;
+  return true;
+}
+
 function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra = {}) {
   const profile = profiles[id] ?? profiles.xiang;
   const maxHp = extra.hp ?? profile.hp;
@@ -74,6 +94,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     id,
     displayName: extra.displayName ?? profile.name,
     enemyArt: extra.enemyArt ?? null,
+    poiseType: profiles[id]?.isBoss ? "boss" : extra.elite ? "elite" : "normal",
     bodyHeight: extra.bodyHeight ?? null,
     visualScale: extra.visualScale ?? 1,
     aiStyle: extra.aiStyle ?? profile.style ?? "",
@@ -250,6 +271,7 @@ function startMove(f, key, game) {
   enter(f, key === "guardCounter" ? "HeavyAttack" : skillStates[key] ?? key);
   f.move = move;
   f.moveKey = key;
+  if (game.mode === "solo" && f.slot === 0) f.castToken = {};
   f.castOrigin = move.fixedOrigin ? {x:f.x,y:f.y,z:f.z,face:f.face} : null;
   if (move.evade) f.invul = Math.max(f.invul, move.evade);
   f.vx *= 0.28;
@@ -526,13 +548,18 @@ function transitionState(f, input, game) {
       }
       break;
     case "Knockdown":
-      if (f.age < combat.knockdownTicks) return;
+      if (f.age < (f.poiseDown ? pvePoise.down : combat.knockdownTicks)) return;
       enter(f, "GetUp");
       f.invul = combat.wakeInvulTicks;
       repelNearbyOpponents(f, game, 108, 235);
       return;
     case "GetUp":
-      if (f.age < combat.getUpTicks) return;
+      if (f.age < (f.poiseDown ? pvePoise.rise : combat.getUpTicks)) return;
+      if (f.poiseDown) {
+        f.poiseDown = false;
+        f.poiseImmuneUntil = game.tick + pvePoise.grace;
+        f.invul = Math.max(f.invul, 12);
+      }
       break;
   }
 
@@ -785,7 +812,9 @@ function damageFloor(f, game) {
   return game.freeHealth ? 1 : 0;
 }
 
-function applyHit(a, b, move, point, game) {
+function applyHit(a, b, move, point, game, castToken) {
+  const pveTarget = game.mode === "solo" && a.slot === 0 && b.team !== a.team;
+  if (pveTarget && (b.hp <= 0 || b.poiseDown)) return;
   const block = guardActiveStates.has(b.state) && b.face * (a.x - b.x) >= 0;
   const combo = a.combo + 1;
   const bonus = a.id === "qi" && move.tag === "crystal" && b.aura === "crystal" && b.auraUntil >= game.tick ? 1.22 : 1;
@@ -816,8 +845,11 @@ function applyHit(a, b, move, point, game) {
 
   b.hp = Math.max(damageFloor(b, game), b.hp - amount);
 
+  const bossPoise = pveTarget && b.poiseType === "boss";
   const moveKey = move.key ?? a.moveKey ?? "Attack1";
   const tier = resolveHitTier(move, moveKey);
+  const poiseBreak = pveTarget && !block && b.hp > 0 &&
+    countPoiseHit(b, castToken, game.tick, tier === "heavy" ? 2 : 1);
   const rawStop = move.stop ?? (tier === "skill" ? 6 : tier === "heavy" ? 5 : 3);
   const stop = Math.max(2, Math.min(tier === "light" ? 3 : 5, Math.round(rawStop * combat.hitStopScale)));
   a.freeze = Math.max(a.freeze, stop);
@@ -842,7 +874,7 @@ function applyHit(a, b, move, point, game) {
     enter(b, "GuardHit");
     const push = impactImpulse(a,b,Math.min(175,Math.abs(move.push ?? 140)*.42),profiles[b.id].mass,1);
     b.vx=push.vx; b.vy=push.vy;
-  } else if (!armor) {
+  } else if (!armor || poiseBreak) {
     const wasAirborne = b.z > 2;
     if (wasAirborne) b.airHits++;
     if (move.lift > 0 && wasAirborne) b.airLaunches++;
@@ -851,18 +883,24 @@ function applyHit(a, b, move, point, game) {
     const isAiVsPlayer = b.slot === 0 && a.slot !== 0;
     const playerAntiGang = isAiVsPlayer && b.hitsTaken >= (combat.playerAntiGangMaxHits ?? 3);
 
-    b.knock = Boolean(
+    b.poiseDown = Boolean(poiseBreak && !bossPoise);
+    if (b.poiseDown) {
+      b.immobilizedUntil = 0;
+      b.bindKind = null;
+    }
+    b.knock = b.poiseDown || (!pveTarget && Boolean(
       move.down ||
       playerAntiGang ||
       b.hitsTaken >= combat.maximumChain ||
       b.airLaunches > combat.maximumAirLaunches ||
       b.airHits > combat.maximumAirHits
-    );
+    ));
     const adjustedStun = isAiVsPlayer ? Math.max(9, Math.round((move.stun ?? 16) * 0.72)) : move.stun;
-    b.stun = b.knock ? 18 : adjustedStun + (counterHit?3:0);
+    b.stun = b.knock ? 18 : poiseBreak ? 24 : adjustedStun + (counterHit?3:0);
+    const lift = bossPoise || (pveTarget && b.airLaunches > combat.maximumAirLaunches) ? 0 : move.lift;
 
     let hitState = "HitLight";
-    if (move.lift > 0 && !wasAirborne) {
+    if (lift > 0 && !wasAirborne) {
       hitState = "Launch";
     } else if (wasAirborne) {
       hitState = "AirHit";
@@ -875,11 +913,11 @@ function applyHit(a, b, move, point, game) {
     const weight = tier === "skill" ? 1.12 : tier === "heavy" ? 1.1 : 1;
     const push = impactImpulse(a,b,move.push,profiles[b.id].mass ?? 1,weight,combat.knockbackScale*attraction);
     b.vx=push.vx; b.vy=push.vy;
-    if (move.lift > 0) {
+    if (lift > 0) {
       const gravPenalty = Math.max(0.55, 1 - b.airHits * 0.12);
-      b.vz = (b.knock ? Math.min(move.lift, 265) : move.lift) * gravPenalty;
+      b.vz = (b.knock ? Math.min(lift, 265) : lift) * gravPenalty;
       if (b.z === 0) b.z = 0.05;
-    } else if (wasAirborne) {
+    } else if (wasAirborne && (!pveTarget || b.airHits <= combat.maximumAirHits)) {
       b.vz = Math.max(b.vz, 175 * Math.max(0.45, 1 - b.airHits * 0.14));
     } else if (b.knock) {
       b.vz = 235;
@@ -964,6 +1002,7 @@ function applyHit(a, b, move, point, game) {
     tag: move.tag,
     face: a.face,
     guardBreak: block && b.guard === 0,
+    ...(poiseBreak ? {poiseBreak: true} : {}),
     knockdown: Boolean(b.knock)
   });
 }
@@ -1148,6 +1187,7 @@ export class GameLoop {
               visualScale: spec.scale,
               bodyHeight: spec.bodyHeight,
               aiStyle: spec.aiType,
+              elite: spec.elite,
               initialAttackCooldown: 28 + slotIdx * 24
             }));
             slotIdx++;
@@ -1422,7 +1462,7 @@ export class GameLoop {
         (Math.max(box[2], hurt[2]) + Math.min(box[3], hurt[3])) * 0.5,
         (Math.max(box[4], hurt[4]) + Math.min(box[5], hurt[5])) * 0.5
       ];
-      contacts.push([attacker, target, move, point]);
+      contacts.push([attacker, target, move, point, sweep?.proj.castToken ?? move.castToken ?? attacker.castToken]);
       return true;
     };
 
@@ -1526,7 +1566,7 @@ export class GameLoop {
             life: spec.life,
             ...(spec.kind==="floating_blade"?{targets:waveContacts[0]??=new Set()}:{}),
             ...(["thorn_field","fire_dragon"].includes(spec.kind)?{targets:new Set()}:{}),
-            move: {...move, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
+            move: {...move, castToken: attacker.castToken, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
           });
         }
       }
@@ -1598,8 +1638,8 @@ export class GameLoop {
     }
 
     for (let i = 0; i < contacts.length; i++) {
-      const [attacker, target, move, point] = contacts[i];
-      applyHit(attacker, target, move, point, this);
+      const [attacker, target, move, point, castToken] = contacts[i];
+      applyHit(attacker, target, move, point, this, castToken);
     }
 
     // Delayed elemental/research reactions (in-place compaction)

@@ -132,6 +132,7 @@ export const CH2_ENEMIES = {
     accent: "#ffd57e",
     shape: "stone_guardian",
     assetRef: "chapter2/enemies/stone_guardian",
+    elite: true,
     animationSet: "heavy_melee"
   },
   ch2_wind_sprite: {
@@ -237,6 +238,7 @@ export const CH2_ENEMIES = {
     accent: "#fff1d0",
     shape: "fiddler_crab",
     assetRef: "chapter2/enemies/fiddler_crab",
+    elite: true,
     animationSet: "heavy_melee"
   },
 
@@ -398,6 +400,7 @@ export const CH2_ENEMIES = {
     accent: "#66ffdd",
     shape: "ancient_tree_spirit",
     assetRef: "chapter2/enemies/ancient_tree_spirit",
+    elite: true,
     animationSet: "heavy_melee"
   },
   ch2_rainbow_barbet: {
