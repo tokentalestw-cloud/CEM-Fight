@@ -63,6 +63,7 @@ export class CameraController {
     this.maps = {};
     this.portraits = {};
     this.quality = 2;
+    this.hitFlashEnabled = !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.viewport = {width: canvas.clientWidth || 960, height: canvas.clientHeight || 500};
     this.damageBars = new Map();
     this.stageLight = new StageLight();
@@ -363,7 +364,8 @@ export class CameraController {
       this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
 
       const anim = this.animation(f.id, f.enemyArt);
-      const flash = f.immobilizedUntil > game.tick ? .39 : f.freeze > 0 && hitFlashStates.has(f.state) ? 0.52 : 0;
+      const hitFlash = this.hitFlashEnabled && f.freeze > 0 && hitFlashStates.has(f.state);
+      const flash = f.immobilizedUntil > game.tick ? .39 : hitFlash ? .42 : 0;
       const opacity = f.hp === 0 && f.enemyArt ? 0.35 : 1;
 
       if (f.state === "Dodge" || (f.move?.drive ?? 0) > 480) {
@@ -402,6 +404,7 @@ export class CameraController {
       const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
       if(reviewCommand){
         commands.length=beforeLen;
+        reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
       }
       // Apply characterHeight viewport normalizer around screen foot anchor
@@ -451,6 +454,7 @@ export class CameraController {
 
     // Canvas2D fallback supporting sub-rect atlases & rotated bone quads
     if (!accelerated) {
+      let flashBudget = effects.quality > 1 ? 2 : 0;
       for (let i = 0; i < commands.length; i++) {
         const c = commands[i];
         const img = c.image;
@@ -459,6 +463,10 @@ export class CameraController {
         const q = c.quad;
         ctx.save();
         ctx.globalAlpha = c.opacity ?? 1;
+        if (flashBudget > 0 && c.flash >= .42 && "filter" in ctx) {
+          ctx.filter = "brightness(1.26)";
+          flashBudget--;
+        }
         // Affine transform mapping (0,0)->(q0,q1), (sw,0)->(q2,q3), (0,sh)->(q4,q5)
         ctx.setTransform(
           (q[2] - q[0]) / Math.max(1, sr.w),

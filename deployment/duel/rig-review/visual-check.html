@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CEM Fight 動作品質檢查</title>
+<style>
+:root{color-scheme:dark;background:#101a26;color:#edf5fc;font-family:system-ui,sans-serif}
+body{margin:0 auto;padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));max-width:72rem}
+a{color:#81d9ff} button{padding:.6rem .85rem;margin:.2rem;touch-action:manipulation}
+.player{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin:1rem 0}
+figure{min-width:0;margin:0;background:#18283b;border:1px solid #56738a}
+figcaption{padding:.45rem .6rem} video{display:block;width:100%;background:#15283b}
+fieldset{margin:1rem 0;display:flex;flex-wrap:wrap;gap:.7rem;border:1px solid #56738a}
+</style>
+<main>
+<a href="./">返回角色編輯器</a>
+<h1>倒地與起身｜九位研究員</h1>
+<p>兩段影片採相同固定時間步進。格線為地面基準。影片展示現有角色素材的定位修正。</p>
+<div aria-label="播放控制">
+<button type="button" id="play">播放</button><button type="button" id="pause">暫停</button>
+<button type="button" id="normal">1×</button><button type="button" id="slow">0.25×</button>
+<button type="button" id="back">上一畫格</button><button type="button" id="next">下一畫格</button>
+<output id="position" aria-live="polite">載入影片</output>
+</div>
+<div class="player">
+<figure><figcaption>修正前</figcaption><video id="before" aria-label="修正前影片" src="./evidence/ground-before.mp4" muted playsinline preload="metadata"></video></figure>
+<figure><figcaption>修正後</figcaption><video id="after" aria-label="修正後影片" src="./evidence/ground-after.mp4" muted playsinline preload="metadata"></video></figure>
+</div>
+<fieldset><legend>逐格驗收</legend>
+<label><input type="checkbox">倒地接地</label><label><input type="checkbox">起身銜接</label>
+<label><input type="checkbox">手部與武器接點</label><label><input type="checkbox">關節接縫</label>
+<label><input type="checkbox">外套與裝備遮擋</label>
+</fieldset>
+<p><a href="/training/?r03rig=1&amp;rigCrop=1">進入阿祥實戰訓練</a> · <a href="./device-benchmark.html">裝置量測</a></p>
+</main>
+<script type="module" src="./visual-check.mjs"></script>
+</html>

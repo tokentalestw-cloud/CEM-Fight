@@ -47,7 +47,8 @@ test("weapon attachment and both shoe transforms are derived from the same skele
   for(let index=0;index<10;index++){
     const pose=samplePose(index), slots=attachmentTransforms(pose);
     assert.deepEqual(slots.blade.point,slots.hand.point);
-    assert.equal(slots.blade.rotation,slots.hand.rotation);
+    assert.equal(slots.blade.rotation,pose.bladeAngle);
+    assert.ok(Math.abs(slots.hand.rotation-slots.armLower.rotation)<=Math.PI/6+1e-9);
     assert.deepEqual(slots.frontBoot.point,pose.front.ankle);
     assert.deepEqual(slots.backBoot.point,pose.back.ankle);
   }

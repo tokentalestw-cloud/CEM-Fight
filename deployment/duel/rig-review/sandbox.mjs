@@ -1,8 +1,9 @@
+import {groundContact} from "./ground-contact.mjs";
 import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
 import {choosePose} from "../training/clips.mjs";
 import {SkinManager,connectSkinControls} from "./skins.mjs";
-import {drawRig,samplePose} from "./rig.mjs";
+import {drawRig,samplePose,settleGroundPose} from "./rig.mjs";
 import {createReviewMotion,supportsReview} from "./locomotion.mjs";
 
 import {pilotRigs} from "./pilot-rigs.mjs";
@@ -43,7 +44,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   let motion=createReviewMotion(),lastFighter,lastKey;
   function renderPose(f,worldScale){
     const identity=network?f.slot:f;
-    const key=[f.state,f.age,f.walkPhase,f.vx,f.vy,wardrobe.revision].join(":");
+    const key=[f.state,f.age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,f.state==="Turn"?f.x:0,f.state==="Turn"?f.y:0,worldScale,wardrobe.revision].join(":");
     if(lastFighter!==identity||lastKey!==key){
       if(lastFighter!==identity)motion=createReviewMotion();
       lastFighter=identity;lastKey=key;
@@ -52,8 +53,15 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       bounds?.reset();
       frameCtx.translate(...offset);
       const target=pilot?.target(f);
-      const pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
-      if(pose.roll){
+      let pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
+      if(pose.roll&&["Defeat","Knockdown","GetUp"].includes(f.state)){
+        pose=settleGroundPose(pose);
+        const contact=groundContact(pose);
+        frameCtx.translate(0,-contact.lift);
+        frameCtx.translate(contact.x,contact.y);
+        frameCtx.rotate(contact.radians);
+        frameCtx.translate(-contact.x,-contact.y);
+      }else if(pose.roll){
         frameCtx.translate(px-offset[0],source.height);
         frameCtx.rotate(pose.roll*Math.PI/180);
         frameCtx.translate(offset[0]-px,-source.height);

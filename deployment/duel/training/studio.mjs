@@ -76,8 +76,9 @@ $("character").value = initialP1;
 let game, effects, previous = [], previousTime = 0, stats, config = {}, paused = false, loading = false, started = false;
 let selection = initialP1, mode = "versus", stage = "mode", stamp = 0, previewToken = 0;
 
-function syncShakePref() {
+function syncImpactPreferences() {
   if (effects && $("shake")) effects.shakeEnabled = $("shake").checked;
+  if ($("hit-flash")) camera.hitFlashEnabled = $("hit-flash").checked;
 }
 
 document.addEventListener("visibilitychange",()=>{if(document.hidden)audio.music(false);});
@@ -95,7 +96,7 @@ function reset() {
   game.opponent = oppMode;
   camera.damageBars.clear();
   effects = new EffectManager();
-  syncShakePref();
+  syncImpactPreferences();
   stats = {damage: 0, maxCombo: 0, move: null, skill: 0, inputs: [], comboEnd: -1000};
   snapshotCoords(game, previous);
   window.__cemEngine3 = {game, camera, effects, input, reset};
@@ -121,18 +122,19 @@ $("map-select")?.addEventListener("change", () => {
 for (const id of ["health", "energy", "shake", "debug", ...debugBoxes.map(key => "show-" + key)]) {
   $(id)?.addEventListener("change", () => {
     $(id).blur();
-    syncShakePref();
+    syncImpactPreferences();
   });
 }
 $("reset").onclick = () => { $("reset").blur(); if (!alphaMode) reset(); };
 
-const preferences = ["quality", "sound", "haptics", "music", "joystick", "shake"];
+const preferences = ["quality", "sound", "haptics", "music", "joystick", "shake", "hit-flash"];
 for (const id of preferences) {
   const control = $(id);
   if (!control) continue;
   const checkbox = control.type === "checkbox";
   try {
     const saved = localStorage.getItem("cem.alpha." + id);
+    if (saved === null && ["shake","hit-flash"].includes(id) && matchMedia("(prefers-reduced-motion: reduce)").matches) control.checked = false;
     if (saved !== null) {
       if (checkbox) control.checked = saved === "true";
       else control.value = saved;
@@ -140,7 +142,7 @@ for (const id of preferences) {
   } catch {}
   control.addEventListener("change", () => {
     try { localStorage.setItem("cem.alpha." + id, checkbox ? control.checked : control.value); } catch {}
-    syncShakePref();
+    syncImpactPreferences();
   });
 }
 
