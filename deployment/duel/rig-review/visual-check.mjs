@@ -78,7 +78,7 @@ for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
   }
 }
 
-for(const [number,id] of [["r05","xuan"],["r04","qi"],["r03","xiang"]]){
+for(const [number,id] of [["r05","xuan"],["r04","qi"],["r03","xiang"],["r01","fu"]]){
   for(const [index,key] of ["skill1","skill2","awaken"].entries()){
     const value=`${number}-production-${id}-${key}`;
     const [name,...skills]=pilotLabels[id];
@@ -95,7 +95,7 @@ function selectClip(clip) {
   training.hidden=!pilots[clip];
   if(pilots[clip]){
     const id=pilots[clip];
-    training.href=/^(motion|polish|r0[345]-production)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
+    training.href=/^(motion|polish|r0[1345]-production)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
   }
   position.textContent = "載入影片";
   byId("clip-description").textContent = descriptions[clip];

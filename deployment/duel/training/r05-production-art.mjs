@@ -5,6 +5,7 @@ const frames={
   decoy:[0,260,270,412], cuff:[282,272,300,330], debris:[590,274,320,315]
 };
 const enabled=typeof Image!=="undefined" && new URLSearchParams(globalThis.location?.search).get("r05Art")!=="0";
+export const optimizeR05 = new URLSearchParams(globalThis.location?.search).get("r05Optimize")!=="0";
 let atlas;
 
 function ready(){
@@ -17,6 +18,8 @@ function ready(){
   return atlas.complete && atlas.naturalWidth===1024;
 }
 
+export function usesR05Art(){return ready();}
+
 export function preloadR05Art(){
   ready();
 }
@@ -26,6 +29,13 @@ function sprite(ctx,key,x,y,width,height,pivotY=.5){
 }
 
 function growFromGround(ctx,key,x,y,w,h,growth){
+  if(optimizeR05){
+    // Clip at ground using the atlas source rectangle, with no Canvas path.
+    if(growth<=0)return;
+    const [sx,sy,sw,sh]=frames[key];
+    ctx.drawImage(atlas,sx,sy,sw,sh*growth,x-w*.5,y-h*growth,w,h*growth);
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.rect(x-w*.51,y-h,w*1.02,h+1);

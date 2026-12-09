@@ -1,3 +1,4 @@
+import {r01Cue,r01Shot} from "./r01-production-art.mjs";
 import {r03Blade,r03Cue} from "./r03-production-art.mjs";
 import {r04Cue} from "./r04-production-art.mjs";
 import {r05CastCue,r05Field} from "./r05-production-art.mjs";
@@ -66,6 +67,7 @@ function drawDragon(ctx,age,quiet) {
 }
 
 export function drawPilotProjectile(ctx,p,quiet) {
+  if(r01Shot(ctx,p,quiet))return true;
   if(r03Blade(ctx,p,quiet))return true;
   if(p.kind==="thorn_field" && r05Field(ctx,p,quiet)) return true;
   if (!atlas?.naturalWidth) return false;
@@ -153,6 +155,10 @@ export function drawPilotCast(ctx,f,x,y,z,quiet,anchors) {
     return;
   }
   if (f.id==="xiang" && motion && r03Cue(ctx,f.moveKey,motion.phase,motion.t,quiet)){
+    ctx.restore();
+    return;
+  }
+  if (f.id==="fu" && motion && r01Cue(ctx,f.moveKey,motion.phase,motion.t,quiet)){
     ctx.restore();
     return;
   }

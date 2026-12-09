@@ -1,3 +1,4 @@
+import {preloadR01Art,r01DashTrail} from "./r01-production-art.mjs";
 import {awaitingR03Blade,preloadR03Art} from "./r03-production-art.mjs";
 import {preloadR04Art,r04Wall} from "./r04-production-art.mjs";
 import {preloadR05Art} from "./r05-production-art.mjs";
@@ -188,6 +189,7 @@ export class CameraController {
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
     if(players.some(f=>f.id==="qi"))preloadR04Art();
     if(players.some(f=>f.id==="xiang"))preloadR03Art();
+    if(players.some(f=>f.id==="fu"))preloadR01Art();
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
@@ -482,6 +484,7 @@ export class CameraController {
       } else {
         this._tips.delete(f.slot);
       }
+      r01DashTrail(ctx,f,ix,iy,iz,effects.reducedMotion || effects.quality<=1);
       const bindJoints=reviewCommand?.bindJoints;
       if(skillPolish && skillMotion && f.hp>0 && f.immobilizedUntil>game.tick &&
           (f.bindKind==="roots" || f.bindKind==="crystal")){
