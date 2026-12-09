@@ -45,6 +45,91 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
     };
   }
 
+  // Chapter 2 Shared Data-Driven AI Archetypes (8 regular + 3-phase Boss Zephyr-X)
+  if (style === "ch2_boss_zephyr_x") {
+    const phase = f.bossPhase ?? 1;
+    const inLane = absY < 56;
+    const cadence = phase === 3 ? 20 : phase === 2 ? 24 : 28;
+    const due = (tick + f.slot * 7) % cadence === 0;
+    let action = null;
+
+    if (due && attackReady) {
+      if (phase === 3 && f.cooldown.awaken === 0 && (tick % 9 === 0 || absX < 360)) {
+        action = "awaken"; // Storm Cataclysm with mandatory Safe Zone!
+      } else if (phase >= 2 && inLane && absX > 110 && absX < 420 && f.cooldown.skill2 === 0 && tick % 3 === 0) {
+        action = "skill2"; // Telegraphed Tracking Laser / Multi-Laser
+      } else if (phase >= 2 && inLane && absX > 85 && absX < 410 && f.cooldown.skill1 === 0) {
+        action = "skill1"; // Wafer Blades
+      } else if (phase >= 2 && absX > 260 && tick % 5 === 0) {
+        // Phase 2/3 Blink teleport reposition (with safe offset, never on top of player)
+        f.x = Math.max(120, Math.min(840, target.x + (target.x > 480 ? -165 : 165)));
+        f.y = Math.max(305, Math.min(445, target.y));
+        f.face = target.x >= f.x ? 1 : -1;
+        action = "attack";
+      } else if (absX < 185 && absY < 52) {
+        action = tick % 3 === 0 ? "heavy" : "attack";
+      } else if (absX >= 185 && absX < 310 && absY < 48 && tick % 4 === 0) {
+        action = "dash"; // Telegraphed dash
+      }
+    }
+    const standOff = !attackReady
+      ? (targetCornered ? 210 : 175)
+      : (phase >= 2 ? 195 : 132);
+    let moveX = 0;
+    if (absX > standOff + 28) moveX = Math.sign(x);
+    else if (!action && absX < standOff - 28) moveX = retreatDir;
+    return {
+      x: moveX,
+      y: Math.abs(y) > 18 ? Math.sign(y) : 0,
+      held: {run: attackReady && absX > 300},
+      pressed: action ? new Set([action]) : emptyPressed
+    };
+  }
+
+  if (style.startsWith("ch2_")) {
+    const isRanged = style === "ch2_ranged" || style === "ch2_support";
+    const isFlying = style === "ch2_flying";
+    const isAssassin = style === "ch2_assassin";
+    const isCharger = style === "ch2_charger";
+    const isShielded = style === "ch2_shielded";
+    const isHeavy = style === "ch2_heavy_melee";
+    const range = isRanged ? 305 : isFlying ? 235 : isCharger || isAssassin ? 162 : isHeavy ? 145 : 122;
+    let action = null;
+
+    if (attackReady) {
+      if (style === "ch2_support" && f.cooldown.skill2 === 0 && (tick % 40 === 0)) {
+        action = "skill2"; // Ally heal wave
+      } else if (isShielded && f.cooldown.skill2 === 0 && (f.shieldTicks ?? 0) <= 0 && absX < 250) {
+        action = "skill2"; // Timed crystal shield
+      } else if (isAssassin && absX > 155 && absX < 340 && f.cooldown.skill1 === 0 && tick % 4 === 0) {
+        // Leopard Cat Assassin: shadow-step behind player then strike!
+        f.x = Math.max(96, Math.min(864, target.x - Math.sign(x || 1) * 96));
+        f.y = Math.max(300, Math.min(448, target.y));
+        f.face = target.x >= f.x ? 1 : -1;
+        action = "skill1";
+      } else if (f.cooldown.skill1 === 0 && absX < range + 55 && absY < 48 && (isRanged || isFlying || tick % 3 === 0)) {
+        action = "skill1"; // Signature enemy skill (shockwave, twin blades, mud glob, bounce slam, laser, wafer discs, etc.)
+      } else if (absX < range && absY < 38 && target.z < (isFlying ? 115 : 56)) {
+        action = "attack"; // Primary unique attack
+      }
+    }
+
+    const desired = !attackReady
+      ? (targetCornered ? 186 : 152 + ((f.slot ?? 1) % 2) * 20)
+      : (isRanged ? 225 : isFlying ? 170 : isAssassin ? 125 : 88);
+    let moveX = 0;
+    if (absX > desired + 18) moveX = Math.sign(x);
+    else if (!action && absX < desired - 22) moveX = retreatDir;
+
+    return {
+      x: moveX,
+      y: Math.abs(y) > 15 ? Math.sign(y) : 0,
+      held: {run: (isCharger || isAssassin) && attackReady && absX > 130},
+      pressed: action ? new Set([action]) : emptyPressed
+    };
+  }
+
+
   // Dedicated Chapter 1 Final Boss HY AI: cycles Coin/18650 Battery, Paper Barrage, and CV Charge-Discharge Curve with fair punish windows!
   if (style === "boss_hy") {
     const inLane = absY < 54;

@@ -5,6 +5,7 @@ import {impactImpulse} from "./impact.mjs";
 
 import {attackAnchor,swingSockets} from "./clips.mjs";
 import {profiles, soloWaveRoster, hyReinforcements, hyBalance} from "./moves.mjs";
+import {CH2_STAGES, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X} from "./chapter2-data.mjs";
 import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
 import {aiCommand} from "./ai.mjs";
@@ -253,15 +254,56 @@ function startMove(f, key, game) {
   const hero = game.players[0];
   if (f !== hero && !move.self) {
     const recMap = combat.aiRecoveryTicks ?? {easy: 96, normal: 72, hard: 52, boss: 54};
-    const baseCd = f.aiStyle === "boss_hy"
-      ? (f.hp <= f.maxHp * .2 ? hyBalance.phaseTwoRecovery : hyBalance.recovery)
-      : (recMap[game.level] ?? recMap.normal);
+    let baseCd = recMap[game.level] ?? recMap.normal;
+    if (f.aiStyle === "boss_hy") {
+      baseCd = f.hp <= f.maxHp * .2 ? hyBalance.phaseTwoRecovery : hyBalance.recovery;
+    } else if (f.aiStyle === "ch2_boss_zephyr_x") {
+      const pIdx = clamp((f.bossPhase ?? 1) - 1, 0, 2);
+      baseCd = CH2_BOSS_ZEPHYR_X.phases[pIdx].recoveryTicks;
+    } else if (CH2_ENEMIES[f.id]) {
+      baseCd = CH2_ENEMIES[f.id].attackCooldown;
+    }
     f.aiAttackCooldown = Math.max(f.aiAttackCooldown ?? 0, baseCd * f.attackRecoveryMultiplier);
     if (hero && f.team !== hero.team) {
       game.aiGlobalAttackCooldown = Math.max(
         game.aiGlobalAttackCooldown ?? 0,
         combat.aiMultiAttackStaggerTicks ?? 38
       );
+    }
+  }
+
+  // Chapter 2 Support healing & Shielded abilities & Telegraph danger/safe zones
+  if (move.healAllies > 0) {
+    let lowest = null;
+    for (let i = 0; i < game.players.length; i++) {
+      const ally = game.players[i];
+      if (ally.team !== f.team || ally.hp <= 0 || ally.hp >= ally.maxHp) continue;
+      if (!lowest || ally.hp / ally.maxHp < lowest.hp / lowest.maxHp) lowest = ally;
+    }
+    if (lowest) {
+      lowest.hp = Math.min(lowest.maxHp, lowest.hp + move.healAllies);
+      game.events.push({kind: "heal", x: lowest.x, y: lowest.y, z: lowest.z, amount: move.healAllies, targetSlot: lowest.slot});
+    }
+  }
+  if (move.grantShield > 0) {
+    f.shieldTicks = Math.max(f.shieldTicks ?? 0, move.grantShield);
+    game.events.push({kind: "shield", x: f.x, y: f.y, z: f.z, sourceSlot: f.slot, duration: move.grantShield});
+  }
+  if (move.telegraph > 0 && game.telegraphs) {
+    const dur = move.telegraph;
+    if (move.telegraphKind === "cataclysm_safe_zone") {
+      // Guarantee a reachable, clearly marked SAFE ZONE near arena center
+      const sx = clamp(hero ? hero.x + (hero.x > 480 ? -135 : 135) : 480, 175, 785);
+      const sy = clamp(hero ? hero.y : 376, 315, 435);
+      const safe = {kind: "safe", x: sx, y: sy, rx: 88, ry: 46, remaining: dur + 24, duration: dur + 24};
+      game.activeSafeZone = safe;
+      game.telegraphs.push(safe);
+    } else if (move.telegraphKind === "laser") {
+      const lx = clamp(f.x + f.face * 185, bounds.minX, bounds.maxX);
+      game.telegraphs.push({kind: "laser", x: lx, y: f.y, rx: 175, ry: 30, remaining: dur, duration: dur});
+    } else if (f !== hero) {
+      const tx = clamp(f.x + f.face * 86, bounds.minX, bounds.maxX);
+      game.telegraphs.push({kind: "circle", x: tx, y: f.y, rx: 68, ry: 32, remaining: dur, duration: dur});
     }
   }
 
@@ -750,9 +792,18 @@ function applyHit(a, b, move, point, game) {
       bonus *
       Math.max(combat.minimumDamage, 1 - (combo - 1) * combat.decay) *
       (block ? blockRatio : 1) *
-      (b.shieldUntil > game.tick ? 0.58 : 1)
+      (b.shieldUntil > game.tick || (b.shieldTicks ?? 0) > 0 ? 0.52 : 1)
     )
   );
+  if (move.telegraphKind === "cataclysm_safe_zone" && game.activeSafeZone) {
+    const sz = game.activeSafeZone;
+    const nx = (b.x - sz.x) / Math.max(1, sz.rx);
+    const ny = (b.y - sz.y) / Math.max(1, sz.ry);
+    if (nx * nx + ny * ny <= 1.05) {
+      game.events.push({kind: "evade", x: b.x, y: b.y, z: b.z, targetSlot: b.slot});
+      return;
+    }
+  }
   const armor = b.move?.armor && b.age < b.move.activeEnd;
   const perfectGuard=block && b.state==="GuardStart" && b.age<=2;
   const counterHit=!block&&!armor&&b.move&&b.age<b.move.start;
@@ -932,17 +983,30 @@ export class GameLoop {
     this.events = [];
     this.projectiles = [];
     this.pending = [];
+    this.telegraphs = [];
+    this.activeSafeZone = null;
     this.result = null;
     this._contacts = [];
     this._opponents = [];
+    this.chapter = config.chapter ?? 1;
+    this.bossPhase = 1;
+    this.triggeredBossPhases = new Set([1]);
+    this.bossIntroTicks = 0;
+    this.bossDefeated = false;
+    this.stageAscensionTicks = 0;
+    this.soloWaveIndex = 0;
+    this.soloWaveCount = 1;
+    this.waveLabel = "";
+    this._pendingNextWave = false;
+    this.debugBossPhase = config.debugBossPhase ?? null;
 
     if (mode === "solo") {
       this.heroId = id;
-      this.soloStageIndex = 0;
+      this.soloStageIndex = this.chapter === 2 ? clamp(config.stageIndex ?? 0, 0, CH2_STAGES.length - 1) : 0;
       this.soloTransitionTicks = 0;
       this.players = [createFighter(id, 210, 1, 0, 0, 376)];
       this.props = [];
-      this._spawnSoloStage(this.soloStageIndex);
+      this._spawnSoloStage(this.soloStageIndex, 0);
       return;
     }
 
@@ -957,17 +1021,112 @@ export class GameLoop {
     this.props = mode === "training" || mode === "duel" ? [] : [{x: 478, y: 320, hp: 28}, {x: 687, y: 432, hp: 28}];
   }
 
-  _spawnSoloStage(index) {
-    const wave = soloWaveRoster[clamp(index, 0, soloWaveRoster.length - 1)];
+  skipBossIntro() {
+    if (this.bossIntroTicks > 0) {
+      this.bossIntroTicks = 0;
+      this.events.push({kind: "boss-intro-end"});
+    }
+  }
+
+  _spawnSoloStage(index, waveIndex = 0) {
     this.soloStageIndex = index;
-    this.map = wave.stage;
-    this.stageTitle = wave.stageTitle;
-    this.isBossStage = Boolean(wave.isBoss);
-    this.hyAlliesCalled = false;
+    this.soloWaveIndex = waveIndex;
+    this._pendingNextWave = false;
+    this.telegraphs.length = 0;
+    this.activeSafeZone = null;
     this.pending.length = 0;
     this.projectiles.length = 0;
     this.aiGlobalAttackCooldown = 18;
     const hero = this.players[0];
+
+    if (this.chapter === 2) {
+      const stage = CH2_STAGES[clamp(index, 0, CH2_STAGES.length - 1)];
+      const wave = stage.waves[clamp(waveIndex, 0, stage.waves.length - 1)];
+      this.map = stage.id;
+      this.stageTitle = stage.stageTitle;
+      this.stageIntroText = stage.introText;
+      this.soloWaveCount = stage.waves.length;
+      this.waveLabel = wave.label;
+      this.isBossStage = Boolean(stage.isBoss);
+      this.hyAlliesCalled = false;
+      this.stageAscensionTicks = 0;
+
+      if (waveIndex === 0) {
+        hero.x = 185;
+        hero.y = 376;
+        hero.z = 0;
+        hero.immobilizedUntil = 0;
+        hero.vx = 0; hero.vy = 0; hero.vz = 0;
+        hero.face = 1;
+        if (index > 0) {
+          hero.hp = Math.min(hero.maxHp, hero.hp + 150);
+          hero.energy = Math.min(hero.maxEnergy, hero.energy + 50);
+        }
+        enter(hero, "Idle");
+      }
+      this.players.length = 1;
+
+      if (stage.isBoss) {
+        const b = CH2_BOSS_ZEPHYR_X;
+        const bossFighter = createFighter(b.id, 725, -1, 1, 1, 376, {
+          displayName: b.name,
+          enemyArt: b.art,
+          hp: b.maxHp,
+          speed: b.speed,
+          visualScale: b.scale,
+          bodyHeight: b.bodyHeight,
+          aiStyle: b.aiType,
+          initialAttackCooldown: 66
+        });
+        this.bossPhase = 1;
+        this.triggeredBossPhases = new Set([1]);
+        this.bossDefeated = false;
+        this.bossIntroTicks = this.debugBossPhase ? 0 : b.introTicks;
+        if (this.debugBossPhase === 2) {
+          bossFighter.hp = Math.floor(bossFighter.maxHp * 0.68);
+          this.bossPhase = 2;
+          this.triggeredBossPhases.add(2);
+        } else if (this.debugBossPhase === 3) {
+          bossFighter.hp = Math.floor(bossFighter.maxHp * 0.28);
+          this.bossPhase = 3;
+          this.triggeredBossPhases.add(2);
+          this.triggeredBossPhases.add(3);
+        }
+        bossFighter.bossPhase = this.bossPhase;
+        this.players.push(bossFighter);
+      } else {
+        const spawnCoords = [[620, 340], [725, 405], [820, 355], [865, 425]];
+        let slotIdx = 0;
+        for (const [enemyId, count] of wave.enemies) {
+          const spec = CH2_ENEMIES[enemyId];
+          if (!spec) continue;
+          for (let c = 0; c < count; c++) {
+            const [sx, sy] = spawnCoords[slotIdx % spawnCoords.length];
+            this.players.push(createFighter(spec.id, sx, -1, slotIdx + 1, 1, sy, {
+              displayName: spec.name,
+              enemyArt: `${spec.assetRef}.webp`,
+              hp: spec.maxHp,
+              speed: spec.speed,
+              visualScale: spec.scale,
+              bodyHeight: spec.bodyHeight,
+              aiStyle: spec.aiType,
+              initialAttackCooldown: 28 + slotIdx * 24
+            }));
+            slotIdx++;
+          }
+        }
+      }
+      return;
+    }
+
+    // Chapter 1 (Unchanged)
+    const wave = soloWaveRoster[clamp(index, 0, soloWaveRoster.length - 1)];
+    this.map = wave.stage;
+    this.stageTitle = wave.stageTitle;
+    this.soloWaveCount = 1;
+    this.waveLabel = wave.stageTitle;
+    this.isBossStage = Boolean(wave.isBoss);
+    this.hyAlliesCalled = false;
     hero.x = 185;
     hero.y = 376;
     hero.z = 0;
@@ -1060,12 +1219,44 @@ export class GameLoop {
     this.events = [];
     if (this.mode !== "training" && this.result !== null) return this.events;
 
+    if (this.mode === "solo" && this.bossIntroTicks > 0) {
+      this.bossIntroTicks--;
+      if (this.bossIntroTicks === 0) {
+        this.events.push({kind: "boss-intro-end"});
+      }
+      return this.events;
+    }
+
+    if (this.mode === "solo" && this.stageAscensionTicks > 0) {
+      this.stageAscensionTicks--;
+      if (this.stageAscensionTicks === 0) {
+        this._spawnSoloStage(this.soloStageIndex + 1, 0);
+      }
+      return this.events;
+    }
+
     if (this.mode === "solo" && this.soloTransitionTicks > 0) {
       this.soloTransitionTicks--;
       if (this.soloTransitionTicks === 0) {
-        this._spawnSoloStage(this.soloStageIndex + 1);
+        if (this._pendingNextWave) {
+          this._spawnSoloStage(this.soloStageIndex, this.soloWaveIndex + 1);
+        } else {
+          this._spawnSoloStage(this.soloStageIndex + 1, 0);
+        }
       }
       return this.events;
+    }
+
+    // Tick down telegraphs & safe zone & active enemy shields
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      this.telegraphs[i].remaining--;
+      if (this.telegraphs[i].remaining <= 0) {
+        if (this.telegraphs[i] === this.activeSafeZone) this.activeSafeZone = null;
+        this.telegraphs.splice(i, 1);
+      }
+    }
+    for (let i = 0; i < this.players.length; i++) {
+      if (this.players[i].shieldTicks > 0) this.players[i].shieldTicks--;
     }
 
     if (this.aiGlobalAttackCooldown > 0) this.aiGlobalAttackCooldown--;
@@ -1335,9 +1526,44 @@ export class GameLoop {
       this.pending.pop();
     }
 
-    if (this.mode === "solo" && this.isBossStage && !this.hyAlliesCalled) {
+    if (this.mode === "solo" && this.chapter === 1 && this.isBossStage && !this.hyAlliesCalled) {
       const boss = this.players[1];
-      if (hero.hp > 0 && boss.hp <= Math.ceil(boss.maxHp * .2)) this.spawnHyAllies();
+      if (hero.hp > 0 && boss && boss.hp <= Math.ceil(boss.maxHp * .2)) this.spawnHyAllies();
+    }
+
+    // Chapter 2 Final Boss Zephyr-X strict one-time 3-phase transitions (70% & 30%)
+    if (this.mode === "solo" && this.chapter === 2 && this.isBossStage) {
+      const boss = this.players[1];
+      if (boss && boss.hp > 0) {
+        const ratio = boss.hp / Math.max(1, boss.maxHp);
+        if (ratio <= 0.70 && !this.triggeredBossPhases.has(2)) {
+          this.triggeredBossPhases.add(2);
+          this.bossPhase = 2;
+          boss.bossPhase = 2;
+          boss.shieldTicks = Math.max(boss.shieldTicks ?? 0, 150);
+          boss.aiAttackCooldown = 36;
+          this.telegraphs.length = 0;
+          this.events.push({
+            kind: "boss-phase",
+            phase: 2,
+            nameZh: CH2_BOSS_ZEPHYR_X.phases[1].nameZh,
+            nameEn: CH2_BOSS_ZEPHYR_X.phases[1].nameEn
+          });
+        }
+        if (ratio <= 0.30 && !this.triggeredBossPhases.has(3)) {
+          this.triggeredBossPhases.add(3);
+          this.bossPhase = 3;
+          boss.bossPhase = 3;
+          boss.aiAttackCooldown = 36;
+          this.telegraphs.length = 0;
+          this.events.push({
+            kind: "boss-phase",
+            phase: 3,
+            nameZh: CH2_BOSS_ZEPHYR_X.phases[2].nameZh,
+            nameEn: CH2_BOSS_ZEPHYR_X.phases[2].nameEn
+          });
+        }
+      }
     }
 
     // Mode victory / Solo wave progression
@@ -1350,16 +1576,55 @@ export class GameLoop {
           if (this.players[i].hp > 0) enemiesAlive++;
         }
         if (enemiesAlive === 0) {
-          if (this.soloStageIndex >= soloWaveRoster.length - 1) {
-            this.result = 0;
-            if (hero.state !== "Victory") enter(hero, "Victory");
+          if (this.chapter === 2) {
+            const stage = CH2_STAGES[this.soloStageIndex];
+            if (this.soloWaveIndex < stage.waves.length - 1) {
+              this._pendingNextWave = true;
+              this.soloTransitionTicks = 35;
+              this.events.push({
+                kind: "wave-clear",
+                stageId: stage.id,
+                waveIndex: this.soloWaveIndex,
+                nextWaveLabel: stage.waves[this.soloWaveIndex + 1].label
+              });
+            } else if (this.soloStageIndex >= CH2_STAGES.length - 1) {
+              this.bossDefeated = true;
+              this.telegraphs.length = 0;
+              this.activeSafeZone = null;
+              this.projectiles.length = 0;
+              this.result = 0;
+              if (hero.state !== "Victory") enter(hero, "Victory");
+              this.events.push({kind: "chapter2-clear", stageId: stage.id});
+            } else {
+              this._pendingNextWave = false;
+              if (stage.hasAscensionOutro) {
+                this.stageAscensionTicks = 90;
+              } else {
+                this.soloTransitionTicks = 50;
+              }
+              this.events.push({
+                kind: "stage-clear",
+                chapter: 2,
+                stageId: stage.id,
+                stageIndex: this.soloStageIndex,
+                nextStage: CH2_STAGES[this.soloStageIndex + 1].stageTitle
+              });
+            }
           } else {
-            this.soloTransitionTicks = 45;
-            this.events.push({
-              kind: "stage-clear",
-              stageIndex: this.soloStageIndex,
-              nextStage: soloWaveRoster[this.soloStageIndex + 1].stageTitle
-            });
+            if (this.soloStageIndex >= soloWaveRoster.length - 1) {
+              this.result = 0;
+              if (hero.state !== "Victory") enter(hero, "Victory");
+              this.events.push({kind: "chapter1-clear"});
+            } else {
+              this._pendingNextWave = false;
+              this.soloTransitionTicks = 45;
+              this.events.push({
+                kind: "stage-clear",
+                chapter: 1,
+                stageIndex: this.soloStageIndex,
+                nextStage: soloWaveRoster[this.soloStageIndex + 1].stageTitle
+              });
+            }
           }
         }
       }

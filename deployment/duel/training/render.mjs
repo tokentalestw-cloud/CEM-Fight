@@ -7,6 +7,8 @@ import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
 import {hitbox, hurtbox, pushbox, projectileHitbox, phase} from "./engine.mjs";
 import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
+import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
+import {drawChapter2StageBack, drawChapter2StageForeground, drawChapter2Telegraphs, drawChapter2EnemyVisual} from "./chapter2-stage.mjs";
 
 export {AnimationController, EffectManager};
 
@@ -161,6 +163,11 @@ export class CameraController {
   }
 
   background(stage) {
+    if (isChapter2Stage(stage)) {
+      this.ch2Assets ??= new Chapter2AssetManager();
+      const rel = CH2_ASSET_MANIFEST.backgrounds[stage]?.main;
+      return rel ? this.ch2Assets.loadImage(rel) : null;
+    }
     const requested = mapAliases[stage] ?? stage;
     const map = mapKeys.has(requested) ? requested : "lawn";
     return (this.maps[map] ??= sprite(`nthu-${map}.jpg`));
@@ -276,30 +283,33 @@ export class CameraController {
 
     // Stage background
     const back = this.background(game.map);
-    if (back?.complete && back.naturalWidth) {
-      const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
-      const fitted=[(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,
-        back.naturalWidth*cover,back.naturalHeight*cover];
-      const layer=this.staticBackground;
-      ctx.save();
-      ctx.resetTransform();
-      if(layer){
-        if(layer.width!==w||layer.height!==h||this.staticBackgroundImage!==back){
-          layer.width=w;
-          layer.height=h;
-          layer.getContext("2d").drawImage(back,...fitted);
-          this.staticBackgroundImage=back;
-        }
-        // Keep the photograph in the same blend target as screen-mode ambient lighting.
-        ctx.drawImage(layer,0,0);
-      }else ctx.drawImage(back,...fitted);
-      ctx.restore();
+    if (!drawChapter2StageBack(ctx, game.map, back, w, h, this.x, game.tick, this.quality, game)) {
+      if (back?.complete && back.naturalWidth) {
+        const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
+        const fitted=[(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,
+          back.naturalWidth*cover,back.naturalHeight*cover];
+        const layer=this.staticBackground;
+        ctx.save();
+        ctx.resetTransform();
+        if(layer){
+          if(layer.width!==w||layer.height!==h||this.staticBackgroundImage!==back){
+            layer.width=w;
+            layer.height=h;
+            layer.getContext("2d").drawImage(back,...fitted);
+            this.staticBackgroundImage=back;
+          }
+          // Keep the photograph in the same blend target as screen-mode ambient lighting.
+          ctx.drawImage(layer,0,0);
+        }else ctx.drawImage(back,...fitted);
+        ctx.restore();
+      }else this.staticBackgroundImage=null;
     }else this.staticBackgroundImage=null;
 
     const matrix = ctx.getTransform();
     effects.drawCinematicBackdrop(ctx,w,h,matrix);
     this.stageLight.ambient(ctx, game.tick, this.quality);
     effects.drawFloor(ctx);
+    drawChapter2Telegraphs(ctx, game, game.tick);
 
     const order = this._renderOrder;
     const commands = this._commands;
@@ -383,6 +393,13 @@ export class CameraController {
           tint: CHAR_VFX_THEMES[f.id]?.tint ?? [0.4, 0.8, 1.0],
           outCommands: commands
         });
+      }
+
+      // Chapter 2 regular enemies use their 18 distinct visual designs (hot-swappable to external sprites)
+      if (CH2_ENEMIES[f.id] && !f.enemyArt) {
+        drawChapter2EnemyVisual(ctx, f, ix, iy, iz, charScale, game.tick);
+        details.push({f, x: ix, y: iy, z: iz, clipInfo: null, drewSprite: true});
+        continue;
       }
 
       // Emit crisp scaled quads anchored at interpolated world (ix, iy, iz)
@@ -609,6 +626,7 @@ export class CameraController {
     effects.draw(ctx, delta);
     ctx.restore();
 
+    drawChapter2StageForeground(ctx, game.map, w, h, game.tick, this.quality, game);
     effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay
@@ -629,20 +647,100 @@ export class CameraController {
       const aliveEnemies = game.players.slice(1).filter(e => e.hp > 0);
       this._drawFighterCard(ctx, a, 24, 248, delta, `${profiles[a.id].name} · 你`);
       const leadEnemy = game.isBossStage ? game.players[1] : aliveEnemies[0] ?? game.players[1];
-      if (a.immobilizedUntil > game.tick) {
-        ctx.fillStyle = "#c5f6ff";ctx.font = "800 17px system-ui";
-        ctx.fillText(`❄ Industry 冷凍 · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 100);
+
+      // Chapter 2 Wave Counter (Stages 2-1 to 2-5) — positioned cleanly below top room bar
+      if (game.chapter === 2 && !game.isBossStage && game.soloWaveCount > 1) {
+        ctx.fillStyle = "rgba(6, 18, 34, 0.86)";
+        ctx.fillRect(352, 44, 256, 26);
+        ctx.strokeStyle = "rgba(116, 224, 255, 0.55)";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(352, 44, 256, 26);
+        ctx.fillStyle = "#c8f2ff";
+        ctx.textAlign = "center";
+        ctx.font = "800 12px system-ui";
+        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, 61);
+        ctx.textAlign = "start";
       }
-      if (game.hyAlliesCalled) {
-        ctx.font = "bold 12px system-ui";
-        ctx.fillStyle = "#d9edff";
-        ctx.fillText(game.players.slice(2).map(p => `${p.displayName} ${p.hp > 0 ? Math.ceil(p.hp) + " HP" : "已擊退"}`).join("　·　"), 659, 98);
+
+      // Chapter 2 Final Boss Zephyr-X Dedicated Wide 3-Phase Boss Bar (zero overlap with top room bar)
+      if (game.chapter === 2 && game.isBossStage && leadEnemy) {
+        const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
+        const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
+        const bx = 180, by = 74, bw = 600, bh = 48;
+        ctx.fillStyle = "rgba(12, 8, 24, 0.88)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = game.bossPhase === 3 ? "#ff5c93" : game.bossPhase === 2 ? "#66f2ff" : "#e6c367";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = "#fff4d1";
+        ctx.font = "800 13px system-ui";
+        ctx.fillText(`★ ${CH2_BOSS_ZEPHYR_X.name}`, bx + 12, by + 17);
+        ctx.fillStyle = game.bossPhase === 3 ? "#ff8cb8" : game.bossPhase === 2 ? "#7ef4ff" : "#ffd980";
+        ctx.font = "700 12px system-ui";
+        ctx.textAlign = "right";
+        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17);
+        ctx.textAlign = "start";
+        const pct = (leadEnemy.hp / Math.max(1, leadEnemy.maxHp)) * 100;
+        const barColor = game.bossPhase === 3 ? "#ff4d7d" : game.bossPhase === 2 ? "#47e3ff" : "#f5ba42";
+        drawBevelBar(ctx, bx + 12, by + 25, pct, barColor, bw - 30, 14);
+        // 70% and 30% Phase threshold ticks
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 23, 2, 18);
+        ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 23, 2, 18);
+
+        if (game.bossIntroTicks > 0) {
+          ctx.fillStyle = "rgba(8, 6, 18, 0.76)";
+          ctx.fillRect(140, 148, 680, 94);
+          ctx.strokeStyle = "#f2c96b";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(140, 148, 680, 94);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffe28a";
+          ctx.font = "900 26px system-ui";
+          ctx.fillText("⚠ 天晶風皇 Zephyr-X 降臨", 480, 188);
+          ctx.fillStyle = "#bceeff";
+          ctx.font = "700 14px system-ui";
+          ctx.fillText("Sovereign of the Crystal Storm · 按空白鍵或點擊「跳過演出」立即開戰", 480, 218);
+          ctx.textAlign = "start";
+        }
+      } else {
+        if (a.immobilizedUntil > game.tick) {
+          ctx.fillStyle = "#c5f6ff";ctx.font = "800 17px system-ui";
+          ctx.fillText(`❄ Industry 冷凍 · ${((a.immobilizedUntil-game.tick)/60).toFixed(1)} s`, 341, 100);
+        }
+        if (game.hyAlliesCalled) {
+          ctx.font = "bold 12px system-ui";
+          ctx.fillStyle = "#d9edff";
+          ctx.fillText(game.players.slice(2).map(p => `${p.displayName} ${p.hp > 0 ? Math.ceil(p.hp) + " HP" : "已擊退"}`).join("　·　"), 659, 98);
+        }
+        if (leadEnemy) {
+          const cardTitle = game.isBossStage
+            ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`
+            : `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`;
+          this._drawFighterCard(ctx, leadEnemy, 646, 248, delta, cardTitle);
+        }
       }
-      if (leadEnemy) {
-        const cardTitle = game.isBossStage
-          ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`
-          : `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`;
-        this._drawFighterCard(ctx, leadEnemy, 646, 248, delta, cardTitle);
+
+      if (game.stageAscensionTicks > 0) {
+        ctx.fillStyle = "rgba(8, 16, 36, 0.78)";
+        ctx.fillRect(160, 160, 640, 74);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#7cf2ff";
+        ctx.font = "900 24px system-ui";
+        ctx.fillText("⚡ 晶核失控！浮空要塞正升上風城天穹！", 480, 206);
+        ctx.textAlign = "start";
+      }
+      if (game.bossDefeated) {
+        ctx.fillStyle = "rgba(10, 22, 36, 0.76)";
+        ctx.fillRect(150, 178, 660, 82);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe596";
+        ctx.font = "900 24px system-ui";
+        ctx.fillText("✦ 天晶風皇已擊破 · 竹塹風暴消散 ✦", 480, 214);
+        ctx.fillStyle = "#d6f6ff";
+        ctx.font = "700 14px system-ui";
+        ctx.fillText("第二章「風城異變・竹塹之戰」通關！已解鎖全關卡重玩與未來第三章接口。", 480, 242);
+        ctx.textAlign = "start";
       }
     } else {
       const compact = game.players.length > 2;

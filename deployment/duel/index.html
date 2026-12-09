@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>CEM Lab 線上對戰</title>
-<link rel="stylesheet" href="/duel/ui/style.css?v=11">
+<link rel="stylesheet" href="/duel/ui/style.css?v=15">
 <script type="module" src="/duel/ui/orientation.js"></script>
-<script type="module" src="/duel/ui/game.js?v=11"></script>
+<script type="module" src="/duel/ui/game.js?v=15"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/duel/ui/manifest.webmanifest">
@@ -31,14 +31,33 @@
 </select>
 </div>
 <button id="create">建立房間</button>
-<p id="solo-summary" hidden>第一章：清華大草坪 → 清華小吃部 → 清華圖書館 → 清大梅園 → 清大材料館前 → 最終 Boss：HY（台達館前）</p>
+<section id="campaign-panel" hidden>
+<div class="chapter-tabs" role="tablist">
+<button type="button" id="tab-ch1" class="chapter-tab active" data-chapter="1">第一章 · 清華校園篇</button>
+<button type="button" id="tab-ch2" class="chapter-tab" data-chapter="2">第二章 · 風城異變（Beta）</button>
+</div>
+<div id="ch1-pane">
+<p id="solo-summary">第一章：清華大草坪 → 清華小吃部 → 清華圖書館 → 清大梅園 → 清大材料館前 → 最終 Boss：HY（台達館前）</p>
+</div>
+<div id="ch2-pane" hidden>
+<div class="ch2-head">
+<div><strong>風城異變・竹塹之戰</strong><small>Wind City: The Hsinchu Uprising</small></div>
+<span id="ch2-progress-badge" class="ch2-progress">進度 0/6</span>
+</div>
+<div id="ch2-stage-grid" class="ch2-stage-grid"></div>
+<div id="ch2-beta-debug" class="ch2-debug" hidden>
+<span>🛠 Beta Debug：</span>
+<label>Boss 階段<select id="ch2-debug-phase"><option value="">正常三階段</option><option value="1">Phase 1 (100%)</option><option value="2">Phase 2 (68%)</option><option value="3">Phase 3 (28%)</option></select></label>
+</div>
+</div>
+</section>
 <div id="join-row">
 <label for="code">朋友的房號</label>
 <div class="row"><input id="code" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
 </div>
 </section>
 <section id="room" hidden>
-<div class="row"><strong id="roomCode"></strong><button id="copy">複製邀請連結</button><button id="battle-music" aria-label="戰鬥音樂" aria-pressed="true">♫</button><button id="leave">離開</button></div>
+<div class="row"><strong id="roomCode"></strong><button id="copy">複製邀請連結</button><button id="skip-intro" hidden>跳過演出</button><button id="retry-stage" hidden>重新挑戰本關</button><button id="battle-music" aria-label="戰鬥音樂" aria-pressed="true">♫</button><button id="leave">離開</button></div>
 <canvas id="arena" width="960" height="500" aria-label="雙人格鬥對戰場地"></canvas>
 <div id="touch" hidden>
 <div id="stick-zone"><button id="stick" aria-label="虛擬搖桿"><span></span></button></div>

@@ -65,7 +65,7 @@ export class InputManager {
       stickBounds={cx:r.left+r.width*.5,cy:r.top+r.height*.5,radius:Math.max(20,r.width*.34)};
       move(point);
     };
-    const fromStick = target => this.floating || target===stick || stick.contains(target);
+    const fromStick = () => true; // whole enlarged zone steers
     zone.addEventListener("pointerdown", event => {
       if((nativeTouch&&event.pointerType==="touch") || this.finger!==null || !fromStick(event.target))return;
       event.preventDefault();
