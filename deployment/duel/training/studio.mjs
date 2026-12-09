@@ -326,6 +326,7 @@ if (alphaMode) {
 }
 reset();
 if(rigSandbox){
+  if(urlParams.get("pilotMotion")==="1") $("rig-enable").checked=true;
   $("rig-sandbox").hidden=false;
   $("rig-sandbox").querySelector("legend").textContent=visuals[rigCharacter].number+" 動作沙盒";
   $("rig-apply").textContent="重置並試招";

@@ -1,3 +1,5 @@
+import {castMotion,dragonBend,ease,skillMotion} from "./skill-motion.mjs";
+
 // Visual-only sprites. None of these dimensions are used for collision.
 const atlasFrames = {
   fist:[0,0,340,173], dragon:[350,0,373,220], sword:[0,200,345,101],
@@ -17,6 +19,34 @@ export function pilotSprite(ctx, name, x, y, width, height, anchorX=.5, anchorY=
   return true;
 }
 
+function drawDragon(ctx,age,quiet) {
+  const [sx,sy,sw,sh]=atlasFrames.dragon;
+  const width=284,height=167,left=-width*.84,top=-height*.52;
+  const strips=quiet?6:16;
+  for(let i=0;i<strips;i++){
+    const a=i/strips,b=(i+1)/strips;
+    const ya=dragonBend(a,age,quiet),yb=dragonBend(b,age,quiet);
+    ctx.save();
+    ctx.transform(1,(yb-ya)/(width*(b-a)),0,1,left+width*a,top+ya);
+    const overlap=i===strips-1?0:.6;
+    ctx.drawImage(atlas,sx+sw*a,sy,sw*(b-a)+overlap,sh,0,0,width*(b-a)+overlap,height);
+    ctx.restore();
+  }
+  // Paint the jaw on top of the face only in the open-mouth area.
+  if(!quiet){
+    const u=.87, x=left+width*u,y=top+height*.46+dragonBend(u,age,false);
+    const opening=.12+.12*Math.sin(age*.48);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(opening);
+    ctx.drawImage(atlas,sx+sw*.87,sy+sh*.455,sw*.105,sh*.092,0,0,width*.105,height*.092);
+    ctx.restore();
+    ctx.fillStyle="#fff4a0";
+    ctx.globalAlpha*=.38+.48*Math.sin(age*.42)**2;
+    ctx.fillRect(left+width*.854,top+height*.356+dragonBend(.854,age,false),3.2,1.9);
+  }
+}
+
 export function drawPilotProjectile(ctx,p,quiet) {
   if (!atlas?.naturalWidth) return false;
   const {kind}=p;
@@ -30,9 +60,19 @@ export function drawPilotProjectile(ctx,p,quiet) {
   ctx.scale(face,1);
   if (sword) {
     const falling = kind!=="floating_blade";
-    if (falling) ctx.rotate(Math.atan2(-(p.vz||-580),Math.abs(p.vx)||1));
+    if (falling) {
+      const angle=Math.atan2(-(p.vz||-580),Math.abs(p.vx)||1);
+      const hover=skillMotion && p.delay>0 ? (quiet?0:Math.sin(p.delay*.28)*.13)-.52*ease(p.delay/15) : 0;
+      ctx.rotate(angle+hover);
+    }
     ctx.globalAlpha = p.delay>0 ? .7 : 1;
     const width = kind==="skyblade_final"?100:kind==="floating_blade"?76:62;
+    if(skillMotion && !quiet && !(p.delay>0)){
+      ctx.save();
+      ctx.globalAlpha*=.24;
+      pilotSprite(ctx,art,-22,0,width*1.1,width*.20,.73);
+      ctx.restore();
+    }
     pilotSprite(ctx,art,0,0,width,width*.293,.73);
   } else if (art==="vine") {
     const rise=Math.min(1,(age+2)/13);
@@ -43,7 +83,11 @@ export function drawPilotProjectile(ctx,p,quiet) {
     const dragon=art==="dragon";
     if (!quiet) ctx.rotate(Math.sin(age*.22)*(dragon?.085:.06));
     ctx.globalAlpha=Math.min(1,(p.life??10)/9);
-    pilotSprite(ctx,art,0,0,dragon?284:138,dragon?167:70,dragon?.84:.77,dragon?.52:.48);
+    if(skillMotion && dragon) drawDragon(ctx,age,quiet);
+    else {
+      const extension=skillMotion ? .78+.22*ease(age/5) : 1;
+      pilotSprite(ctx,art,0,0,dragon?284:138*extension,dragon?167:70,dragon?.84:.77,dragon?.52:.48);
+    }
   }
   ctx.restore();
   return true;
@@ -62,8 +106,9 @@ export function drawPilotCast(ctx,f,x,y,z,quiet) {
   const {age,move,face}=f;
   const prep=age<move.start;
   const active=age>=move.start && age<move.activeEnd;
-  // Projectile poses hand off to the authoritative object. Recovery gets no duplicate object.
-  if (!prep && (!active || move.projectiles || move.projectile || move.spawnDecoy)) return;
+  const motion=skillMotion && castMotion(f);
+  const recovery=motion?.phase==="recover";
+  if (!prep && !recovery && (!active || move.projectiles || move.projectile || move.spawnDecoy)) return;
   const ramp=prep?Math.min(1,(age+1)/Math.max(1,move.start)):1;
   const aura = quiet ? .35 : prep ? .24+.57*ramp : .86;
   const ground=art==="vine" || art==="crystal" || art==="decoy";
@@ -71,12 +116,15 @@ export function drawPilotCast(ctx,f,x,y,z,quiet) {
   const forward = face * (selfBarrier ? 2 : ground ? 43 : 29);
   const width=art==="crystal"?(f.moveKey==="awaken"?141:100):art==="decoy"?43:art==="vine"?93:art==="dragon"?112:art==="sword"?68:79;
   ctx.save();
-  ctx.translate(x+forward,y-z-(ground?0:60));
+  const recoil=motion ? prep ? -16*motion.t : recovery ? -23*motion.t : 17*motion.t : 0;
+  ctx.translate(x+forward+face*recoil,y-z-(ground?0:60));
   ctx.scale(face,1);
-  ctx.globalAlpha=aura;
+  ctx.globalAlpha=recovery ? aura*.38*(1-motion.t) : aura;
+  if (motion && art==="fist") ctx.rotate(prep?-.22*motion.t:recovery?.22*motion.t:0);
   if (art==="sword") ctx.rotate(f.moveKey==="skill1"?(prep?-.75+.3*ramp:-.16):f.moveKey==="awaken"?.7:-.42);
   if (active && f.id==="fu" && f.moveKey==="skill2") pilotSprite(ctx,"ember",-10,56,144,47,.35,1);
-  pilotSprite(ctx,art,0,0,width,art==="sword"?width*.293:ground?width*(.65+.4*ramp):width*.55,.5,ground?1:.5);
+  const drawWidth=motion && art==="fist" ? width*(prep?.69+.31*ramp:recovery?1-.32*motion.t:1) : width;
+  pilotSprite(ctx,art,0,0,drawWidth,art==="sword"?width*.293:ground?width*(.65+.4*ramp):width*.55,.5,ground?1:.5);
   ctx.restore();
 }
 

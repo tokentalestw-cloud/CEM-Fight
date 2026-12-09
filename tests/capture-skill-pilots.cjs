@@ -10,12 +10,12 @@ const dir="deployment/duel/rig-review/evidence";
  try{
   for(const version of ["before","after"]){
    const page=await browser.newPage({viewport:{width:500,height:300}});
-   await page.goto(base+"/health?renderer=canvas2d&pilotArt="+(version==="before"?0:1));
+   await page.goto(base+"/health?renderer=canvas2d&pilotMotion="+(version==="before"?0:1));
    for(const id of ["fu","xiang","xuan","qi"])for(const key of ["skill1","skill2","awaken"]){
-    const result=await page.evaluate(async({id,key,version})=>{
-     const [{GameLoop},{CameraController},{EffectManager}]=await Promise.all(
-       ["engine","render","vfx"].map(name=>import("/duel/ui/training/"+name+".mjs")));
-     if(version==="after"){
+    const result=await page.evaluate(async({id,key})=>{
+     const [{GameLoop},{CameraController},{EffectManager},{createRigPainter,cleanReference},{SkinManager,readSkinCatalog}]=await Promise.all(
+       ["training/engine","training/render","training/vfx","rig-review/sandbox","rig-review/skins"].map(name=>import("/duel/ui/"+name+".mjs")));
+     {
       const art=new Image();
       art.src="/duel/art/vfx/skill-pilots.webp";
       await art.decode();
@@ -32,6 +32,21 @@ const dir="deployment/duel/rig-review/evidence";
      const effects=new EffectManager();
      effects.shakeEnabled=false;
      await camera.preloadLineup(game.players,game.map);
+     const source=new Image();
+     source.src="/duel/art/"+id+"_action.png";
+     await source.decode();
+     const approved=cleanReference(source);
+     const wardrobe=new SkinManager({approved,character:id});
+     const catalog=await readSkinCatalog(id);
+     await wardrobe.select(Object.fromEntries(Object.entries(catalog).map(([kind,ids])=>[kind,ids[0]])));
+     const painter=createRigPainter(approved,wardrobe,{character:id});
+     let rigDraws=0;
+     camera.reviewSprite=(f,...args)=>{
+      if (f.slot!==0) return null;
+      const sprite=painter.sprite(f,...args);
+      if (sprite?.transient)rigDraws++;
+      return sprite;
+     };
      const out=Object.assign(document.createElement("canvas"),{width:480,height:260});
      const ctx=out.getContext("2d"),frames=[],events=[],times=[];
      let best=null,pickScore=-1,peakProjectiles=0,rootAge=0,lastImpact=-999;
@@ -61,10 +76,11 @@ const dir="deployment/duel/rig-review/evidence";
      canvas.remove();
      if(!best) throw Error("No frame captured");
      times.sort((a,b)=>a-b);
-     return {frames,best,events,hp:target.hp,peakProjectiles,mean:times.reduce((a,b)=>a+b,0)/times.length,p95:times[Math.floor(times.length*.95)]};
+     return {frames,best,events,rigDraws,hp:target.hp,peakProjectiles,mean:times.reduce((a,b)=>a+b,0)/times.length,p95:times[Math.floor(times.length*.95)]};
     },{id,key,version});
     const {frames,best,...trace}=result;
-    const name="pilot-"+id+"-"+key+"-"+version;
+    assert.ok(trace.rigDraws>0,id+" "+key+" uses rig");
+    const name="motion-"+id+"-"+key+"-"+version;
     const ff=spawnSync("ffmpeg",["-y","-loglevel","error","-f","image2pipe","-framerate","30","-i","pipe:0",
       "-c:v","libx264","-crf","26","-pix_fmt","yuv420p","-movflags","+faststart",dir+"/"+name+".mp4"],
       {input:Buffer.concat(frames.map(frame=>Buffer.from(frame,"base64")))});
@@ -81,6 +97,6 @@ const dir="deployment/duel/rig-review/evidence";
    }
    await page.close();
   }
-  fs.writeFileSync(dir+"/pilot-comparison.json",JSON.stringify(comparison));
+  fs.writeFileSync(dir+"/motion-comparison.json",JSON.stringify(comparison));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

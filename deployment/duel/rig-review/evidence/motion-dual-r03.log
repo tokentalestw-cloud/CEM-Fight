@@ -1,0 +1,19 @@
+CEM_DUEL_CORE=shared; CEM_DUEL_COSMETICS unset
+CEM_PILOT_MOTION=0
+{"peer":"host","state":{"transport":1,"shared":true,"hasPainter":false,"fighters":[{"id":"xiang","slot":0,"state":"Idle","cosmetics":null},{"id":"xiang","slot":1,"state":"Idle","cosmetics":null}]},"errors":[]}
+page.waitForFunction: Timeout 30000ms exceeded.
+    at /workspace/scratch/r03-hybrid/tests/browser-r03-duel-skins.cjs:47:20 {
+  name: 'TimeoutError'
+}
+CEM_PILOT_MOTION=1
+{"peer":"host","state":{"transport":1,"shared":true,"hasPainter":false,"fighters":[{"id":"xiang","slot":0,"state":"Idle","cosmetics":null},{"id":"xiang","slot":1,"state":"Idle","cosmetics":null}]},"errors":[]}
+page.waitForFunction: Timeout 30000ms exceeded.
+    at /workspace/scratch/r03-hybrid/tests/browser-r03-duel-skins.cjs:47:20 {
+  name: 'TimeoutError'
+}
+
+CEM_DUEL_CORE=shared; CEM_DUEL_COSMETICS=1
+CEM_PILOT_MOTION=0
+PASS: both peers render both validated skins and keep original IDs after reconnect
+CEM_PILOT_MOTION=1
+PASS: both peers render both validated skins and keep original IDs after reconnect

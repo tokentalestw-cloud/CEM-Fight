@@ -1,3 +1,4 @@
+import {skillGesture} from "../training/skill-motion.mjs";
 import {samplePose,plantedFeet} from "./rig.mjs";
 
 import {atlasManifest} from "../training/atlas-manifest.mjs";
@@ -45,7 +46,10 @@ export function blendPose(from,to,t){
 }
 
 export function motionTarget(f,scale){
-  if(validAttack(f))return attackPose(f);
+  if(validAttack(f)){
+    const target=attackPose(f);
+    return {...target,params:skillGesture(f,target.params)};
+  }
   if(gaitStates.has(f.state))return gaitPose(f,scale);
   return reactionPose(f);
 }

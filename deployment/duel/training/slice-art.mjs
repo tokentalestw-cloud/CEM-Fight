@@ -1,3 +1,4 @@
+import {ease,skillMotion} from "./skill-motion.mjs";
 import {drawPilotProjectile,pilotSprite} from "./skill-pilot-art.mjs";
 
 // Original vector prototypes for the new authoritative objects.
@@ -54,7 +55,17 @@ export function drawPlantDecoy(ctx,p,tick) {
   ctx.translate(p.x,p.y);
   const growth=Math.min(1,Math.max(.2,1-((p.until??tick)-tick-256)/14));
   pilotSprite(ctx,"fissure",0,0,63,22,.5,.68);
-  const painted=pilotSprite(ctx,"decoy",0,1,58,91*growth,.5,1);
+  ctx.save();
+  if(skillMotion){
+    const emergence=ease(growth);
+    ctx.beginPath();
+    ctx.rect(-45,-105,90,107);
+    ctx.clip();
+    ctx.translate(0,81*(1-emergence));
+    ctx.globalAlpha*=ease(((p.until??tick+14)-tick)/14);
+  }
+  const painted=pilotSprite(ctx,"decoy",0,1,58,skillMotion?91:91*growth,.5,1);
+  ctx.restore();
   if(!painted){
     ctx.strokeStyle="#526a36";ctx.lineWidth=8;
     ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-4,-31);ctx.lineTo(8,-31);ctx.lineTo(15,0);
@@ -67,11 +78,21 @@ export function drawPlantDecoy(ctx,p,tick) {
   ctx.restore();
 }
 
-export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false) {
+export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0) {
   if (kind==="roots" || kind==="crystal") {
     ctx.save();
-    const rise=kind==="roots"?Math.min(1,Math.max(.22,(47-remaining)/12)):1;
+    const rise=kind==="roots"?Math.min(1,Math.max(.22,(47-remaining)/12)):skillMotion?.24+.76*ease((hitAge+1)/8):1;
     ctx.globalAlpha=(quiet?.58:.83)*Math.min(1,remaining/5);
+    if(skillMotion && kind==="roots"){
+      const unwrap=ease(1-remaining/8);
+      const wind=quiet?0:Math.sin(remaining*.23)*7*(1-unwrap);
+      ctx.translate(wind,4*unwrap);
+      ctx.rotate(quiet?0:wind*.012);
+    }
+    if(skillMotion && kind==="crystal"){
+      const breakOpen=ease(1-remaining/9);
+      if(breakOpen>0)pilotSprite(ctx,"shards",0,-43,72+51*breakOpen,60+37*breakOpen);
+    }
     const painted=pilotSprite(ctx,kind==="roots"?"vine":"crystal",0,2,kind==="roots"?96:100,96*rise,.5,1);
     ctx.restore();
     if (painted && kind==="roots") return;
@@ -88,7 +109,8 @@ export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false) {
   }else{
     const fallback=[[-20,-78],[20,-78],[-27,-62],[27,-62],[-12,-25],[12,-25],[-17,-7],[17,-7]];
     for(const [x,y] of joints??fallback.map(([x,y])=>[x*face,y])){
-      if (pilotSprite(ctx,"cube",x,y,17,17)) continue;
+      const lock=skillMotion ? 10+7*ease((hitAge+1)/6) : 17;
+      if (pilotSprite(ctx,"cube",x,y,lock,lock)) continue;
       polygon(ctx,"#7c6ec4",[[x-6,y-4],[x,y-8],[x+7,y-4],[x+7,y+4],[x,y+8],[x-6,y+4]]);
       polygon(ctx,"#dbceff",[[x-6,y-4],[x,y-8],[x+7,y-4],[x,y]]);
     }

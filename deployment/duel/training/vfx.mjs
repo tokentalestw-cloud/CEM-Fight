@@ -1,3 +1,4 @@
+import {skillMotion} from "./skill-motion.mjs";
 import {pilotImpactArt,pilotReleaseArt,pilotSprite} from "./skill-pilot-art.mjs";
 import {RosterEffects} from "./roster-effects.mjs";
 import {drawSliceProjectile,drawRosterImpact} from "./slice-art.mjs";
@@ -472,7 +473,7 @@ export class EffectManager {
       const painted=pilotImpactArt(ev,id);
       if (painted && this.pools.ribbons.count < (this.quality<=1?7:12)) {
         Object.assign(this.pools.ribbons.acquire(),{style:"pilotImpact",painted,x:ev.x,y:ev.y,z,
-          face,guarded:ev.kind==="block",life:.23});
+          face,guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
       }
       const bespoke=this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
@@ -1143,7 +1144,7 @@ export class EffectManager {
         ctx.globalAlpha=(1-t)*(r.guarded?.38:this.reducedMotion?.44:.85);
         ctx.translate(r.x,r.y-r.z);
         ctx.scale(r.face,1);
-        if (r.painted==="sword") ctx.rotate(-.72);
+        if (r.painted==="sword") ctx.rotate(r.falling ? .74-.24*t : -.72);
         const width=(r.guarded?40:66)*(1+.18*t);
         pilotSprite(ctx,r.painted,0,-8*t,width,r.painted==="sword"?width*.293:width*.51);
         ctx.restore();

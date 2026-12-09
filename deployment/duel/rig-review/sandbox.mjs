@@ -1,3 +1,4 @@
+import {skillGesture} from "../training/skill-motion.mjs";
 import {groundContact} from "./ground-contact.mjs";
 import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
@@ -53,7 +54,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       bounds?.reset();
       frameCtx.translate(...offset);
       const target=pilot?.target(f,worldScale);
-      let pose=target?{...samplePose(0,target),roll:target.roll}:motion(f,worldScale);
+      let pose=target?{...samplePose(0,{...target,params:skillGesture(f,target.params)}),roll:target.roll}:motion(f,worldScale);
       if(pose.roll&&["Defeat","Knockdown","GetUp"].includes(f.state)){
         pose=settleGroundPose(pose);
         const contact=groundContact(pose);

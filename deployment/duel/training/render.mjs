@@ -579,7 +579,7 @@ export class CameraController {
       if (f.hp>0 && f.immobilizedUntil > game.tick) {
         ctx.save();
         ctx.translate(x, y - z);
-        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1);
+        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age);
         else {
           const ice = ctx.createLinearGradient(0, 0, 0, -128);
           ice.addColorStop(0, "#2098d6b0");

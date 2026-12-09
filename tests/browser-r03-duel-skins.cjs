@@ -27,7 +27,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
           }
         };
       },{value:selection,character});
-      await page.goto(base+"/duel/?cosmetics=1");
+      await page.goto(base+"/duel/?cosmetics=1&pilotMotion="+(process.env.CEM_PILOT_MOTION==="0"?0:1));
       await page.selectOption("#fighter",character);
     }
     await a.click("#create");
@@ -43,11 +43,25 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
     const expected=campus?[{skin:"min-alt",weapon:"min-equipment",accessory:"default"},{skin:"wei-alt",weapon:"wei-equipment",accessory:"default"}]:expansion?[{skin:"sheng-alt",weapon:"sheng-equipment",accessory:"default"},{skin:"qi-alt",weapon:"qi-equipment",accessory:"default"}]:[{skin:"campus",weapon:"iron",accessory:"pin"},mixed?{skin:"fu-rescue",weapon:"fu-unarmed",accessory:"default"}:{skin:"original",weapon:"energy",accessory:"default"}];
     for(const page of [a,b]){
       await page.waitForFunction(()=>window.__cemEngine3?.game.players.length===2);
-      await page.waitForFunction(()=>{
-        const {camera,game}=window.__cemEngine3;
-        return game.players.every(fighter=>camera.reviewSprite?.(fighter,camera.animation(fighter.id),
-          fighter.x,fighter.y,0,1,{e:0,f:0},1,1)?.transient);
-      });
+      try {
+        await page.waitForFunction(()=>{
+          const {camera,game}=window.__cemEngine3;
+          return game.players.every(fighter=>camera.reviewSprite?.(fighter,camera.animation(fighter.id),
+            fighter.x,fighter.y,0,1,{e:0,f:0},1,1)?.transient);
+        });
+      } catch (error) {
+        const state=await page.evaluate(()=>{
+          const current=window.__cemEngine3;
+          return {
+            transport:window.testSocket?.readyState, shared:current?.game.sharedCore,
+            hasPainter:typeof current?.camera.reviewSprite==="function",
+            resources:current?.camera.reviewRigResources?.(),
+            fighters:current?.game.players.map(({id,slot,state,cosmetics})=>({id,slot,state,cosmetics}))
+          };
+        });
+        console.error(JSON.stringify({peer:page===a?"host":"guest",state,errors}));
+        throw error;
+      }
       const cosmetics=await page.evaluate(()=>window.__cemEngine3.game.players.map(player=>player.cosmetics));
       assert.deepEqual(cosmetics,expected);
     }

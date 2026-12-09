@@ -60,12 +60,17 @@ const pilotLabels = {
   qi:["阿棋","晶牢","晶壁","鎖晶"]
 };
 const pilots = {};
+const pilotNumbers={fu:"r01",xiang:"r03",xuan:"r05",qi:"r04"};
 for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
   for (const [index,key] of ["skill1","skill2","awaken"].entries()) {
     const value = `pilot-${id}-${key}`;
     pilots[value] = id;
     descriptions[value] = `${name}｜${skills[index]}。兩側使用相同戰鬥指令與鏡頭。`;
     byId("pilot-options").append(new Option(`${name} · ${skills[index]}`,value));
+    const motionValue=`motion-${id}-${key}`;
+    pilots[motionValue]=id;
+    descriptions[motionValue]=`${name}｜${skills[index]} 動態試作。兩側使用相同戰鬥指令、圖集與鏡頭。`;
+    byId("motion-options").append(new Option(`${name} · ${skills[index]}`,motionValue));
   }
 }
 
@@ -74,7 +79,10 @@ function selectClip(clip) {
   if (!Object.hasOwn(descriptions,clip)) return;
   const training=byId("pilot-training");
   training.hidden=!pilots[clip];
-  if(pilots[clip])training.href=`/training/?p1=${pilots[clip]}`;
+  if(pilots[clip]){
+    const id=pilots[clip];
+    training.href=clip.startsWith("motion-") ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
+  }
   position.textContent = "載入影片";
   byId("clip-description").textContent = descriptions[clip];
   for (const [index,video] of videos.entries()) {
