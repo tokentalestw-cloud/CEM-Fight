@@ -1,3 +1,4 @@
+import {r04Cue} from "./r04-production-art.mjs";
 import {r05CastCue,r05Field} from "./r05-production-art.mjs";
 import {castMotion,dragonBend,ease,skillMotion,skillPolish} from "./skill-motion.mjs";
 
@@ -142,6 +143,10 @@ export function drawPilotCast(ctx,f,x,y,z,quiet,anchors) {
   ctx.scale(face,1);
   ctx.globalAlpha=recovery ? aura*.38*(1-motion.t) : aura;
   if (f.id==="xuan" && motion && r05CastCue(ctx,f.moveKey,motion.phase,motion.t,quiet)){
+    ctx.restore();
+    return;
+  }
+  if (f.id==="qi" && motion && r04Cue(ctx,f.moveKey,motion.phase,motion.t)){
     ctx.restore();
     return;
   }

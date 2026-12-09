@@ -10,7 +10,7 @@ function fighterPacket(f){
     character:f.id,x:f.x,y:f.y,z:f.z,vx:f.vx,vy:f.vy,vz:f.vz,facing:f.face,
     hp:f.hp,maxHp:f.maxHp,energy:f.energy,maxEnergy:f.maxEnergy,guardValue:f.guard,
     combatState:f.state,combatAge:f.age,moveKey:f.move?f.moveKey:null,freeze:f.freeze,invul:f.invul,
-    combo:f.combo,walkPhase:f.walkPhase,immobilizedUntil:f.immobilizedUntil,bindKind:f.bindKind,shieldUntil:f.shieldUntil,defenseWeakUntil:f.defenseWeakUntil,
+    combo:f.combo,walkPhase:f.walkPhase,immobilizedUntil:f.immobilizedUntil,bindKind:f.bindKind,bindArt:f.bindArt,bindArtStart:f.bindArtStart,shieldUntil:f.shieldUntil,defenseWeakUntil:f.defenseWeakUntil,
     cooldowns:Object.fromEntries(Object.entries(f.cooldown).map(([key,value])=>[key,value/60]))
   };
 }

@@ -1,3 +1,4 @@
+import {r04Impact,r04Release,usesR04Art} from "./r04-production-art.mjs";
 import {r05RootImpact} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {pilotImpactArt,pilotReleaseArt,pilotSprite} from "./skill-pilot-art.mjs";
@@ -474,7 +475,7 @@ export class EffectManager {
       const painted=pilotImpactArt(ev,id);
       if (painted && this.pools.ribbons.count < (this.quality<=1?7:12)) {
         Object.assign(this.pools.ribbons.acquire(),{style:"pilotImpact",painted,x:ev.x,y:ev.y,z,
-          face,roots:id==="xuan",guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
+          face,roots:id==="xuan",crystals:id==="qi",guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
       }
       const bespoke=this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
@@ -584,7 +585,7 @@ export class EffectManager {
           r.life = .65;
           if(cinematics[id] && !this.reducedMotion && this.flashEnabled){
             preloadCinematic(id);
-            this.cinematic={id,face,x:ev.originX ?? ev.x,y:ev.y,z:ev.z*.45,age:0,life:1.14,strength:release?.62:1};
+            this.cinematic={id,face,x:ev.originX ?? ev.x,y:ev.y,z:ev.z*.45,age:0,life:1.14,strength:id==="qi" && usesR04Art() ? .30 : release ? .62 : 1};
           }
         } else if (r.signature) {
           r.radius *= 1.27;
@@ -1135,7 +1136,7 @@ export class EffectManager {
         ctx.scale(r.face,1);
         if (r.painted==="sword") ctx.rotate(-.62+1.02*t);
         const width=ground?140:r.painted==="crystal"?95:105;
-        pilotSprite(ctx,r.painted,0,0,width,r.painted==="sword"?32:ground?47:90,.5,ground?.65:.5);
+        if(r.id!=="qi" || !r04Release(ctx,r.painted,width,t))pilotSprite(ctx,r.painted,0,0,width,r.painted==="sword"?32:ground?47:90,.5,ground?.65:.5);
         ctx.restore();
         continue;
       }
@@ -1156,7 +1157,7 @@ export class EffectManager {
           pilotSprite(ctx,echo,9+19*held,-5,width*.88,width*.34);
           ctx.restore();
         }
-        if(!r.roots || !r05RootImpact(ctx,width)) pilotSprite(ctx,r.painted,0,-8*held,width,r.painted==="sword"?width*.293:width*.51);
+        if((!r.roots || !r05RootImpact(ctx,width)) && (!r.crystals || !r04Impact(ctx,width,held,r.guarded))) pilotSprite(ctx,r.painted,0,-8*held,width,r.painted==="sword"?width*.293:width*.51);
         ctx.restore();
         continue;
       }

@@ -8,29 +8,31 @@ const dir="deployment/duel/rig-review/evidence";
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
  const comparison={};
  const r05=process.argv.includes("--r05");
- const prefix=r05?"r05-production":"polish";
+ const r04=process.argv.includes("--r04");
+ const production=r04?"r04":r05?"r05":null;
+ const prefix=production?production+"-production":"polish";
  try{
   for(const version of ["before","after"]){
    const page=await browser.newPage({viewport:{width:500,height:300}});
-   const flag=r05?"r05Art":"pilotPolish";
+   const flag=production?production+"Art":"pilotPolish";
    await page.goto(base+"/health?renderer=canvas2d&pilotMotion=1&"+flag+"="+(version==="before"?0:1));
-   for(const id of (r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
-    const result=await page.evaluate(async({id,key,r05,version})=>{
+   for(const id of (r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
+    const result=await page.evaluate(async({id,key,production,version})=>{
      const [{GameLoop},{CameraController},{EffectManager},{createRigPainter,cleanReference},{SkinManager,readSkinCatalog}]=await Promise.all(
        ["training/engine","training/render","training/vfx","rig-review/sandbox","rig-review/skins"].map(name=>import("/duel/ui/"+name+".mjs")));
      {
       const art=new Image();
       art.src="/duel/art/vfx/skill-pilots.webp";
       await art.decode();
-      if(r05&&version==="after"){
-       const production=new Image();production.src="/duel/art/vfx/r05-production.webp";
-       await production.decode();
+      if(production&&version==="after"){
+       const extra=new Image();extra.src="/duel/art/vfx/"+production+"-production.webp";
+       await extra.decode();
       }
      }
      const game=new GameLoop(id,{mode:"duel",lineup:[id,"sheng"],map:"lawn"});
      const [hero,target]=game.players;
      Object.assign(hero,{x:350,y:385,face:1});
-     Object.assign(target,{x:r05&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
+     Object.assign(target,{x:production==="r05"&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
      const canvas=document.createElement("canvas");
      canvas.style.cssText="width:480px;height:260px";
      document.body.append(canvas);
@@ -47,9 +49,20 @@ const dir="deployment/duel/rig-review/evidence";
      const catalog=await readSkinCatalog(id);
      await wardrobe.select(Object.fromEntries(Object.entries(catalog).map(([kind,ids])=>[kind,ids[0]])));
      const painter=createRigPainter(approved,wardrobe,{character:id});
+     let targetPainter;
+     if(production==="r04"){
+      const targetSource=new Image();
+      targetSource.src="/duel/art/sheng_action.png";
+      await targetSource.decode();
+      const approvedTarget=cleanReference(targetSource);
+      const targetWardrobe=new SkinManager({approved:approvedTarget,character:"sheng"});
+      const targetCatalog=await readSkinCatalog("sheng");
+      await targetWardrobe.select(Object.fromEntries(Object.entries(targetCatalog).map(([kind,ids])=>[kind,ids[0]])));
+      targetPainter=createRigPainter(approvedTarget,targetWardrobe,{character:"sheng",network:true});
+     }
      let rigDraws=0;
      camera.reviewSprite=(f,...args)=>{
-      if (f.slot!==0) return null;
+      if (f.slot!==0) return targetPainter?.sprite(f,...args)??null;
       const sprite=painter.sprite(f,...args);
       if (sprite?.transient)rigDraws++;
       return sprite;
@@ -78,7 +91,8 @@ const dir="deployment/duel/rig-review/evidence";
       const active=hero.move && hero.age>=hero.move.start && hero.age<hero.move.activeEnd;
       const traveling=game.projectiles.filter(p=>!p.delay).length;
       const fullyGrown=game.props.some(p=>p.decoy&&p.until-game.tick<248);
-      const mature=r05 && (rootAge>=19 && target.bindKind==="roots" || game.projectiles.some(p=>p.kind==="thorn_field" && p.age>=17));
+      const mature=(production==="r05" && (rootAge>=19 && target.bindKind==="roots" || game.projectiles.some(p=>p.kind==="thorn_field" && p.age>=17))) ||
+        (production==="r04" && (rootAge>=15 && target.bindKind==="crystal" || key==="skill2" && tick-lastImpact<=6 && lastImpact>28));
       const score=(mature?25:0)+(fullyGrown?20:0)+(active?4:0)+traveling*4+game.props.filter(p=>p.decoy).length*3+
         Math.min(rootAge,6)*(target.bindKind?.9:0)+(tick-lastImpact<=4?3:0);
       if(score>pickScore){best=frame;pickScore=score;}
@@ -87,7 +101,7 @@ const dir="deployment/duel/rig-review/evidence";
      if(!best) throw Error("No frame captured");
      times.sort((a,b)=>a-b);
      return {frames,best,events,rigDraws,hp:target.hp,peakProjectiles,mean:times.reduce((a,b)=>a+b,0)/times.length,p95:times[Math.floor(times.length*.95)]};
-    },{id,key,version,r05});
+    },{id,key,version,production});
     const {frames,best,...trace}=result;
     assert.ok(trace.rigDraws>0,id+" "+key+" uses rig");
     const name=prefix+"-"+id+"-"+key+"-"+version;

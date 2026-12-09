@@ -32,6 +32,8 @@ test("crystal bind blocks both control types, expires and grants immunity; barri
   const [a,b]=game.players;
   cast(game,"skill1",17);
   assert.equal(b.bindKind,"crystal");
+  assert.equal(b.bindArt,"prison");
+  assert.ok(b.bindArtStart>0&&b.bindArtStart<=game.tick);
   assert.ok(b.bindImmuneUntil>b.immobilizedUntil);
   const x=b.x;
   while(game.tick+1<b.immobilizedUntil){
@@ -41,6 +43,12 @@ test("crystal bind blocks both control types, expires and grants immunity; barri
   }
   cast(game,null,80);
   assert.ok(game.tick>=b.immobilizedUntil);
+  assert.equal(b.bindArt,null);
+  assert.equal(b.bindArtStart,0);
+  const ultimate=duel("qi");
+  cast(ultimate,"awaken",40);
+  assert.equal(ultimate.players[1].bindArt,"joints");
+  assert.ok(ultimate.players[1].bindArtStart>0);
   const barrier=duel("qi");
   cast(barrier,"skill2",18);
   assert.ok(barrier.players[0].shieldUntil>barrier.tick);

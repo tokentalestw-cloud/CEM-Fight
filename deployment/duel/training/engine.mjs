@@ -103,7 +103,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     aiAttackCooldown: extra.initialAttackCooldown ?? 0,
     attackRecoveryMultiplier: extra.attackRecoveryMultiplier ?? 1,
     immobilizedUntil: 0,
-    bindKind: null, bindImmuneUntil: 0, burnUntil: 0,
+    bindKind: null, bindArt: null, bindArtStart: 0, bindImmuneUntil: 0, burnUntil: 0,
     prevState: "Idle",
     state: "Idle",
     age: 0,
@@ -910,6 +910,8 @@ function applyHit(a, b, move, point, game) {
     }
     if (move.immobilize && !armor && b.hp > 0 && !b.knock && b.z <= 2) {
       b.bindKind = null;
+      b.bindArt = null;
+      b.bindArtStart=0;
       b.immobilizedUntil = game.tick + move.immobilize + stop;
       b.vx = 0; b.vy = 0;
       game.events.push({kind: "immobilized", x: b.x, y: b.y, z: 62, id: a.id, color: "#a9f6ff", power: 3});
@@ -918,6 +920,8 @@ function applyHit(a, b, move, point, game) {
       const duration=profiles[b.id].isBoss?Math.min(14,move.bind.duration):move.bind.duration;
       b.immobilizedUntil=game.tick+duration+stop;
       b.bindKind=move.bind.kind;
+      b.bindArt=a.id==="qi" && move.bind.kind==="crystal" ? moveKey==="awaken" ? "joints" : "prison" : null;
+      b.bindArtStart=b.bindArt ? game.tick : 0;
       b.bindImmuneUntil=b.immobilizedUntil+84;
       b.vx=b.vy=0;
     }
@@ -1326,7 +1330,7 @@ export class GameLoop {
 
     for (let i = 0; i < this.players.length; i++) {
       const f = this.players[i];
-      if(f.bindKind&&(f.hp<=0||f.immobilizedUntil<=this.tick))f.bindKind=null;
+      if(f.bindKind&&(f.hp<=0||f.immobilizedUntil<=this.tick)){f.bindKind=null;f.bindArt=null;f.bindArtStart=0;}
       if (f.hp <= 0 && f.state === "Defeat") {
         f.age++;
         continue;

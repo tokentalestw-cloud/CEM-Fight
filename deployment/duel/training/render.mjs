@@ -1,3 +1,4 @@
+import {preloadR04Art,r04Wall} from "./r04-production-art.mjs";
 import {preloadR05Art} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotCast,drawPilotTelegraph} from "./skill-pilot-art.mjs";
@@ -184,6 +185,7 @@ export class CameraController {
 
   preloadLineup(players, stage) {
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
+    if(players.some(f=>f.id==="qi"))preloadR04Art();
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
@@ -482,7 +484,7 @@ export class CameraController {
           (f.bindKind==="roots" || f.bindKind==="crystal")){
         ctx.save();
         ctx.translate(ix,iy-iz);
-        drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age,true);
+        drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age,true,f.bindArt,game.tick-(f.bindArtStart||game.tick));
         ctx.restore();
       }
       details.push({f, x: ix, y: iy, z: iz, clipInfo, bindJoints, castAnchor:reviewCommand?.castAnchor, drewSprite: commands.length > beforeLen});
@@ -579,19 +581,22 @@ export class CameraController {
       if (["qi","sheng"].includes(f.id) && f.shieldUntil>game.tick) {
         ctx.save();
         ctx.translate(x,y-z);
-        ctx.strokeStyle=f.id==="sheng"?"#dbe3a8ca":"#c9b6ffbc";
-        ctx.fillStyle=f.id==="sheng"?"#6776505d":"#856cd43b";
-        ctx.lineWidth=2;
-        ctx.beginPath();
-        ctx.moveTo(-45,-25);ctx.lineTo(-45,-105);ctx.lineTo(0,-133);
-        ctx.lineTo(45,-105);ctx.lineTo(45,-25);ctx.lineTo(0,-8);
-        ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+        if (f.id!=="qi" || !r04Wall(ctx,f,game.tick,effects.reducedMotion || effects.quality<=1)) {
+          ctx.strokeStyle=f.id==="sheng"?"#dbe3a8ca":"#c9b6ffbc";
+          ctx.fillStyle=f.id==="sheng"?"#6776505d":"#856cd43b";
+          ctx.lineWidth=2;
+          ctx.beginPath();
+          ctx.moveTo(-45,-25);ctx.lineTo(-45,-105);ctx.lineTo(0,-133);
+          ctx.lineTo(45,-105);ctx.lineTo(45,-25);ctx.lineTo(0,-8);
+          ctx.closePath();ctx.fill();ctx.stroke();
+        }
+        ctx.restore();
       }
       drawPilotCast(ctx,f,x,y,z,effects.reducedMotion || effects.quality<=1,castAnchor);
       if (f.hp>0 && f.immobilizedUntil > game.tick) {
         ctx.save();
         ctx.translate(x, y - z);
-        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age);
+        if(f.bindKind)drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age,false,f.bindArt,game.tick-(f.bindArtStart||game.tick));
         else {
           const ice = ctx.createLinearGradient(0, 0, 0, -128);
           ice.addColorStop(0, "#2098d6b0");

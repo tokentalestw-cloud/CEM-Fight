@@ -1,3 +1,4 @@
+import {r04Bind} from "./r04-production-art.mjs";
 import {r05Bind,r05Decoy} from "./r05-production-art.mjs";
 import {ease,skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotProjectile,pilotSprite} from "./skill-pilot-art.mjs";
@@ -83,7 +84,8 @@ export function drawPlantDecoy(ctx,p,tick) {
   ctx.restore();
 }
 
-export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0,behind=false) {
+export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0,behind=false,bindArt=null,bindAge=hitAge) {
+  if (kind==="crystal" && r04Bind(ctx,bindArt,joints,face,remaining,quiet,bindAge,behind))return;
   if (kind==="roots" && r05Bind(ctx,joints,face,remaining,quiet,behind))return;
   if (kind==="roots" || kind==="crystal") {
     ctx.save();
