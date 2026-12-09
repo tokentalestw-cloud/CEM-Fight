@@ -1,4 +1,4 @@
-import {castMotion,dragonBend,ease,skillMotion} from "./skill-motion.mjs";
+import {castMotion,dragonBend,ease,skillMotion,skillPolish} from "./skill-motion.mjs";
 
 // Visual-only sprites. None of these dimensions are used for collision.
 const atlasFrames = {
@@ -44,6 +44,21 @@ function drawDragon(ctx,age,quiet) {
     ctx.fillStyle="#fff4a0";
     ctx.globalAlpha*=.38+.48*Math.sin(age*.42)**2;
     ctx.fillRect(left+width*.854,top+height*.356+dragonBend(.854,age,false),3.2,1.9);
+    if(skillPolish){
+      // Advect the flame highlights backward from the cheek along the same
+      // bend field so the current curls with the dragon rather than the camera.
+      for(let i=0;i<5;i++){
+        const u=.82-((age*.038+i*.17)%1)*.8;
+        const heightWave=11*Math.sin(age*.23+i);
+        ctx.strokeStyle=i%2===0?"#ffd080":"#e15529";
+        ctx.lineWidth=1.2;
+        ctx.beginPath();
+        ctx.moveTo(left+width*u,top+height*.60+dragonBend(u,age,false)+heightWave);
+        ctx.quadraticCurveTo(left+width*u-8,top+height*.60+dragonBend(u,age,false)+heightWave+5,
+          left+width*u-19,top+height*.61+dragonBend(Math.max(0,u-.07),age,false)+heightWave);
+        ctx.stroke();
+      }
+    }
   }
 }
 
@@ -100,7 +115,7 @@ const castSprites={
   qi:{skill1:"crystal",skill2:"crystal",awaken:"crystal"}
 };
 
-export function drawPilotCast(ctx,f,x,y,z,quiet) {
+export function drawPilotCast(ctx,f,x,y,z,quiet,anchors) {
   const art=castSprites[f.id]?.[f.moveKey];
   if (!atlas?.naturalWidth || !art || !f.move || f.hp<=0) return;
   const {age,move,face}=f;
@@ -117,11 +132,17 @@ export function drawPilotCast(ctx,f,x,y,z,quiet) {
   const width=art==="crystal"?(f.moveKey==="awaken"?141:100):art==="decoy"?43:art==="vine"?93:art==="dragon"?112:art==="sword"?68:79;
   ctx.save();
   const recoil=motion ? prep ? -16*motion.t : recovery ? -23*motion.t : 17*motion.t : 0;
-  ctx.translate(x+forward+face*recoil,y-z-(ground?0:60));
+  const anchor=skillPolish && anchors && (art==="sword" && f.moveKey==="skill1" ? anchors.tip : anchors.grip);
+  const mount=anchor ? ground ? prep ? (1-ramp)*.6 : 0 : 1 : 0;
+  const dx=(forward+face*recoil)*(1-mount)+(anchor ? anchor[0]*mount : 0);
+  const dy=(ground?0:-60)*(1-mount)+(anchor ? anchor[1]*mount : 0);
+  ctx.translate(x+dx,y-z+dy);
   ctx.scale(face,1);
   ctx.globalAlpha=recovery ? aura*.38*(1-motion.t) : aura;
   if (motion && art==="fist") ctx.rotate(prep?-.22*motion.t:recovery?.22*motion.t:0);
-  if (art==="sword") ctx.rotate(f.moveKey==="skill1"?(prep?-.75+.3*ramp:-.16):f.moveKey==="awaken"?.7:-.42);
+  if (anchor && art==="sword" && f.moveKey==="skill1"){
+    ctx.rotate(Math.atan2(anchors.tip[1]-anchors.grip[1],face*(anchors.tip[0]-anchors.grip[0])));
+  } else if (art==="sword") ctx.rotate(f.moveKey==="skill1"?(prep?-.75+.3*ramp:-.16):f.moveKey==="awaken"?.7:-.42);
   if (active && f.id==="fu" && f.moveKey==="skill2") pilotSprite(ctx,"ember",-10,56,144,47,.35,1);
   const drawWidth=motion && art==="fist" ? width*(prep?.69+.31*ramp:recovery?1-.32*motion.t:1) : width;
   pilotSprite(ctx,art,0,0,drawWidth,art==="sword"?width*.293:ground?width*(.65+.4*ramp):width*.55,.5,ground?1:.5);
@@ -145,4 +166,26 @@ export function pilotReleaseArt(id, move, pulse) {
   if (id==="xiang") return move==="skill1" ? "sword" : "projectile";
   if (id==="qi") return move==="skill2" && pulse>0 ? "shards" : "crystal";
   return move==="awaken" ? "fissure" : "projectile";
+}
+
+const telegraphColor={fu:"#e7925b",xiang:"#99cef5",xuan:"#a0bb77",qi:"#bda0ef"};
+export function drawPilotTelegraph(ctx,f,quiet,layer) {
+  const art=castSprites[f.id]?.[f.moveKey];
+  if(!skillPolish || !skillMotion || !atlas?.naturalWidth || !art || !f.move || f.age>=f.move.start)return;
+  const {t}=castMotion(f);
+  const projectile=f.move.projectile ?? f.move.projectiles?.[0];
+  const near=projectile?Math.max(0,projectile.offset??20):f.move.box[0];
+  const far=projectile?near+Math.min(145,(projectile.radius??20)*2.5):f.move.box[1];
+  ctx.save();
+  ctx.translate(f.x,f.y);
+  ctx.scale(f.face,1);
+  ctx.globalAlpha=quiet?.42:.29+.28*t;
+  ctx.strokeStyle=telegraphColor[f.id];
+  ctx.lineWidth=1.5;
+  const lane=layer==="behind"?-7:7;
+  ctx.beginPath();
+  ctx.moveTo(near,lane*.65);ctx.lineTo(near+9,lane);
+  ctx.lineTo(near+(far-near)*(.38+.62*t),lane);
+  ctx.stroke();
+  ctx.restore();
 }

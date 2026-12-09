@@ -71,6 +71,10 @@ for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
     pilots[motionValue]=id;
     descriptions[motionValue]=`${name}｜${skills[index]} 動態試作。兩側使用相同戰鬥指令、圖集與鏡頭。`;
     byId("motion-options").append(new Option(`${name} · ${skills[index]}`,motionValue));
+    const polishValue=`polish-${id}-${key}`;
+    pilots[polishValue]=id;
+    descriptions[polishValue]=`${name}｜${skills[index]} 出手與命中。相同戰鬥指令與鏡頭，左舊右新。`;
+    byId("polish-options").append(new Option(`${name} · ${skills[index]}`,polishValue));
   }
 }
 
@@ -81,7 +85,7 @@ function selectClip(clip) {
   training.hidden=!pilots[clip];
   if(pilots[clip]){
     const id=pilots[clip];
-    training.href=clip.startsWith("motion-") ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
+    training.href=/^(motion|polish)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
   }
   position.textContent = "載入影片";
   byId("clip-description").textContent = descriptions[clip];

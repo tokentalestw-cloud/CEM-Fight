@@ -76,3 +76,26 @@ test("the upgraded fifteen moves have distinct active forms and bounded impact l
   fx.step(1);
   assert.equal(fx.rosterEffects.effects.count,0);
 });
+
+test("all twelve polished skills transfer weight without moving the planted foot anchors",async()=>{
+  const {skillGesture}=await import("../deployment/duel/training/skill-motion.mjs");
+  const {attackPose,reviewFighter,actions}=await import("../deployment/duel/rig-review/actions.mjs");
+  const {skeleton}=await import("../deployment/duel/rig-review/rig.mjs");
+  for(const id of ["fu","xiang","xuan","qi"])for(const state of ["Skill1","Skill2","Skill3"]){
+    const pilot=pilotRigs[id];
+    const clip=(pilot?.actions??actions)[state];
+    let shifted=false;
+    for(let age=0;age<clip.ticks;age++){
+      const f=pilot?pilot.fighter(state,age):reviewFighter(state,age);
+      const before=pilot?pilot.target(f,.22):{...attackPose(f),rig:skeleton};
+      const params=skillGesture(f,before.params,before.feet,before.rig);
+      const old=samplePose(0,before),pose=samplePose(0,{...before,params});
+      assert.deepEqual(pose.front.ankle,old.front.ankle);
+      assert.deepEqual(pose.back.ankle,old.back.ankle);
+      assert.ok(!old.front.reachable || pose.front.reachable);
+      assert.ok(!old.back.reachable || pose.back.reachable);
+      shifted ||= params[0]!==before.params[0] || params[1]!==before.params[1];
+    }
+    assert.ok(shifted,id+" "+state);
+  }
+});

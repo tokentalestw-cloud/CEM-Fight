@@ -1,4 +1,4 @@
-import {skillMotion} from "./skill-motion.mjs";
+import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {pilotImpactArt,pilotReleaseArt,pilotSprite} from "./skill-pilot-art.mjs";
 import {RosterEffects} from "./roster-effects.mjs";
 import {drawSliceProjectile,drawRosterImpact} from "./slice-art.mjs";
@@ -1145,8 +1145,17 @@ export class EffectManager {
         ctx.translate(r.x,r.y-r.z);
         ctx.scale(r.face,1);
         if (r.painted==="sword") ctx.rotate(r.falling ? .74-.24*t : -.72);
-        const width=(r.guarded?40:66)*(1+.18*t);
-        pilotSprite(ctx,r.painted,0,-8*t,width,r.painted==="sword"?width*.293:width*.51);
+        const held=skillPolish && skillMotion && !this.reducedMotion ? Math.max(0,(t-.16)/.84) : t;
+        const width=(r.guarded?40:66)*(1+.18*held);
+        if(skillPolish && skillMotion && !this.reducedMotion && !r.guarded && this.quality>1 && held<.58){
+          ctx.save();
+          ctx.globalAlpha*=.36*(1-held);
+          ctx.globalCompositeOperation="screen";
+          const echo=r.painted==="ember" ? "ember" : r.painted==="sword" ? "sword" : r.painted==="shards" ? "cube" : "vine";
+          pilotSprite(ctx,echo,9+19*held,-5,width*.88,width*.34);
+          ctx.restore();
+        }
+        pilotSprite(ctx,r.painted,0,-8*held,width,r.painted==="sword"?width*.293:width*.51);
         ctx.restore();
         continue;
       }

@@ -1,4 +1,4 @@
-import {skillGesture} from "../training/skill-motion.mjs";
+import {skillGesture,skillPolish,skillMotion} from "../training/skill-motion.mjs";
 import {groundContact} from "./ground-contact.mjs";
 import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
 import {atlasManifest} from "../training/atlas-manifest.mjs";
@@ -54,7 +54,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       bounds?.reset();
       frameCtx.translate(...offset);
       const target=pilot?.target(f,worldScale);
-      let pose=target?{...samplePose(0,{...target,params:skillGesture(f,target.params)}),roll:target.roll}:motion(f,worldScale);
+      let pose=target?{...samplePose(0,{...target,params:skillGesture(f,target.params,target.feet,target.rig)}),roll:target.roll}:motion(f,worldScale);
       if(pose.roll&&["Defeat","Knockdown","GetUp"].includes(f.state)){
         pose=settleGroundPose(pose);
         const contact=groundContact(pose);
@@ -68,7 +68,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
         frameCtx.translate(offset[0]-px,-source.height);
       }
       jointPose=pose;
-      jointTransform=f.bindKind==="crystal"?frameCtx.getTransform():null;
+      jointTransform=f.bindKind==="crystal" || (skillPolish && skillMotion && (f.bindKind==="roots" || f.move)) ? frameCtx.getTransform() : null;
       if(!wardrobe.draw(frameCtx,pose)&&character==="xiang")drawRig(frameCtx,source,0,{pose});
       srcRect=bounds?.rect()??null;
     }
@@ -84,14 +84,18 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     const size=worldScale*scale;
     const left=x*scale+matrix.e-f.face*px*size;
     const top=(y-z)*scale+matrix.f-py*size;
-    const bindJoints=jointTransform&&[
-      jointPose.grip,jointPose.backGrip,jointPose.elbow,jointPose.backElbow,
-      jointPose.front.knee,jointPose.back.knee,jointPose.front.ankle,jointPose.back.ankle
-    ].map(([jx,jy])=>{
+    const worldJoint=([jx,jy])=>{
       const p=jointTransform.transformPoint({x:jx,y:jy});
       return [(p.x-px)*worldScale*charScale*f.face,(p.y-py)*worldScale*charScale];
-    });
-    return {image:frame,transient:true,srcRect,bindJoints,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
+    };
+    const bindJoints=jointTransform && f.bindKind && [
+      jointPose.grip,jointPose.backGrip,jointPose.elbow,jointPose.backElbow,
+      jointPose.front.knee,jointPose.back.knee,jointPose.front.ankle,jointPose.back.ankle
+    ].map(worldJoint);
+    const castAnchor=jointTransform && f.move && {
+      grip:worldJoint(jointPose.grip), tip:worldJoint(jointPose.tip)
+    };
+    return {image:frame,transient:true,srcRect,bindJoints,castAnchor,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
       opacity,flash:0,tint:[1,1,1]};
   };
   return {sprite,renderPose,frame,base,px,py,width,height,get srcRect(){return srcRect;}};

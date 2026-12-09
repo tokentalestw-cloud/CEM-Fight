@@ -1,4 +1,5 @@
-import {drawPilotCast} from "./skill-pilot-art.mjs";
+import {skillMotion,skillPolish} from "./skill-motion.mjs";
+import {drawPilotCast,drawPilotTelegraph} from "./skill-pilot-art.mjs";
 import {drawPlantDecoy,drawSkillBind} from "./slice-art.mjs";
 import {EncounterPresentation} from "./encounter-presentation.mjs";
 import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
@@ -325,6 +326,7 @@ export class CameraController {
       this.environment.floor(ctx,game.map,bounds);
     }
     effects.drawFloor(ctx);
+    for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
 
     const order = this._renderOrder;
@@ -473,7 +475,15 @@ export class CameraController {
       } else {
         this._tips.delete(f.slot);
       }
-      details.push({f, x: ix, y: iy, z: iz, clipInfo, bindJoints:reviewCommand?.bindJoints, drewSprite: commands.length > beforeLen});
+      const bindJoints=reviewCommand?.bindJoints;
+      if(skillPolish && skillMotion && f.hp>0 && f.immobilizedUntil>game.tick &&
+          (f.bindKind==="roots" || f.bindKind==="crystal")){
+        ctx.save();
+        ctx.translate(ix,iy-iz);
+        drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age,true);
+        ctx.restore();
+      }
+      details.push({f, x: ix, y: iy, z: iz, clipInfo, bindJoints, castAnchor:reviewCommand?.castAnchor, drewSprite: commands.length > beforeLen});
     }
     ctx.restore();
 
@@ -523,7 +533,7 @@ export class CameraController {
     ctx.setTransform(matrix);
 
     for (let i = 0; i < details.length; i++) {
-      const {f, x, y, z, clipInfo, bindJoints, drewSprite} = details[i];
+      const {f, x, y, z, clipInfo, bindJoints, castAnchor, drewSprite} = details[i];
 
       // Zero-latency silhouette fallback if neither atlas nor PNG fallback has decoded yet on frame 0
       if (!drewSprite) {
@@ -575,7 +585,7 @@ export class CameraController {
         ctx.lineTo(45,-105);ctx.lineTo(45,-25);ctx.lineTo(0,-8);
         ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
       }
-      drawPilotCast(ctx,f,x,y,z,effects.reducedMotion || effects.quality<=1);
+      drawPilotCast(ctx,f,x,y,z,effects.reducedMotion || effects.quality<=1,castAnchor);
       if (f.hp>0 && f.immobilizedUntil > game.tick) {
         ctx.save();
         ctx.translate(x, y - z);

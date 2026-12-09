@@ -1,4 +1,4 @@
-import {ease,skillMotion} from "./skill-motion.mjs";
+import {ease,skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotProjectile,pilotSprite} from "./skill-pilot-art.mjs";
 
 // Original vector prototypes for the new authoritative objects.
@@ -78,11 +78,17 @@ export function drawPlantDecoy(ctx,p,tick) {
   ctx.restore();
 }
 
-export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0) {
+export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0,behind=false) {
   if (kind==="roots" || kind==="crystal") {
     ctx.save();
     const rise=kind==="roots"?Math.min(1,Math.max(.22,(47-remaining)/12)):skillMotion?.24+.76*ease((hitAge+1)/8):1;
     ctx.globalAlpha=(quiet?.58:.83)*Math.min(1,remaining/5);
+    const split=skillPolish && skillMotion;
+    if (split) {
+      ctx.beginPath();
+      ctx.rect(-70,behind?-128:-49,140,behind?79:62);
+      ctx.clip();
+    }
     if(skillMotion && kind==="roots"){
       const unwrap=ease(1-remaining/8);
       const wind=quiet?0:Math.sin(remaining*.23)*7*(1-unwrap);
@@ -93,9 +99,10 @@ export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hit
       const breakOpen=ease(1-remaining/9);
       if(breakOpen>0)pilotSprite(ctx,"shards",0,-43,72+51*breakOpen,60+37*breakOpen);
     }
-    const painted=pilotSprite(ctx,kind==="roots"?"vine":"crystal",0,2,kind==="roots"?96:100,96*rise,.5,1);
+    const torso=kind==="roots" && split && joints?.length ? (joints[2][0]+joints[3][0])*.5 : 0;
+    const painted=pilotSprite(ctx,kind==="roots"?"vine":"crystal",torso,2,kind==="roots"?96:100,96*rise,.5,1);
     ctx.restore();
-    if (painted && kind==="roots") return;
+    if (behind || (painted && kind==="roots")) return;
   }
   if(kind==="roots"){
     ctx.strokeStyle="#9cb75d";ctx.lineWidth=5;
