@@ -1,3 +1,4 @@
+import {r03Impact,r03Slash,usesR03Art} from "./r03-production-art.mjs";
 import {r04Impact,r04Release,usesR04Art} from "./r04-production-art.mjs";
 import {r05RootImpact} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
@@ -475,7 +476,7 @@ export class EffectManager {
       const painted=pilotImpactArt(ev,id);
       if (painted && this.pools.ribbons.count < (this.quality<=1?7:12)) {
         Object.assign(this.pools.ribbons.acquire(),{style:"pilotImpact",painted,x:ev.x,y:ev.y,z,
-          face,roots:id==="xuan",crystals:id==="qi",guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
+          face,roots:id==="xuan",crystals:id==="qi",steel:id==="xiang",guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
       }
       const bespoke=this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
@@ -649,7 +650,12 @@ export class EffectManager {
 
         if (players && (weight >= 2 || id === "xiang" || id === "wei" || id === "hy")) {
           const owner = players[ev.sourceSlot];
-          if (owner) this.spawnAfterimage(owner);
+          if (owner) {
+            this.spawnAfterimage(owner);
+            if(id==="xiang" && ev.move==="skill1" && this.quality>1 && usesR03Art()){
+              this.spawnAfterimage({...owner,x:owner.x-owner.face*31});
+            }
+          }
         }
         continue;
       }
@@ -1134,6 +1140,10 @@ export class EffectManager {
         const advance=r.painted==="sword" ? 54*t : 0;
         ctx.translate(r.x+r.face*advance,r.y-(ground?0:r.z*.6));
         ctx.scale(r.face,1);
+        if (r.id==="xiang" && r.painted==="sword" && r03Slash(ctx,t,this.reducedMotion || this.quality<=1)){
+          ctx.restore();
+          continue;
+        }
         if (r.painted==="sword") ctx.rotate(-.62+1.02*t);
         const width=ground?140:r.painted==="crystal"?95:105;
         if(r.id!=="qi" || !r04Release(ctx,r.painted,width,t))pilotSprite(ctx,r.painted,0,0,width,r.painted==="sword"?32:ground?47:90,.5,ground?.65:.5);
@@ -1146,6 +1156,10 @@ export class EffectManager {
         ctx.globalAlpha=(1-t)*(r.guarded?.38:this.reducedMotion?.44:.85);
         ctx.translate(r.x,r.y-r.z);
         ctx.scale(r.face,1);
+        if(r.steel && r03Impact(ctx,r.guarded?46:83,t,r.guarded,this.reducedMotion || this.quality<=1)){
+          ctx.restore();
+          continue;
+        }
         if (r.painted==="sword") ctx.rotate(r.falling ? .74-.24*t : -.72);
         const held=skillPolish && skillMotion && !this.reducedMotion ? Math.max(0,(t-.16)/.84) : t;
         const width=(r.guarded?40:66)*(1+.18*held);

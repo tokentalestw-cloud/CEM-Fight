@@ -1,3 +1,4 @@
+import {awaitingR03Blade,preloadR03Art} from "./r03-production-art.mjs";
 import {preloadR04Art,r04Wall} from "./r04-production-art.mjs";
 import {preloadR05Art} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
@@ -186,6 +187,7 @@ export class CameraController {
   preloadLineup(players, stage) {
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
     if(players.some(f=>f.id==="qi"))preloadR04Art();
+    if(players.some(f=>f.id==="xiang"))preloadR03Art();
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
@@ -330,6 +332,7 @@ export class CameraController {
       this.environment.floor(ctx,game.map,bounds);
     }
     effects.drawFloor(ctx);
+    for(const p of game.projectiles)if(awaitingR03Blade(p))effects.projectile(ctx,p);
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
 
@@ -671,7 +674,7 @@ export class CameraController {
 
     for (let i = 0; i < game.projectiles.length; i++) {
       const p = game.projectiles[i];
-      effects.projectile(ctx, p);
+      if(!awaitingR03Blade(p))effects.projectile(ctx,p);
       if (debug?.projectile) drawDebugVolume(ctx, projectileHitbox(p), "#e597ff");
     }
 

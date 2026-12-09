@@ -3,20 +3,21 @@ const {spawnSync}=require("node:child_process");
 const fs=require("node:fs");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
-const dir="deployment/duel/rig-review/evidence";
+const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
  const comparison={};
  const r05=process.argv.includes("--r05");
  const r04=process.argv.includes("--r04");
- const production=r04?"r04":r05?"r05":null;
+ const r03=process.argv.includes("--r03");
+ const production=r03?"r03":r04?"r04":r05?"r05":null;
  const prefix=production?production+"-production":"polish";
  try{
   for(const version of ["before","after"]){
    const page=await browser.newPage({viewport:{width:500,height:300}});
    const flag=production?production+"Art":"pilotPolish";
    await page.goto(base+"/health?renderer=canvas2d&pilotMotion=1&"+flag+"="+(version==="before"?0:1));
-   for(const id of (r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
+   for(const id of (r03?["xiang"]:r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
     const result=await page.evaluate(async({id,key,production,version})=>{
      const [{GameLoop},{CameraController},{EffectManager},{createRigPainter,cleanReference},{SkinManager,readSkinCatalog}]=await Promise.all(
        ["training/engine","training/render","training/vfx","rig-review/sandbox","rig-review/skins"].map(name=>import("/duel/ui/"+name+".mjs")));
@@ -32,7 +33,7 @@ const dir="deployment/duel/rig-review/evidence";
      const game=new GameLoop(id,{mode:"duel",lineup:[id,"sheng"],map:"lawn"});
      const [hero,target]=game.players;
      Object.assign(hero,{x:350,y:385,face:1});
-     Object.assign(target,{x:production==="r05"&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
+     Object.assign(target,{x:production==="r03"&&key==="skill2"?535:production==="r05"&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
      const canvas=document.createElement("canvas");
      canvas.style.cssText="width:480px;height:260px";
      document.body.append(canvas);
@@ -92,6 +93,7 @@ const dir="deployment/duel/rig-review/evidence";
       const traveling=game.projectiles.filter(p=>!p.delay).length;
       const fullyGrown=game.props.some(p=>p.decoy&&p.until-game.tick<248);
       const mature=(production==="r05" && (rootAge>=19 && target.bindKind==="roots" || game.projectiles.some(p=>p.kind==="thorn_field" && p.age>=17))) ||
+        (production==="r03" && (key==="skill2" && traveling>=3 || key==="awaken" && traveling>=5)) ||
         (production==="r04" && (rootAge>=15 && target.bindKind==="crystal" || key==="skill2" && tick-lastImpact<=6 && lastImpact>28));
       const score=(mature?25:0)+(fullyGrown?20:0)+(active?4:0)+traveling*4+game.props.filter(p=>p.decoy).length*3+
         Math.min(rootAge,6)*(target.bindKind?.9:0)+(tick-lastImpact<=4?3:0);

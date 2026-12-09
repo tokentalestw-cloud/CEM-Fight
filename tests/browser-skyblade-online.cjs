@@ -31,10 +31,22 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3198";
     await b.fill("#code",(await a.locator("#roomCode").textContent()).match(/\d{4}/)[0]);
     await b.tap("#join");
     for(const p of pages)await p.waitForFunction(()=>window.__cemEngine3?.game.sharedCore);
+    await a.locator('[data-action="skill2"]').tap();
+    for(const p of pages)await p.waitForFunction(()=>{
+      const blades=window.__cemEngine3.game.projectiles.filter(p=>p.kind==="floating_blade");
+      return blades.map(p=>p.visualLane).sort((a,b)=>a-b).join(",")==="-1,0,1";
+    });
+    await a.waitForFunction(()=>window.__cemEngine3.game.projectiles.length===0 &&
+      !window.__cemEngine3.game.players[0].moveKey);
     await a.locator('[data-action="awaken"]').tap();
     for(const p of pages)await p.waitForFunction(()=>{
       const blades=window.__cemEngine3.game.projectiles.filter(p=>p.kind?.startsWith("skyblade"));
-      return blades.length===24&&blades.every(p=>p.vx>0&&p.vz<0)&&blades.some(p=>p.delay>0);
+      const waves=blades.reduce((counts,p)=>{
+        if(Number.isInteger(p.visualWave))counts[p.visualWave]++;
+        return counts;
+      },[0,0,0,0]);
+      return blades.length===24&&blades.every(p=>p.vx>0&&p.vz<0)&&blades.some(p=>p.delay>0)&&
+        waves.join(",")==="7,7,7,3";
     });
     await b.evaluate(()=>window.testSocket.close());
     await b.waitForFunction(()=>window.testRejoined===true&&window.__cemEngine3?.game.sharedCore&&

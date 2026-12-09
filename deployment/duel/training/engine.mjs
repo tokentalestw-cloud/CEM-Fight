@@ -1525,10 +1525,10 @@ export class GameLoop {
             depth: spec.depth ?? 56,
             radius: spec.radius,
             vx: origin.face * spec.speed,
-            ...(spec.fall?{vz:-spec.fall,delay:spec.delay,face:origin.face,
+            ...(spec.fall?{vz:-spec.fall,delay:spec.delay,face:origin.face,visualWave:spec.group??0,
               targets:waveContacts[spec.group??0]??=new Set()}:{}),
             life: spec.life,
-            ...(spec.kind==="floating_blade"?{targets:waveContacts[0]??=new Set()}:{}),
+            ...(spec.kind==="floating_blade"?{targets:waveContacts[0]??=new Set(),visualLane:sIdx-1}:{}),
             ...(["thorn_field","fire_dragon"].includes(spec.kind)?{targets:new Set()}:{}),
             move: {...move, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
           });

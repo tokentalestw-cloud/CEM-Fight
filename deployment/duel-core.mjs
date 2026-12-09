@@ -26,7 +26,7 @@ for await(const line of createInterface({input:process.stdin})){
     const events=room.paused||game.result!==null ? [] : game.step(input(room.inputs[0]),input(room.inputs[1]));
     response[room.key]={
       tick:game.tick, fighters:game.players.map(fighterPacket), events, props:game.props,
-      projectiles:game.projectiles.map(p=>({x:p.x,y:p.y,z:p.z,vx:p.vx,vz:p.vz??0,delay:p.delay??0,kind:p.kind,color:p.color,age:p.age,radius:p.radius,depth:p.depth})),
+      projectiles:game.projectiles.map(p=>({x:p.x,y:p.y,z:p.z,vx:p.vx,vz:p.vz??0,delay:p.delay??0,visualWave:p.visualWave,visualLane:p.visualLane,kind:p.kind,color:p.color,age:p.age,radius:p.radius,depth:p.depth})),
       winner:game.result ?? (room.expired ? (game.players[0].hp===game.players[1].hp?-1:
         game.players[0].hp>game.players[1].hp?0:1) : null)
     };
