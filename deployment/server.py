@@ -3,6 +3,7 @@ Server owns movement, 3D knockback physics, diverse enemy AI, projectiles and ma
 """
 import asyncio
 import json
+import logging
 import math
 import os
 import secrets
@@ -16,6 +17,8 @@ PROFILES = {p["id"]: p for p in json.loads((PROJECT / "data/characters.json").re
 ROOMS = {}
 ROOM_CODE_DIGITS = 4
 STEP = 1 / 60
+CORE_RESPONSE_TIMEOUT = 12
+logger = logging.getLogger(__name__)
 RECONNECT_GRACE_SECONDS = 2.5
 
 COSMETIC_CATALOGS = {
@@ -727,7 +730,7 @@ async def simulate(app, worker=None):
         if worker:
             worker.stdin.write((json.dumps([core_request(room,start) for room in rooms])+"\n").encode())
             await worker.stdin.drain()
-            line = await asyncio.wait_for(worker.stdout.readline(), 1.0)
+            line = await asyncio.wait_for(worker.stdout.readline(), CORE_RESPONSE_TIMEOUT)
             if not line:
                 raise RuntimeError("shared duel core stopped")
             packet = json.loads(line)
@@ -746,11 +749,30 @@ async def simulate(app, worker=None):
 async def engine(app):
     worker = None
     if os.environ.get("CEM_DUEL_CORE") == "shared":
-        worker = await asyncio.create_subprocess_exec(
-            "node", str(PROJECT / "deployment/duel-core.mjs"),
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=1024*1024)
+        try:
+            worker = await asyncio.create_subprocess_exec(
+                "node", str(PROJECT / "deployment/duel-core.mjs"),
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                limit=1024*1024)
+            # Wait for the worker to parse its modules before we accept rooms.
+            worker.stdin.write(b"[]\n")
+            await worker.stdin.drain()
+            reply = await asyncio.wait_for(worker.stdout.readline(), CORE_RESPONSE_TIMEOUT)
+            if json.loads(reply) != {}:
+                raise RuntimeError("Unexpected shared duel core startup reply")
+        except (OSError, ValueError, RuntimeError, asyncio.TimeoutError):
+            logger.exception("Shared duel worker unavailable at startup; starting legacy duel service")
+            if worker and worker.returncode is None:
+                worker.terminate()
+                await worker.wait()
+            worker = None
+    app["shared_core_enabled"] = worker is not None
     task = asyncio.create_task(simulate(app, worker))
     app["combat_task"] = task
+    def log_failure(done):
+        if not done.cancelled() and (error := done.exception()) is not None:
+            logger.error("Duel combat loop stopped", exc_info=error)
+    task.add_done_callback(log_failure)
     yield
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
@@ -882,7 +904,7 @@ async def socket_handler(request):
                     player.core_heavy = data.get("heavy") is True
                     if data.get("heavyTap") is True:
                         player.core_pressed.add("heavy")
-                    if data.get("attackTap") is True or (os.getenv("CEM_DUEL_CORE") != "shared" and data.get("heavyTap") is True):
+                    if data.get("attackTap") is True or (not request.app["shared_core_enabled"] and data.get("heavyTap") is True):
                         player.attack_tap_until = now + .16
                         player.core_pressed.add("attack")
                     if data.get("dash") is True:
