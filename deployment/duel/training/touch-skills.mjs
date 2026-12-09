@@ -24,19 +24,21 @@ export function createTouchSkillDisplay(root) {
       const index = ultimate ? 2 : key==="skill1" ? 0 : 1;
       const move = profile.moves[key], seconds = Math.max(0,cooldown[key] || 0)/ticksPerSecond;
       const ready = seconds===0 && energy >= move.cost;
-      const text = seconds > 0 ? seconds.toFixed(1) : ultimate && !ready ? "能量不足" : "";
+      const text = seconds > 0 ? seconds.toFixed(1) : !ready ? "能量不足" : ultimate ? "就緒" : "";
       if (element.dataset.inputAction !== key) element.dataset.inputAction=key;
       element.classList.toggle("cooling",seconds > 0);
       element.classList.toggle("unavailable",energy < move.cost);
       if (ultimate) element.classList.toggle("ultimate-ready",ready);
       write(label,ultimate ? "大絕" : profile.labels[index]);
       write(icon,ultimate ? "✦" : glyphs[move.tag]?.[index] ?? "➤");
-      if (time.textContent !== text) {
+      if (time.textContent !== text || time.dataset.skill !== key) {
+        time.dataset.skill = key;
         time.textContent=text;
         element.style.setProperty("--cooldown",Math.min(100,seconds*6000/(move.cooldown || 180))+"%");
       }
       const name = ultimate ? `大絕 · ${profile.labels[index]}` : profile.labels[index];
-      if (element.getAttribute("aria-label") !== name) element.setAttribute("aria-label",name);
+      const accessible = text ? `${name}，${seconds > 0 ? text+" 秒冷卻" : text}` : name;
+      if (element.getAttribute("aria-label") !== accessible) element.setAttribute("aria-label",accessible);
     }
   };
 }

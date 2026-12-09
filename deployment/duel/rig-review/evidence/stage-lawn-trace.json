@@ -1,0 +1,92 @@
+{
+  "before": {
+    "id": "xiang",
+    "trace": [
+      [
+        36,
+        "slash",
+        "Attack1",
+        null
+      ],
+      [
+        36,
+        "hit",
+        "Attack1",
+        9
+      ],
+      [
+        61,
+        "skill-prep",
+        "skill1",
+        null
+      ],
+      [
+        69,
+        "slash",
+        "skill1",
+        null
+      ],
+      [
+        69,
+        "hit",
+        "skill1",
+        24
+      ],
+      [
+        105,
+        "skill-prep",
+        "skill2",
+        null
+      ]
+    ],
+    "hp": 427,
+    "maxEffects": 24,
+    "meanCpuMs": 5.211320754716103,
+    "p95CpuMs": 6.399999999965075
+  },
+  "after": {
+    "id": "xiang",
+    "trace": [
+      [
+        36,
+        "slash",
+        "Attack1",
+        null
+      ],
+      [
+        36,
+        "hit",
+        "Attack1",
+        9
+      ],
+      [
+        61,
+        "skill-prep",
+        "skill1",
+        null
+      ],
+      [
+        69,
+        "slash",
+        "skill1",
+        null
+      ],
+      [
+        69,
+        "hit",
+        "skill1",
+        24
+      ],
+      [
+        105,
+        "skill-prep",
+        "skill2",
+        null
+      ]
+    ],
+    "hp": 427,
+    "maxEffects": 24,
+    "meanCpuMs": 4.800000000007029,
+    "p95CpuMs": 7.2000000000116415
+  }
+}

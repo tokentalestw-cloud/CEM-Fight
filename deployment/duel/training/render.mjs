@@ -1,3 +1,4 @@
+import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
 import {observeControlVisibility} from "./control-visibility.mjs";
 // Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
@@ -69,6 +70,7 @@ export class CameraController {
     this.viewport = {width: canvas.clientWidth || 960, height: canvas.clientHeight || 500};
     this.damageBars = new Map();
     this.stageLight = new StageLight();
+    this.environment = new StageAtmosphere();
     this.x = 480;
     this.y = 297;
     this.zoom = 1;
@@ -92,6 +94,7 @@ export class CameraController {
     canvas.after(this.gpuCanvas, this.overlay);
 
     const params=new URLSearchParams(location.search);
+    this.stagePresentation=params.get("stagePresentation")!=="off";
     const renderer=params.get("renderer");
     if(params.get("staticBackground")==="1"){
       this.staticBackground=document.createElement("canvas");
@@ -283,7 +286,9 @@ export class CameraController {
 
     // Stage background
     const back = this.background(game.map);
-    if (!drawChapter2StageBack(ctx, game.map, back, w, h, this.x, game.tick, this.quality, game)) {
+    const reduceStage = this.stagePresentation && effects.reducedMotion;
+    const ambientTick = reduceStage ? 0 : game.tick;
+    if (!drawChapter2StageBack(ctx, game.map, back, w, h, this.x, ambientTick, this.quality, game)) {
       if (back?.complete && back.naturalWidth) {
         const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
         const fitted=[(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,
@@ -305,9 +310,11 @@ export class CameraController {
       }else this.staticBackgroundImage=null;
     }else this.staticBackgroundImage=null;
 
+    const decorated = this.stagePresentation && this.environment.back(ctx, game.map, w, h, this.x, ambientTick, effects.quality, reduceStage);
     const matrix = ctx.getTransform();
     effects.drawCinematicBackdrop(ctx,w,h,matrix);
-    this.stageLight.ambient(ctx, game.tick, this.quality);
+    this.stageLight.ambient(ctx, ambientTick, decorated ? 1 : this.quality);
+    if (decorated) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, effects.quality, game);
     effects.drawFloor(ctx);
     drawChapter2Telegraphs(ctx, game, game.tick);
 
@@ -626,20 +633,21 @@ export class CameraController {
     effects.draw(ctx, delta);
     ctx.restore();
 
-    drawChapter2StageForeground(ctx, game.map, w, h, game.tick, this.quality, game);
+    if (!decorated) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
+    if (decorated) this.environment.foreground(ctx, game.map, w, h);
     effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay
     ctx.save();
     ctx.scale(w / 960, w / 960);
-    this._drawHud(ctx, game, delta);
+    this._drawHud(ctx, game, delta, reduceStage);
     if (debug) {
       this._drawDebugOverlay(ctx, game, details[0]?.clipInfo, effects, accelerated);
     }
     ctx.restore();
   }
 
-  _drawHud(ctx, game, delta) {
+  _drawHud(ctx, game, delta, reduceStage) {
     const [a] = game.players;
     const time = (game.tick / 60) | 0;
 
@@ -688,7 +696,9 @@ export class CameraController {
         ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 23, 2, 18);
         ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 23, 2, 18);
 
-        if (game.bossIntroTicks > 0) {
+        if (this.stagePresentation && game.bossIntroTicks > 0) {
+          drawBossEntrance(ctx, CH2_BOSS_ZEPHYR_X.name, game.bossIntroTicks, CH2_BOSS_ZEPHYR_X.introTicks, reduceStage);
+        } else if (game.bossIntroTicks > 0) {
           ctx.fillStyle = "rgba(8, 6, 18, 0.76)";
           ctx.fillRect(140, 148, 680, 94);
           ctx.strokeStyle = "#f2c96b";
