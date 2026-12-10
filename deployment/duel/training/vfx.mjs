@@ -1148,7 +1148,7 @@ export class EffectManager {
     ctx.restore();
   }
 
-  drawCinematicBackdrop(ctx,w,h,matrix) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix);}
+  drawCinematicBackdrop(ctx,w,h,matrix) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix,this.stageMaterials);}
   drawCinematicTitle(ctx,w,h) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicTitle(ctx,w,h,this.cinematic);}
 
   draw(ctx,delta,players=null) {

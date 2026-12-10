@@ -1,19 +1,37 @@
-// The pilot is a presentation-only choice. Lighting directions are screen-relative.
+// Screen-space key direction: -1 lights from the left, 1 from the right.
+const preset = (light, shade, dust, panel, key, backdrop = null, enemies = {}) =>
+  Object.freeze({
+    light, shade, dust, dustCore: light, panel: panel + "ee", trim: light,
+    key, backdrop, enemies: Object.freeze(enemies)
+  });
+
+const chapter2Enemies = (...names) => Object.fromEntries(names.map(name =>
+  ["chapter2/enemies/" + name + ".webp", "chapter2/enemies/harmony-" + name.replaceAll("_","-") + ".webp"]
+));
+const campus = Object.freeze({
+  "enemy-campus-dog.webp":"harmony-campus-dog.webp",
+  "enemy-squirrel.png":"harmony-campus-squirrel.webp"
+});
+
 export const harmonyStages = Object.freeze({
-  ch2_stage01: Object.freeze({
-    backdrop: "chapter2/backgrounds/stage01/harmony.webp",
-    light: "#dfc397",
-    shade: "#252d29",
-    dust: "#bdb097",
-    dustCore: "#e7d9bd",
-    panel: "#192520ee",
-    trim: "#c8b681",
-    enemies: Object.freeze({
-      ch2_bamboo_imp: "chapter2/enemies/harmony-bamboo-imp.webp",
-      ch2_stone_guardian: "chapter2/enemies/harmony-stone-guardian.webp",
-      ch2_wind_sprite: "chapter2/enemies/harmony-wind-sprite.webp"
-    })
-  })
+  lawn: preset("#e5cfa0","#303929","#b7ac90","#222921",-1,null,campus),
+  cafeteria: preset("#e2ac75","#423128","#a99d8e","#2e2320",1,null,campus),
+  library: preset("#afd4d5","#263843","#999f9e","#21303b",1,"harmony-library.webp",campus),
+  plum: preset("#e3b8ae","#483742","#bba39b","#312731",-1,"harmony-plum.webp",campus),
+  materials: preset("#acd1d1","#283740","#8d9eaa","#222e37",1,null,campus),
+  delta: preset("#ebc596","#453728","#b4a18b","#2f2724",-1),
+  ch2_stage01: preset("#dfc397","#252d29","#bdb097","#192520",-1,
+    "chapter2/backgrounds/stage01/harmony.webp",chapter2Enemies("bamboo_imp","stone_guardian","wind_sprite")),
+  ch2_stage02: preset("#bfdae1","#33414c","#aab8b3","#24343e",1,"chapter2/backgrounds/stage02/harmony.webp",
+    chapter2Enemies("mudskipper","fiddler_crab","kite_phantom")),
+  ch2_stage03: preset("#e9bc86","#51362c","#b59e89","#322921",-1,"chapter2/backgrounds/stage03/harmony.webp",
+    chapter2Enemies("meatball_mimic","noodle_yokai","persimmon_sprite","tea_sorcerer")),
+  ch2_stage04: preset("#b6cfaa","#263e3d","#8d9e86","#213333",-1,"chapter2/backgrounds/stage04/harmony.webp",
+    chapter2Enemies("leopard_cat_assassin","rainbow_barbet","ancient_tree_spirit","tung_fairy")),
+  ch2_stage05: preset("#abd5d9","#293c42","#82979c","#222f3a",1,
+    "chapter2/backgrounds/stage05/harmony.webp",chapter2Enemies("wafer_sentinel","patrol_drone","cleanroom_android","glass_chimera")),
+  ch2_stage06: preset("#cabcdf","#3b344c","#a29ab2","#292536",-1,
+    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/harmony-zephyr.webp"})
 });
 
 export function stageHarmony(stage, enabled) {

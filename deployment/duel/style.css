@@ -427,7 +427,7 @@ body[class] #touch .actions button.ultimate-attack.ultimate-ready::after{margin-
 #retry-stage{background:#7a3e18;border-color:#ffc478;color:#fff}
 /* Ancient Gate visual pilot. Keep the combat controls and cooldown fills intact. */
 .visual-harmony #touch button:not(.held):not(.cooling){
-  border-color:#c8b681b8;
+  border-color:var(--stage-trim,#c8b681);
 }
 .visual-harmony #touch #stick{
   background:#192520ba;
@@ -436,7 +436,7 @@ body[class] #touch .actions button.ultimate-attack.ultimate-ready::after{margin-
   background:#e8d8adcf;
 }
 .fight #room.visual-harmony > .row{
-  background:#192520f2;border-color:#a5966b;-webkit-backdrop-filter:none;backdrop-filter:none;
+  background:var(--stage-panel,#192520f2);border-color:var(--stage-trim,#a5966b);-webkit-backdrop-filter:none;backdrop-filter:none;
 }
 .fight:has(#room.visual-harmony:not([hidden])) #status{
   top:calc(max(6px,env(safe-area-inset-top)) + 74px);

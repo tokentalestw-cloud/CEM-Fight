@@ -6,19 +6,21 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 const base = process.env.CEM_TEST_URL || "http://localhost:3000";
 const output = process.env.CEM_EVIDENCE_DIR || "/tmp/cem-visual-harmony";
-const heroes = ["fu", "xiang", "xuan"];
+const rollout = process.argv.includes("--rollout");
+const heroes = rollout ? ["fu","sheng","xiang","qi","xuan","chi","min","wei","yun"] : ["fu","xiang","xuan"];
 const moves = ["skill1", "skill2", "awaken"];
 
 async function mobilePilot(browser) {
-  for(const [width,height] of [[844,390],[667,375]]){
+  for(const [width,height,chapter,stage] of [[844,390,2,5],[667,375,1,0],[812,375,2,1]]){
     const page = await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2});
     try{
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(base+"/solo/?chapter=2&visualHarmony=1&renderer=canvas2d");
+      await page.goto(base+`/solo/?chapter=${chapter}&stage=${stage}&betaDebug=1&visualHarmony=1&renderer=canvas2d`);
       await page.selectOption("#fighter","xiang");
       await page.tap("#create");
       await page.waitForFunction(()=>window.__cemEngine3?.camera.harmony && document.querySelector(".visual-harmony #touch"));
+      if (chapter===2 && stage===5) await page.tap("#skip-intro");
       const skill=page.locator('[data-action="skill1"]');
       const health=await page.evaluate(()=>window.__cemEngine3.game.players[0].hp);
       await skill.tap();
@@ -32,35 +34,57 @@ async function mobilePilot(browser) {
 }
 
 async function sample(page, options) {
-  return page.evaluate(async ({hero, chapter, stage, wave, move, pilot, shots}) => {
+  return page.evaluate(async ({hero, chapter, stage, wave, move, pilot, shots, skin, tour, phase}) => {
     const [{ GameLoop }, { CameraController }, { EffectManager }] = await Promise.all(
       ["engine", "render", "vfx"].map(name => import("/duel/ui/training/" + name + ".mjs"))
     );
-    const game = new GameLoop(hero, {mode:"solo",chapter,stageIndex:stage});
+    const game = new GameLoop(hero, {mode:"solo",chapter,stageIndex:stage,debugBossPhase:phase});
     if ((chapter===1 && stage>0) || wave) game._spawnSoloStage(stage,wave);
+    if (phase && chapter===1) {
+      game.players[1].hp = Math.floor(game.players[1].maxHp*.19);
+      game.step();
+    }
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "width:844px;height:390px";
     document.body.append(canvas);
     const camera = new CameraController(canvas);
-    camera.setQuality(1);
+    camera.setQuality(move?1.5:1);
     camera.resize();
     await camera.preloadLineup(game.players,game.map);
     const effects = new EffectManager();
     effects.shakeEnabled = false;
+    if (skin) {
+      const [{SkinManager,readSkinCatalog},{cleanReference,createRigPainter}] = await Promise.all(
+        ["skins","sandbox"].map(name=>import("/duel/ui/rig-review/"+name+".mjs"))
+      );
+      const catalog = await readSkinCatalog(hero);
+      const image=new Image();
+      image.src="/duel/art/"+hero+"_action.png";
+      await image.decode();
+      const wardrobe=new SkinManager({approved:cleanReference(image),character:hero});
+      if (!await wardrobe.select({skin,weapon:catalog.weapon[0],accessory:catalog.accessory[0]})) throw new Error("Skin could not load "+skin);
+      const rig=createRigPainter(wardrobe.approved,wardrobe,{character:hero,network:true});
+      camera.reviewSprite=(f,...args)=>f.slot===0?rig.sprite(f,...args):null;
+    }
+    const rewind=hero==="min" && move==="skill2";
     if (move) {
       Object.assign(game.players[0], {x:340,y:373,face:1});
-      Object.assign(game.players[1], {x:500,y:373,face:-1});
+      Object.assign(game.players[1], {x:rewind?690:500,y:373,face:-1});
     }
     for(let i=0;i<12;i++) camera.draw(game,[],1,1/30,null,effects);
     if (Boolean(camera.harmony) !== pilot) throw new Error("Incorrect visual mode or missing backdrop");
-    if (pilot && game.players.slice(1).some(f =>
-      !camera.fighterAnimation(f).enemyImage.src.includes("/harmony-"))) throw new Error("Missing painted enemy");
+    if (pilot && game.players.some(f => {
+      const replacement=camera.harmony.enemies[f.enemyArt];
+      return replacement && !camera.fighterAnimation(f).enemyImage?.src.endsWith(replacement);
+    })) throw new Error("Missing painted enemy");
     const out = Object.assign(document.createElement("canvas"),{width:844,height:390});
     const ctx = out.getContext("2d");
     const frames = [], trace = [], participants = game.players.map(f=>f.id);
-    const ticks = move ? 126 : 1;
+    const ticks = move ? 126 : tour ? 72 : 1;
     for(let i=0;i<ticks;i++){
-      const events=move ? game.step({x:0,y:0,held:{},pressed:new Set(i===7?[move]:[])}) : [];
+      const command = tour && i===12 ? "jump" : i===(rewind?48:7) ? move : null;
+      const x = rewind && i<30 ? -1 : tour && i<32 ? 1 : 0;
+      const events=(move || tour) ? game.step({x,y:0,held:{},pressed:new Set(command?[command]:[])}) : [];
       trace.push(...events.map(({kind,move,amount,sourceSlot,targetSlot})=>[i,kind,move,amount,sourceSlot,targetSlot]));
       effects.add(events,game.players);
       if (i % 2) continue;
@@ -98,29 +122,64 @@ function writeClip(frames,name) {
       return page;
     }));
     const [old,updated]=pages;
-    if (process.argv.includes("--audit")) {
+    const only=process.argv.find(arg=>arg.startsWith("--only="))?.split("=")[1];
+    if ((process.argv.includes("--audit") || rollout) && !only && !process.argv.includes("--clips-only")) {
+      const tourBefore=[],tourAfter=[];
       const waves=await old.evaluate(async()=>{
         const {CH2_STAGES}=await import("/duel/ui/training/chapter2-data.mjs");
         return CH2_STAGES.map(stage=>stage.waves?.length || 1);
       });
       for(const chapter of [1,2])for(let stage=0;stage<6;stage++){
         for(let wave=0;wave<(chapter===2?waves[stage]:1);wave++){
-          const result=await sample(old,{hero:"xiang",chapter,stage,wave,pilot:false,shots:true});
+          const tour=rollout && wave===0;
+          const options={hero:"xiang",chapter,stage,wave,tour,shots:true};
+          const result=await sample(old,{...options,pilot:false});
           const name=wave ? `audit-${chapter}-${stage+1}-wave${wave+1}` : `audit-${chapter}-${stage+1}`;
-          fs.writeFileSync(path.join(output,name+".jpg"),Buffer.from(result.frames[0],"base64"));
+          fs.writeFileSync(path.join(output,name+"-before.jpg"),Buffer.from(result.frames[0],"base64"));
+          if (rollout) {
+            const candidate=await sample(updated,{...options,pilot:true});
+            assert.deepEqual(candidate.hp,result.hp);
+            assert.deepEqual(candidate.trace,result.trace);
+            if(tour){tourBefore.push(...result.frames);tourAfter.push(...candidate.frames);}
+            fs.writeFileSync(path.join(output,name+"-after.jpg"),Buffer.from(candidate.frames[0],"base64"));
+          }
+        }
+      }
+      if(rollout){
+        writeClip(tourBefore,"stage-tour-before");
+        writeClip(tourAfter,"stage-tour-after");
+        for(const chapter of [1,2])for(const [pilot,page] of [[false,old],[true,updated]]){
+          const shot=await sample(page,{hero:"xiang",chapter,stage:5,wave:0,pilot,phase:3,shots:true});
+          if(chapter===1)assert.ok(shot.participants.includes("george") && shot.participants.includes("tr"));
+          fs.writeFileSync(path.join(output,`boss-${chapter}-phase3-${pilot?"after":"before"}.jpg`),Buffer.from(shot.frames[0],"base64"));
         }
       }
     }
     const report = {};
-    for(const hero of heroes){
+    for(const [index,hero] of heroes.entries()){
+      if(only && only!==hero)continue;
+      if(rollout){
+        const skinIds=await updated.evaluate(async id=>{
+          const {readSkinCatalog}=await import("/duel/ui/rig-review/skins.mjs");
+          return (await readSkinCatalog(id)).skin;
+        },hero);
+        for(const [n,skin] of skinIds.entries()){
+          const opts={hero,chapter:2,stage:index%5,wave:0,skin,shots:true};
+          for(const [version,page] of [[false,old],[true,updated]]){
+            const sampleResult=await sample(page,{...opts,pilot:version});
+            fs.writeFileSync(path.join(output,`skin-${hero}-${n}-${version?"after":"before"}.jpg`),
+              Buffer.from(sampleResult.frames[0],"base64"));
+          }
+        }
+      }
       const before = [], after = [];
       for(const move of moves){
-        const opts={hero,chapter:2,stage:0,wave:2,move,shots:true};
+        const opts={hero,chapter:2,stage:rollout?index%5:0,wave:rollout?0:2,move,shots:true};
         const a=await sample(old,{...opts,pilot:false});
         const b=await sample(updated,{...opts,pilot:true});
         assert.deepEqual(a.trace,b.trace);
         assert.deepEqual(a.hp,b.hp);
-        const moment=b.trace.find(([tick,kind,key])=>tick>7 && key===move && (kind==="hit" || kind==="slash"));
+        const moment=b.trace.find(([tick,kind,key])=>tick>7 && key===move && (kind==="hit" || kind==="slash" || kind==="support"));
         assert.ok(moment,`${hero} ${move} did not emit an active event`);
         const picked=Math.min(b.frames.length-1,Math.floor(moment[0]/2)+2);
         fs.writeFileSync(path.join(output,`${hero}-${move}-before.jpg`),Buffer.from(a.frames[picked],"base64"));
@@ -132,6 +191,6 @@ function writeClip(frames,name) {
       writeClip(after,hero+"-after");
     }
     fs.writeFileSync(path.join(output,"parity.json"),JSON.stringify(report,null,2)+"\n");
-    console.log("PASS nine pilot comparisons with identical event traces and end HP");
+    console.log(`PASS ${Object.keys(report).length} comparisons with identical event traces and end HP`);
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

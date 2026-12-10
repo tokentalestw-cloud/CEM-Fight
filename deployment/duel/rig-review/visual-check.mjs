@@ -65,6 +65,13 @@ const pilotLabels = {
   qi:["阿棋","晶牢","晶壁","鎖晶"]
 };
 const pilotStages = new Set();
+const rolloutClips = { "harmony-rollout-stage-tour":"兩章十二關巡覽" };
+for (const [id,[name]] of Object.entries(pilotLabels)) rolloutClips["harmony-rollout-"+id]=name;
+for (const [key,name] of Object.entries(rolloutClips)) {
+  pilotStages.add(key);
+  byId("harmony-rollout-options").append(new Option(name,key));
+  descriptions[key] = name + "｜同一組遊戲輸入、相同相機位置，右側是舞台光影與素材整合版。";
+}
 for (const id of ["fu","xiang","xuan"]) {
   const [name] = pilotLabels[id];
   const key = "harmony-" + id;

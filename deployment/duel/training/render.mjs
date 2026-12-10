@@ -163,7 +163,7 @@ export class CameraController {
   }
 
   fighterAnimation(fighter) {
-    const path = this.harmony?.enemies[fighter.id];
+    const path = this.harmony?.enemies[fighter.enemyArt];
     if (path && fighter.enemyArt) {
       const painted = this.animation(fighter.id, path);
       if (painted.enemyImage.complete && painted.enemyImage.naturalWidth) return painted;
@@ -212,11 +212,12 @@ export class CameraController {
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     const harmony = stageHarmony(stage, this.visualHarmony);
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
-    if (harmony) {
+    if (harmony?.backdrop) {
       lineup.push((this.maps[harmony.backdrop] ??= sprite(harmony.backdrop)).decode().catch(()=>{}));
-      for (const [id, path] of Object.entries(harmony.enemies)) {
-        lineup.push(this.animation(id, path).preload());
-      }
+    }
+    for (const fighter of players) {
+      const path = harmony?.enemies[fighter.enemyArt];
+      if (path) lineup.push(this.animation(fighter.id, path).preload());
     }
     return Promise.all(lineup);
   }
@@ -325,17 +326,24 @@ export class CameraController {
     // Stage background
     const back = this.background(game.map);
     const harmony = stageHarmony(game.map, this.visualHarmony);
-    const harmonyImage = harmony && (this.maps[harmony.backdrop] ??= sprite(harmony.backdrop));
-    const painted = Boolean(harmonyImage?.complete && harmonyImage.naturalWidth);
+    const replacement = harmony?.backdrop && (this.maps[harmony.backdrop] ??= sprite(harmony.backdrop));
+    const harmonyImage = replacement?.complete && replacement.naturalWidth ? replacement : back;
+    const painted = Boolean(harmony && harmonyImage?.complete && harmonyImage.naturalWidth);
     if (this.harmony !== (painted ? harmony : null)) {
       this.harmony = painted ? harmony : null;
-      this.canvas.parentElement?.classList.toggle("visual-harmony", painted);
+      const arena = this.canvas.parentElement;
+      arena?.classList.toggle("visual-harmony", painted);
+      if (painted) {
+        arena?.style.setProperty("--stage-panel", harmony.panel);
+        arena?.style.setProperty("--stage-trim", harmony.trim);
+      }
     }
     effects.stageMaterials = this.harmony;
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
-    if (painted) {
-      drawHarmonyBackdrop(ctx, harmonyImage, w, h, this.x);
+    if (painted && replacement === harmonyImage) {
+      const backdropCamera = reduceStage ? 480 : this.x;
+      drawHarmonyBackdrop(ctx, harmonyImage, w, h, backdropCamera);
       this.staticBackgroundImage = null;
     } else if (!drawChapter2StageBack(ctx, game.map, back, w, h, this.x, ambientTick, this.quality, game)) {
       if (back?.complete && back.naturalWidth) {
@@ -423,7 +431,11 @@ export class CameraController {
       const f = order[i];
       if (f.slot === undefined) {
         if (f.hp > 0) {
-          if(f.decoy){this.stageLight.contact(ctx,f.x,f.y,0);drawPlantDecoy(ctx,f,game.tick);}
+          if(f.decoy){
+            if (painted) this.stageLight.paintedContact(ctx,f.x,f.y,0,.65,harmony,false);
+            else this.stageLight.contact(ctx,f.x,f.y,0);
+            drawPlantDecoy(ctx,f,game.tick);
+          }
           else this.stageLight.prop(ctx,f);
         }
         continue;
@@ -773,7 +785,7 @@ export class CameraController {
         const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
         const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
         const bx = 180, by = 74, bw = 600, bh = 48;
-        ctx.fillStyle = "rgba(12, 8, 24, 0.88)";
+        ctx.fillStyle = this.harmony?.panel ?? "rgba(12, 8, 24, 0.88)";
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = game.bossPhase === 3 ? "#ff5c93" : game.bossPhase === 2 ? "#66f2ff" : "#e6c367";
         ctx.lineWidth = 2;

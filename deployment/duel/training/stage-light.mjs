@@ -19,6 +19,7 @@ export class StageLight {
     paint("#182b3b",[[43,18],[49,14],[49,44],[43,47]]);
     paint("#7ac6d5",[[17,24],[35,24],[34,27],[18,27]]);
     paint("#a98950",[[10,35],[14,35],[17,44],[13,44]]);
+    this.skillStamps = new Map();
     this.shadow=document.createElement("canvas");
     this.shadow.width=128;this.shadow.height=40;
     glow(this.shadow.getContext("2d"),64,20,63,19,"#02060cda");
@@ -62,14 +63,12 @@ export class StageLight {
     const span = (88+42*rise)*foot;
     ctx.save();
     ctx.globalAlpha = .77-.46*rise;
-    // The upper-left key throws a soft shadow toward the lower right.
-    ctx.drawImage(this.castShadow,x-span*.36+15*rise,y-10*foot+7*rise,span,28*foot);
+    const shadowShift = -materials.key*(span*.14 + 15*rise);
+    ctx.drawImage(this.castShadow,x-span*.5+shadowShift,y-10*foot+7*rise,span,28*foot);
     ctx.globalAlpha = .61*(1-rise);
     ctx.drawImage(this.shadow,x-30*foot,y-7*foot,60*foot,14*foot);
-    if(local) {
-      ctx.globalAlpha = .42-.23*rise;
-      ctx.drawImage(this.bounce,x-25*foot,y+3,50*foot,12*foot);
-    }
+    ctx.globalAlpha = (local ? .42 : .27)*(1-rise*.75);
+    ctx.drawImage(this.bounce,x-25*foot+materials.key*12*foot,y+3,50*foot,12*foot);
     ctx.restore();
   }
   skillLight(ctx, effects) {
@@ -82,14 +81,36 @@ export class StageLight {
     let count=0;
     for(let i=waves.length-1;i>=0 && count<2;i--){
       const wave=waves[i];
-      if(!wave.ground)continue;
-      const fade=1-wave.age/wave.life;
-      const w=Math.min(168,wave.r1*1.6);
-      ctx.globalAlpha=Math.max(0,fade)*.24;
-      ctx.drawImage(this.bounce,wave.x-w/2,wave.y-w*.13,w,w*.26);
+      const reach = wave.ground ? 1 : Math.max(0, 1-(wave.z ?? 0)/72)*.55;
+      if (!reach) continue;
+      const fade = Math.max(0,1-wave.age/wave.life);
+      const stamp = this.skillStamp(wave.color);
+      const w = Math.min(168,wave.r1*1.6);
+      ctx.globalAlpha = fade*.25*reach;
+      ctx.drawImage(stamp,wave.x-w*.5,wave.y-w*.13,w,w*.26);
       count++;
     }
     ctx.restore();
+  }
+  skillStamp(color) {
+    if (!/^#[a-f0-9]{6}$/i.test(color)) return this.bounce;
+    let stamp = this.skillStamps.get(color);
+    if (!stamp) {
+      // Bounded to 96 KiB. Retain recent colors across stage changes.
+      if (this.skillStamps.size === 16) {
+        const oldest = this.skillStamps.keys().next().value;
+        stamp = this.skillStamps.get(oldest);
+        this.skillStamps.delete(oldest);
+        stamp.getContext("2d").clearRect(0,0,64,24);
+      } else {
+        stamp = document.createElement("canvas");
+        stamp.width = 64;
+        stamp.height = 24;
+      }
+      glow(stamp.getContext("2d"),32,12,31,11,color+"a8");
+      this.skillStamps.set(color,stamp);
+    }
+    return stamp;
   }
   contact(ctx,x,y,height,local=false){
     const rise=Math.min(1,height/140);
