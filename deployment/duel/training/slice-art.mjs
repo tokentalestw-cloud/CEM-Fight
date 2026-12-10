@@ -1,3 +1,4 @@
+import {finalShot} from "./r07-r09-production-art.mjs";
 import {r06Bind,r06Blade} from "./r06-production-art.mjs";
 import {r04Bind} from "./r04-production-art.mjs";
 import {r05Bind,r05Decoy} from "./r05-production-art.mjs";
@@ -13,7 +14,7 @@ const polygon=(ctx,color,points)=>{
 };
 
 export function drawSliceProjectile(ctx,p,quiet=false) {
-  if(r06Blade(ctx,p,quiet))return true;
+  if(r06Blade(ctx,p,quiet)||finalShot(ctx,p,quiet))return true;
   if (drawPilotProjectile(ctx,p,quiet)) return true;
   if (["magnetic_blade","memory_echo","lightning_spear","storm_bolt","molecular_orb"].includes(p.kind)) {
     drawRosterProjectile(ctx,p);

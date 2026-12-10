@@ -1,3 +1,4 @@
+import {drawFinalEvent,finalEvent,finalEventArt} from "./r07-r09-production-art.mjs";
 import {r06Impact,usesR06Art} from "./r06-production-art.mjs";
 import {r02Event,usesR02Art} from "./r02-production-art.mjs";
 import {r01Impact,usesR01Art} from "./r01-production-art.mjs";
@@ -500,7 +501,17 @@ export class EffectManager {
             targetSlot:style==="r06Pull"?ev.targetSlot:null,startX:ev.x,life:style==="r06Slam"?.44:style==="r06Pull"?.39:.23});
         }
       }
-      const bespoke=shieldArt || magnetArt || this.rosterEffects.add(ev,this.quality);
+      const finalArt=finalEventArt(id,ev.move);
+      if(finalArt){
+        const mode=finalEvent(finalArt,ev,id);
+        if(mode && this.pools.ribbons.count<(this.quality<=1?7:12)){
+          const from=ev.fxFrom??ev.artOrigin;
+          Object.assign(this.pools.ribbons.acquire(),{style:"finalProduction",art:finalArt,mode,
+            x:ev.x,y:ev.y,z,face,fromX:from?.x,fromY:from?.y,
+            life:mode==="rewind"?.44:mode==="compress"?.28:mode==="impact"?.20:.34});
+        }
+      }
+      const bespoke=shieldArt || magnetArt || finalArt || this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
         cinematics[id] && this.quality>1 && !this.reducedMotion && this.flashEnabled){
         preloadCinematic(id);
@@ -1153,6 +1164,17 @@ export class EffectManager {
       const r = ribbons[i];
       const t = r.age / r.life;
       const fade = 1 - t;
+      if(r.style==="finalProduction"){
+        ctx.save();
+        ctx.globalCompositeOperation="source-over";
+        ctx.globalAlpha=(1-t)*(this.reducedMotion?.68:.89);
+        const ground=r.mode==="compress" || r.mode==="burst" || r.mode==="field";
+        ctx.translate(r.x,r.y-(ground?0:r.z));
+        if(r.mode!=="chain")ctx.scale(r.face,1);
+        drawFinalEvent(ctx,r,t,this.reducedMotion || this.quality<=1);
+        ctx.restore();
+        continue;
+      }
       if(r.style==="r06Slam" || r.style==="r06Pull" || r.style==="r06Field" || r.style==="r06Impact"){
         const target=r.targetSlot==null?null:players?.find(player=>player.slot===r.targetSlot);
         const x=target?target.x+(r.startX-target.x)*Math.max(0,1-t*4):r.x;

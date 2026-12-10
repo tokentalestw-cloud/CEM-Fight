@@ -3,6 +3,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 const rig=process.env.CEM_TEST_RIG==="1";
 const actors=Number(process.env.CEM_BENCH_ACTORS||0);
+const skillFinal=process.env.CEM_BENCH_FINAL==="1";
 const variant=process.env.CEM_INTEGRATION_VARIANT||"baseline";
 const flags=(["crop","combined"].includes(variant)?"&rigCrop=1":"")+
   (["background","combined"].includes(variant)?"&staticBackground=1":"");
@@ -22,12 +23,12 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       await page.locator('[data-map="lawn"]').click();
       await page.waitForFunction(expected=>window.__cemEngine3?.game.players.length===expected,count);
       if(rig){
-        await page.evaluate(async count=>{
+        await page.evaluate(async ({count,skillFinal})=>{
           const {camera,game}=window.__cemEngine3;
           const [{GameLoop},{setupDuelSkins},{readSkinCatalog}]=await Promise.all([
             import("/duel/ui/training/engine.mjs"),import("/duel/ui/rig-review/duel-skins.mjs"),import("/duel/ui/rig-review/skins.mjs")
           ]);
-          const lineup=count===2?["min","wei"]:["fu","xiang","min","wei"];
+          const lineup=skillFinal ? (count===2?["xuan","chi"]:["xuan","chi","min","wei"]) : (count===2?["min","wei"]:["fu","xiang","min","wei"]);
           const catalogs=await Promise.all(lineup.map(id=>readSkinCatalog(id)));
           game.players=new GameLoop("xiang",{lineup,mode:count===2?"versus":"free"}).players;
           const update=await setupDuelSkins(camera);
@@ -73,7 +74,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             switchOutfits(variant);
             window.rigMetrics.switches++;
           };
-        },count);
+        },{count,skillFinal});
         await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
       await page.evaluate(()=>{
@@ -125,7 +126,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
           ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.()};
       });
-      console.log(JSON.stringify({variant,count,seconds:(Date.now()-began)/1000,...result}));
+      console.log(JSON.stringify({variant,count,skillFinal,seconds:(Date.now()-began)/1000,...result}));
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));

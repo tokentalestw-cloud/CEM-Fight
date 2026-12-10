@@ -1,3 +1,4 @@
+import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
 import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs";
 import {preloadR01Art,r01DashTrail} from "./r01-production-art.mjs";
@@ -194,6 +195,8 @@ export class CameraController {
     if(players.some(f=>f.id==="fu"))preloadR01Art();
     if(players.some(f=>f.id==="sheng"))preloadR02Art();
     if(players.some(f=>f.id==="chi"))preloadR06Art();
+    const finalCaster=players.find(f=>f.id==="min"||f.id==="wei"||f.id==="yun");
+    if(finalCaster)usesFinalArt(finalCaster.id);
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
@@ -490,6 +493,7 @@ export class CameraController {
       }
       r01DashTrail(ctx,f,ix,iy,iz,effects.reducedMotion || effects.quality<=1);
       r02Floor(ctx,f,ix,iy,game.tick,effects.reducedMotion || effects.quality<=1);
+      finalMark(ctx,f,ix,iy,game.tick,effects.reducedMotion || effects.quality<=1);
       const bindJoints=reviewCommand?.bindJoints;
       if(skillPolish && skillMotion && f.hp>0 && f.immobilizedUntil>game.tick &&
           (f.bindKind==="roots" || f.bindKind==="crystal" || f.bindArt==="magnet-hand")){
@@ -606,6 +610,7 @@ export class CameraController {
         ctx.restore();
       }
       if(f.id==="sheng")r02Charge(ctx,f,x,y,z,castAnchor,effects.reducedMotion || effects.quality<=1);
+      finalCast(ctx,f,x,y,z,castAnchor,effects.reducedMotion || effects.quality<=1);
       r06CastCue(ctx,f,x,y,z,castAnchor,effects.reducedMotion || effects.quality<=1);
       drawPilotCast(ctx,f,x,y,z,effects.reducedMotion || effects.quality<=1,castAnchor);
       if (f.hp>0 && f.immobilizedUntil > game.tick) {

@@ -54,6 +54,9 @@ const descriptions = {
   "character-motion":"同一組九角色訓練輸入，依序移動、普攻、技能一、技能二與覺醒。畫面使用低畫質。"
 };
 const pilotLabels = {
+  min:["阿民","記憶迴放","回溯座標","殘響重演"],
+  wei:["薇薇","雷光突進","連鎖雷矛","引雷風暴"],
+  yun:["小雲","分子爆珠","解構凝膠","分子渦爆"],
   chi:["小綺","磁浮飛刃","磁極牽引","巨掌擒摔"],
   sheng:["阿盛","盾鋒衝撞","反擊壁壘","巨盾堡壘"],
   fu:["福哥","炎拳","炎衝","火龍"],
@@ -62,9 +65,9 @@ const pilotLabels = {
   qi:["阿棋","晶牢","晶壁","鎖晶"]
 };
 const pilots = {};
-const pilotNumbers={chi:"r06",sheng:"r02",fu:"r01",xiang:"r03",xuan:"r05",qi:"r04"};
+const pilotNumbers={min:"r07",wei:"r08",yun:"r09",chi:"r06",sheng:"r02",fu:"r01",xiang:"r03",xuan:"r05",qi:"r04"};
 for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
-  if(id==="sheng"||id==="chi")continue;
+  if(["sheng","chi","min","wei","yun"].includes(id))continue;
   for (const [index,key] of ["skill1","skill2","awaken"].entries()) {
     const value = `pilot-${id}-${key}`;
     pilots[value] = id;
@@ -81,7 +84,7 @@ for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
   }
 }
 
-for(const [number,id] of [["r05","xuan"],["r04","qi"],["r03","xiang"],["r01","fu"],["r02","sheng"],["r06","chi"]]){
+for(const [number,id] of [["r05","xuan"],["r04","qi"],["r03","xiang"],["r01","fu"],["r02","sheng"],["r06","chi"],["r07-r09","min"],["r07-r09","wei"],["r07-r09","yun"]]){
   for(const [index,key] of ["skill1","skill2","awaken"].entries()){
     const value=`${number}-production-${id}-${key}`;
     const [name,...skills]=pilotLabels[id];
@@ -98,7 +101,7 @@ function selectClip(clip) {
   training.hidden=!pilots[clip];
   if(pilots[clip]){
     const id=pilots[clip];
-    training.href=/^(motion|polish|r0[123456]-production)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
+    training.href=/^(motion|polish|r0[123456]-production|r07-r09-production)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;
   }
   position.textContent = "載入影片";
   byId("clip-description").textContent = descriptions[clip];

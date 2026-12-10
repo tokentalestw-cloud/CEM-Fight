@@ -45,7 +45,10 @@ test("rewind restores position only and molecular field increases subsequent dam
   const last=min.x;
   min.hp-=40;const hp=min.hp;
   rewind.step({...input("skill2"),pressed:new Set(["skill2"])});
-  for(let i=0;i<25;i++)rewind.step();
+  const rewindEvents=[];
+  for(let i=0;i<25;i++)rewindEvents.push(...rewind.step());
+  const cue=rewindEvents.find(e=>e.kind==="support"&&e.move==="skill2");
+  assert.ok(cue.artOrigin.x>cue.x+10);
   assert.ok(min.x<last-10);
   assert.equal(min.hp,hp);
 

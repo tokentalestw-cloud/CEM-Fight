@@ -954,6 +954,7 @@ function applyHit(a, b, move, point, game) {
     tier,
     perfectGuard,counterHit:Boolean(counterHit),
     vfxKind: move.vfxKind ?? null,
+    ...(move.fxFrom ? {fxFrom:move.fxFrom} : {}),
     x: point[0],
     y: point[1],
     z: point[2],
@@ -1482,6 +1483,7 @@ export class GameLoop {
         attacker.emitted.add(pulse);
         const m = attacker.move;
         if (m.self === "heal") attacker.hp = Math.min(attacker.maxHp, attacker.hp + m.power);
+        const artOrigin=m.self==="rewind"?{x:attacker.x,y:attacker.y}:null;
         if (m.self === "rewind" && attacker.rewindHistory?.length) {
           const point=attacker.rewindHistory[0];
           attacker.x=point.x;attacker.y=point.y;
@@ -1503,7 +1505,8 @@ export class GameLoop {
           y: attacker.y,
           z: 80,
           color: profiles[attacker.id].color,
-          power: 4
+          power: 4,
+          ...(artOrigin ? {artOrigin} : {})
         });
         continue;
       }
@@ -1621,7 +1624,7 @@ export class GameLoop {
         const origin=event.anchor??event.source;
         const {damage,range,depth,push,lift}=event.action;
         if(Math.abs(t.x-origin.x)<=range&&Math.abs(t.y-origin.y)<=depth&&Math.abs(t.z-origin.z)<115){
-          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,vfxKind:event.action.kind==="grab"&&event.source.id==="chi"?"metal_slam":event.vfxKind},
+          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,fxFrom:event.anchor,vfxKind:event.action.kind==="grab"&&event.source.id==="chi"?"metal_slam":event.vfxKind},
             [t.x,t.y,t.z+74],this);
         }
       }
