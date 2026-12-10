@@ -96,7 +96,7 @@ function createFighter(id, x, direction, slot = 0, team = slot, y = 372, extra =
     auraUntil: 0,
     reactionReady: 0,
     slowUntil: 0,
-    shieldUntil: 0, defenseWeakUntil: 0, counterWallUntil: 0,
+    shieldUntil: 0, shieldArt: null, defenseWeakUntil: 0, counterWallUntil: 0,
     rewindHistory:id==="min"?[]:null,
     aiGuardUntil: 0,
     shieldCounterUntil: 0,
@@ -895,7 +895,7 @@ function applyHit(a, b, move, point, game) {
 
   if (block && b.counterWallUntil>game.tick) {
     b.counterWallUntil=0;
-    game.pending.push({at:game.tick+8,source:b,target:a,action:{
+    game.pending.push({at:game.tick+8,source:b,target:a,vfxKind:"counter_wall_impact",action:{
       damage:19,range:145,depth:65,push:200,lift:0}});
   }
   if (!block) {
@@ -1468,7 +1468,10 @@ export class GameLoop {
           this.props.push({decoy:true,owner:attacker.slot,team:attacker.team,
             x:clamp(attacker.x+attacker.face*decoySpec.offset,bounds.minX,bounds.maxX),
             y:attacker.y,z:0,hp:decoySpec.hp,maxHp:decoySpec.hp,until:this.tick+decoySpec.lifetime});
-        }else attacker.shieldUntil=this.tick+attacker.move.barrierTicks;
+        }else{
+          attacker.shieldUntil=this.tick+attacker.move.barrierTicks;
+          attacker.shieldArt=attacker.id==="sheng"?"fortress":null;
+        }
         this.events.push({kind:"support",x:attacker.x,y:attacker.y,z:74,id:attacker.id,
           move:attacker.moveKey,sourceSlot:attacker.slot});
         continue;
@@ -1486,6 +1489,7 @@ export class GameLoop {
         }
         if (m.self === "shield") {
           attacker.shieldUntil = this.tick + m.hold;
+          attacker.shieldArt=attacker.id==="sheng"&&m.counterWall?"counter":null;
           if(m.counterWall)attacker.counterWallUntil=this.tick+m.counterWall;
           attacker.guard = Math.min(100, attacker.guard + m.power);
         }
@@ -1616,7 +1620,7 @@ export class GameLoop {
         const origin=event.anchor??event.source;
         const {damage,range,depth,push,lift}=event.action;
         if(Math.abs(t.x-origin.x)<=range&&Math.abs(t.y-origin.y)<=depth&&Math.abs(t.z-origin.z)<115){
-          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null},
+          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,vfxKind:event.vfxKind},
             [t.x,t.y,t.z+74],this);
         }
       }

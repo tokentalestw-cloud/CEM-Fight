@@ -325,6 +325,7 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
     bindArt: sf.bindArt ?? null,
     bindArtStart: sf.bindArtStart ?? 0,
     shieldUntil: sf.shieldUntil ?? 0,
+    shieldArt: sf.shieldArt ?? null,
     defenseWeakUntil: sf.defenseWeakUntil ?? 0,
     queued: new Map(),
     combo: sf.combo ?? 0,

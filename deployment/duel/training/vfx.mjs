@@ -1,3 +1,4 @@
+import {r02Event,usesR02Art} from "./r02-production-art.mjs";
 import {r01Impact,usesR01Art} from "./r01-production-art.mjs";
 import {r03Impact,r03Slash,usesR03Art} from "./r03-production-art.mjs";
 import {r04Impact,r04Release,usesR04Art} from "./r04-production-art.mjs";
@@ -479,7 +480,15 @@ export class EffectManager {
         Object.assign(this.pools.ribbons.acquire(),{style:"pilotImpact",painted,x:ev.x,y:ev.y,z,
           face,fire:id==="fu",roots:id==="xuan",crystals:id==="qi",steel:id==="xiang",guarded:ev.kind==="block",falling:skillMotion && id==="xiang" && ev.move==="awaken",life:.23});
       }
-      const bespoke=this.rosterEffects.add(ev,this.quality);
+      const shieldArt=id==="sheng" && (ev.move==="skill1" || ev.move==="skill2" || ev.move==="awaken") && usesR02Art();
+      if(shieldArt){
+        const style=ev.kind==="slash" && ev.move==="awaken" && ev.pulse===1 ? "r02Slam" :
+          (ev.kind==="hit" || ev.kind==="block") ? ev.vfxKind==="counter_wall_impact"?"r02Counter":"r02Impact" : null;
+        if(style && this.pools.ribbons.count<(this.quality<=1?7:12)){
+          Object.assign(this.pools.ribbons.acquire(),{style,x:ev.x,y:ev.y,z,face,life:style==="r02Slam"?.46:.25});
+        }
+      }
+      const bespoke=shieldArt || this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
         cinematics[id] && this.quality>1 && !this.reducedMotion && this.flashEnabled){
         preloadCinematic(id);
@@ -1132,6 +1141,16 @@ export class EffectManager {
       const r = ribbons[i];
       const t = r.age / r.life;
       const fade = 1 - t;
+      if(r.style==="r02Slam" || r.style==="r02Counter" || r.style==="r02Impact"){
+        ctx.save();
+        ctx.globalCompositeOperation="source-over";
+        ctx.globalAlpha=(1-t)*(this.reducedMotion?.63:.9);
+        ctx.translate(r.x,r.y-(r.style==="r02Slam"?0:r.z));
+        ctx.scale(r.face,1);
+        r02Event(ctx,r.style,t,this.reducedMotion || this.quality<=1);
+        ctx.restore();
+        continue;
+      }
       if (r.style === "pilotRelease") {
         if (r.painted==="projectile" || (r.id==="fu" && r.painted==="ember" && usesR01Art())) continue;
         ctx.save();

@@ -14,7 +14,11 @@ export function castMotion(f) {
 
 // Existing rig degrees of freedom: lean, pelvis, shoulder, elbow, wrist, back
 // arm and counter-rotation. Ankles remain anchored by the existing rig.
+const shengArt=new URLSearchParams(globalThis.location?.search).get("r02Art")!=="0";
 const gestures={
+  sheng:{skill1:[[-12,8,-13,10,16,4,-3],[13,4,14,-14,-16,-6,6]],
+         skill2:[[-5,11,-8,8,16,6,0],[4,9,6,-11,-9,-4,4]],
+         awaken:[[-10,8,-7,16,14,5,-6],[12,12,13,-20,-17,-7,9]]},
   fu:{skill1:[[ -9,4,-9,17,7,8,0],[9,-3,8,-14,-7,-9,3]],
       skill2:[[-11,7,-7,12,4,3,-2],[12,2,8,-9,-4,-8,7]],
       awaken:[[-15,10,-10,15,0,12,-4],[13,-6,12,-15,6,-11,10]]},
@@ -30,7 +34,7 @@ const gestures={
 };
 
 export function skillGesture(f,params,feet,rig) {
-  const pair=skillMotion && gestures[f.id]?.[f.moveKey];
+  const pair=skillMotion && (f.id!=="sheng" || shengArt) && gestures[f.id]?.[f.moveKey];
   if (!pair || !f.move) return params;
   const {phase,t}=castMotion(f);
   const [wind,release]=pair;

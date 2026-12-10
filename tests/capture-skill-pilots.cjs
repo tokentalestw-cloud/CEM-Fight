@@ -12,15 +12,16 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
  const r04=process.argv.includes("--r04");
  const r03=process.argv.includes("--r03");
  const r01=process.argv.includes("--r01");
+ const r02=process.argv.includes("--r02");
  const r05Opt=process.argv.includes("--r05-opt");
- const production=r05Opt?"r05":r01?"r01":r03?"r03":r04?"r04":r05?"r05":null;
+ const production=r05Opt?"r05":r02?"r02":r01?"r01":r03?"r03":r04?"r04":r05?"r05":null;
  const prefix=r05Opt?"r05-optimization":production?production+"-production":"polish";
  try{
   for(const version of process.env.CEM_CAPTURE_REVERSE==="1"?["after","before"]:["before","after"]){
    const page=await browser.newPage({viewport:{width:500,height:300}});
    const flag=r05Opt?"r05Optimize":production?production+"Art":"pilotPolish";
    await page.goto(base+"/health?renderer=canvas2d&pilotMotion=1&"+flag+"="+(version==="before"?0:1));
-   for(const id of (r05Opt?["xuan"]:r01?["fu"]:r03?["xiang"]:r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
+   for(const id of (r05Opt?["xuan"]:r02?["sheng"]:r01?["fu"]:r03?["xiang"]:r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
     const result=await page.evaluate(async({id,key,production,version,r05Opt,quality})=>{
      const [{GameLoop},{CameraController},{EffectManager},{createRigPainter,cleanReference},{SkinManager,readSkinCatalog}]=await Promise.all(
        ["training/engine","training/render","training/vfx","rig-review/sandbox","rig-review/skins"].map(name=>import("/duel/ui/"+name+".mjs")));
@@ -33,7 +34,7 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
        await extra.decode();
       }
      }
-     const game=new GameLoop(id,{mode:"duel",lineup:[id,"sheng"],map:"lawn"});
+     const game=new GameLoop(id,{mode:"duel",lineup:[id,production==="r02"?"fu":"sheng"],map:"lawn"});
      const [hero,target]=game.players;
      Object.assign(hero,{x:350,y:385,face:1});
      Object.assign(target,{x:production==="r03"&&key==="skill2"?535:production==="r05"&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
@@ -74,14 +75,18 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
      const out=Object.assign(document.createElement("canvas"),{width:480,height:260});
      const ctx=out.getContext("2d"),frames=[],events=[],times=[],renderTimes=[];
      for(let warm=0;warm<16;warm++)camera.draw(game,[],1,1/30,null,effects);
-     let best=null,pickScore=-1,peakProjectiles=0,rootAge=0,lastImpact=-999;
+     let best=null,pickScore=-1,peakProjectiles=0,rootAge=0,lastImpact=-999,slamTick=-999,slamFrame=null;
      const input=key=>({x:0,y:0,held:{},pressed:new Set(key?[key]:[])});
      const ticks=id==="xiang"&&key==="awaken"?190:124;
      for(let tick=0;tick<ticks;tick++){
       const start=performance.now();
-      const ev=game.step(input(tick===7?key:null),input());
+      const counter=production==="r02" && key==="skill2";
+      const playerInput=input(tick===7?key:null);
+      if(counter && tick>=42)playerInput.held={guard:true};
+      const ev=game.step(playerInput,input(counter && tick===52?"attack":null));
       events.push(...ev.map(e=>[tick,e.kind,e.amount,e.move,e.pulse]));
       if(ev.some(e=>e.kind==="hit"))lastImpact=tick;
+      if(production==="r02" && ev.some(e=>e.kind==="slash" && e.move==="awaken" && e.pulse===1))slamTick=tick;
       effects.add(ev,game.players);
       peakProjectiles=Math.max(peakProjectiles,game.projectiles.length);
       if(tick%2!==0)continue;
@@ -95,11 +100,12 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
       ctx.drawImage(camera.overlay,0,0,480,260);
       const frame=out.toDataURL("image/jpeg",.81).split(",")[1];
       frames.push(frame);
+      if(slamTick>=0 && tick-slamTick>=4 && !slamFrame)slamFrame=frame;
       if(target.bindKind)rootAge++;
       const active=hero.move && hero.age>=hero.move.start && hero.age<hero.move.activeEnd;
       const traveling=game.projectiles.filter(p=>!p.delay).length;
       const fullyGrown=game.props.some(p=>p.decoy&&p.until-game.tick<248);
-      const mature=(production==="r01" && key==="skill1" && game.projectiles.some(p=>p.kind==="flame_fist" && p.age>=4)) ||
+      const mature=(production==="r02" && (key==="skill2" && tick-lastImpact<=4 && lastImpact>60 || key==="awaken" && hero.shieldUntil>game.tick && hero.age>=24 && hero.age<30) || production==="r01" && key==="skill1" && game.projectiles.some(p=>p.kind==="flame_fist" && p.age>=4)) ||
         (production==="r05" && (rootAge>=19 && target.bindKind==="roots" || game.projectiles.some(p=>p.kind==="thorn_field" && p.age>=17))) ||
         (production==="r03" && (key==="skill2" && traveling>=3 || key==="awaken" && traveling>=5)) ||
         (production==="r04" && (rootAge>=15 && target.bindKind==="crystal" || key==="skill2" && tick-lastImpact<=6 && lastImpact>28));
@@ -111,9 +117,9 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
      if(!r05Opt&&!best) throw Error("No frame captured");
      times.sort((a,b)=>a-b);
      renderTimes.sort((a,b)=>a-b);
-     return {frames,best,events,rigDraws,renderP95:renderTimes[Math.floor(renderTimes.length*.95)],quality,hp:target.hp,peakProjectiles,mean:times.reduce((a,b)=>a+b,0)/times.length,p95:times[Math.floor(times.length*.95)]};
+     return {frames,best,slamFrame,events,rigDraws,renderP95:renderTimes[Math.floor(renderTimes.length*.95)],quality,hp:target.hp,peakProjectiles,mean:times.reduce((a,b)=>a+b,0)/times.length,p95:times[Math.floor(times.length*.95)]};
     },{id,key,version,production,r05Opt,quality});
-    const {frames,best,...trace}=result;
+    const {frames,best,slamFrame,...trace}=result;
     assert.ok(trace.rigDraws>0,id+" "+key+" uses rig");
     const name=prefix+"-"+id+"-"+key+"-"+version;
     if(!r05Opt){
@@ -122,6 +128,7 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
        {input:Buffer.concat(frames.map(frame=>Buffer.from(frame,"base64")))});
      assert.equal(ff.status,0,ff.stderr?.toString());
      fs.writeFileSync(dir+"/"+name+".jpg",Buffer.from(best,"base64"));
+     if(slamFrame)fs.writeFileSync(dir+"/"+name+"-slam.jpg",Buffer.from(slamFrame,"base64"));
     }
     const marker=id+"-"+key;
     comparison[marker]??={};
