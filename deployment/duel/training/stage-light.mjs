@@ -45,6 +45,52 @@ export class StageLight {
     }
     ctx.restore();
   }
+  prepareMaterials(materials) {
+    if (this.materials === materials) return;
+    this.materials = materials;
+    for (const [key, color] of [["castShadow",materials.shade+"b8"],["bounce",materials.light+"a6"]]) {
+      const stamp = this[key] ??= document.createElement("canvas");
+      stamp.width = 96;
+      stamp.height = 32;
+      glow(stamp.getContext("2d"),48,16,47,15,color);
+    }
+  }
+  paintedContact(ctx,x,y,height,scale,materials,local) {
+    this.prepareMaterials(materials);
+    const rise = Math.min(1, Math.max(0,height)/145);
+    const foot = Math.max(.46, scale);
+    const span = (88+42*rise)*foot;
+    ctx.save();
+    ctx.globalAlpha = .77-.46*rise;
+    // The upper-left key throws a soft shadow toward the lower right.
+    ctx.drawImage(this.castShadow,x-span*.36+15*rise,y-10*foot+7*rise,span,28*foot);
+    ctx.globalAlpha = .61*(1-rise);
+    ctx.drawImage(this.shadow,x-30*foot,y-7*foot,60*foot,14*foot);
+    if(local) {
+      ctx.globalAlpha = .42-.23*rise;
+      ctx.drawImage(this.bounce,x-25*foot,y+3,50*foot,12*foot);
+    }
+    ctx.restore();
+  }
+  skillLight(ctx, effects) {
+    if(effects.quality<=1 || effects.reducedMotion || !effects.stageMaterials) return;
+    this.prepareMaterials(effects.stageMaterials);
+    const waves=effects.pools.shockwaves.active;
+    if(!waves.length)return;
+    ctx.save();
+    ctx.globalCompositeOperation="screen";
+    let count=0;
+    for(let i=waves.length-1;i>=0 && count<2;i--){
+      const wave=waves[i];
+      if(!wave.ground)continue;
+      const fade=1-wave.age/wave.life;
+      const w=Math.min(168,wave.r1*1.6);
+      ctx.globalAlpha=Math.max(0,fade)*.24;
+      ctx.drawImage(this.bounce,wave.x-w/2,wave.y-w*.13,w,w*.26);
+      count++;
+    }
+    ctx.restore();
+  }
   contact(ctx,x,y,height,local=false){
     const rise=Math.min(1,height/140);
     const width=69+rise*30;

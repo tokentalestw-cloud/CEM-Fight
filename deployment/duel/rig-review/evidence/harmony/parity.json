@@ -1,0 +1,146 @@
+{
+  "fu-skill1": {
+    "hp": [
+      439,
+      110,
+      245,
+      155
+    ],
+    "participants": [
+      "fu",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 20,
+    "events": 28
+  },
+  "fu-skill2": {
+    "hp": [
+      439,
+      113,
+      245,
+      155
+    ],
+    "participants": [
+      "fu",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 23,
+    "events": 26
+  },
+  "fu-awaken": {
+    "hp": [
+      452,
+      92,
+      204,
+      116
+    ],
+    "participants": [
+      "fu",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 26,
+    "events": 44
+  },
+  "xiang-skill1": {
+    "hp": [
+      439,
+      118,
+      245,
+      155
+    ],
+    "participants": [
+      "xiang",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 15,
+    "events": 24
+  },
+  "xiang-skill2": {
+    "hp": [
+      445,
+      123,
+      225,
+      138
+    ],
+    "participants": [
+      "xiang",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 16,
+    "events": 37
+  },
+  "xiang-awaken": {
+    "hp": [
+      445,
+      127,
+      215,
+      128
+    ],
+    "participants": [
+      "xiang",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 31,
+    "events": 39
+  },
+  "xuan-skill1": {
+    "hp": [
+      462,
+      145,
+      245,
+      155
+    ],
+    "participants": [
+      "xuan",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 22,
+    "events": 32
+  },
+  "xuan-skill2": {
+    "hp": [
+      455,
+      129,
+      229,
+      155
+    ],
+    "participants": [
+      "xuan",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 19,
+    "events": 38
+  },
+  "xuan-awaken": {
+    "hp": [
+      457,
+      105,
+      245,
+      155
+    ],
+    "participants": [
+      "xuan",
+      "ch2_bamboo_imp",
+      "ch2_stone_guardian",
+      "ch2_wind_sprite"
+    ],
+    "activeTick": 29,
+    "events": 33
+  }
+}

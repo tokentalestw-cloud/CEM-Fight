@@ -7,6 +7,7 @@ const skillFinal=process.env.CEM_BENCH_FINAL==="1";
 const variant=process.env.CEM_INTEGRATION_VARIANT||"baseline";
 const flags=(["crop","combined"].includes(variant)?"&rigCrop=1":"")+
   (["background","combined"].includes(variant)?"&staticBackground=1":"");
+const surface=process.env.CEM_RIG_SURFACE==="low"?"&rigSurface=low":"";
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
@@ -16,7 +17,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true});
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(base+"/alpha/?renderer=canvas2d"+flags);
+      await page.goto(base+"/alpha/?renderer=canvas2d"+flags+surface);
       await page.locator('[data-mode="'+mode+'"]').click();
       await page.locator('[data-id="xiang"]').click();
       await page.locator("#select-map").click();

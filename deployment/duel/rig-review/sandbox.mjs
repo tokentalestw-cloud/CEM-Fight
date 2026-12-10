@@ -34,10 +34,15 @@ export function cleanReference(image){
 }
 
 export function createRigPainter(source,wardrobe,{network=false,character="xiang"}={}){
-  const offset=[110,190], width=1024,height=source.height>450?offset[1]+source.height+70:640;
+  const params=new URLSearchParams(location.search);
+  // Work in asset pixels, resolving into a smaller intermediate surface only in
+  // the network-rendering experiment. Physics and attachment coordinates stay native.
+  const density=network && params.get("rigSurface")==="low" ? .65 : 1;
+  const offset=[110,190], logicalHeight=source.height>450?offset[1]+source.height+70:640;
+  const width=Math.ceil(1024*density),height=Math.ceil(logicalHeight*density);
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
-  const bounds=new URLSearchParams(location.search).get("rigCrop")==="1"?trackRigBounds(frameCtx,width,height):null;
+  const bounds=params.get("rigCrop")==="1"?trackRigBounds(frameCtx,width,height):null;
   let srcRect=null;
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];
@@ -52,7 +57,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
       bounds?.reset();
-      frameCtx.translate(...offset);
+      frameCtx.setTransform(density,0,0,density,offset[0]*density,offset[1]*density);
       const target=pilot?.target(f,worldScale);
       let pose=target?{...samplePose(0,{...target,params:skillGesture(f,target.params,target.feet,target.rig)}),roll:target.roll}:motion(f,worldScale);
       if(pose.roll&&["Defeat","Knockdown","GetUp"].includes(f.state)){
@@ -86,7 +91,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     const top=(y-z)*scale+matrix.f-py*size;
     const worldJoint=([jx,jy])=>{
       const p=jointTransform.transformPoint({x:jx,y:jy});
-      return [(p.x-px)*worldScale*charScale*f.face,(p.y-py)*worldScale*charScale];
+      return [(p.x/density-px)*worldScale*charScale*f.face,(p.y/density-py)*worldScale*charScale];
     };
     const bindJoints=jointTransform && f.bindKind && [
       jointPose.grip,jointPose.backGrip,jointPose.elbow,jointPose.backElbow,
@@ -95,7 +100,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
     const castAnchor=jointTransform && f.move && {
       grip:worldJoint(jointPose.grip), tip:worldJoint(jointPose.tip)
     };
-    return {image:frame,transient:true,srcRect,bindJoints,castAnchor,quad:rigQuad(srcRect,width,height,left,top,size,f.face),
+    return {image:frame,transient:true,srcRect,bindJoints,castAnchor,quad:rigQuad(srcRect,width,height,left,top,size/density,f.face),
       opacity,flash:0,tint:[1,1,1]};
   };
   return {sprite,renderPose,frame,base,px,py,width,height,get srcRect(){return srcRect;}};

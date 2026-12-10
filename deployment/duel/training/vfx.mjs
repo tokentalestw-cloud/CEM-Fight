@@ -582,8 +582,8 @@ export class EffectManager {
             endSize: 13,
             gravity: 95,
             life: 0.26 + r * 0.12,
-            color: "#cfdce8",
-            core: "#eef6fc",
+            color: this.stageMaterials?.dust ?? "#cfdce8",
+            core: this.stageMaterials?.dustCore ?? "#eef6fc",
             shape: "dust",
             additive: false
           });
