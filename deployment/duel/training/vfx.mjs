@@ -1,3 +1,4 @@
+import {r06Impact,usesR06Art} from "./r06-production-art.mjs";
 import {r02Event,usesR02Art} from "./r02-production-art.mjs";
 import {r01Impact,usesR01Art} from "./r01-production-art.mjs";
 import {r03Impact,r03Slash,usesR03Art} from "./r03-production-art.mjs";
@@ -488,7 +489,18 @@ export class EffectManager {
           Object.assign(this.pools.ribbons.acquire(),{style,x:ev.x,y:ev.y,z,face,life:style==="r02Slam"?.46:.25});
         }
       }
-      const bespoke=shieldArt || this.rosterEffects.add(ev,this.quality);
+      const magnetArt=id==="chi" && (ev.move==="skill1" || ev.move==="skill2" || ev.move==="awaken") && usesR06Art();
+      if(magnetArt){
+        const contact=ev.kind==="hit" || ev.kind==="block";
+        const style=ev.vfxKind==="metal_slam" && contact ? "r06Slam" :
+          contact && ev.move==="skill2" && ev.kind==="hit" ? "r06Pull" :
+          contact ? "r06Impact" : ev.kind==="slash" && ev.move==="skill2" ? "r06Field" : null;
+        if(style && this.pools.ribbons.count<(this.quality<=1?7:12)){
+          Object.assign(this.pools.ribbons.acquire(),{style,x:ev.x,y:ev.y,z,face,
+            targetSlot:style==="r06Pull"?ev.targetSlot:null,startX:ev.x,life:style==="r06Slam"?.44:style==="r06Pull"?.39:.23});
+        }
+      }
+      const bespoke=shieldArt || magnetArt || this.rosterEffects.add(ev,this.quality);
       if(bespoke && ev.kind==="slash" && ev.move==="awaken" && !(ev.pulse>0) &&
         cinematics[id] && this.quality>1 && !this.reducedMotion && this.flashEnabled){
         preloadCinematic(id);
@@ -1128,7 +1140,7 @@ export class EffectManager {
   drawCinematicBackdrop(ctx,w,h,matrix) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix);}
   drawCinematicTitle(ctx,w,h) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicTitle(ctx,w,h,this.cinematic);}
 
-  draw(ctx, delta) {
+  draw(ctx,delta,players=null) {
     this.step(delta);
     this.rosterEffects.draw(ctx,this.quality,this.reducedMotion||!this.flashEnabled);
 
@@ -1141,6 +1153,19 @@ export class EffectManager {
       const r = ribbons[i];
       const t = r.age / r.life;
       const fade = 1 - t;
+      if(r.style==="r06Slam" || r.style==="r06Pull" || r.style==="r06Field" || r.style==="r06Impact"){
+        const target=r.targetSlot==null?null:players?.find(player=>player.slot===r.targetSlot);
+        const x=target?target.x+(r.startX-target.x)*Math.max(0,1-t*4):r.x;
+        const y=target?target.y-target.z-63:r.y-(r.style==="r06Slam"?0:r.z);
+        ctx.save();
+        ctx.globalCompositeOperation="source-over";
+        ctx.globalAlpha=(1-t)*(this.reducedMotion?.68:.94);
+        ctx.translate(x,y);
+        ctx.scale(r.face,1);
+        r06Impact(ctx,r.style,t,this.reducedMotion || this.quality<=1);
+        ctx.restore();
+        continue;
+      }
       if(r.style==="r02Slam" || r.style==="r02Counter" || r.style==="r02Impact"){
         ctx.save();
         ctx.globalCompositeOperation="source-over";

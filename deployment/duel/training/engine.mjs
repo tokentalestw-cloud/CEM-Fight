@@ -920,7 +920,8 @@ function applyHit(a, b, move, point, game) {
       const duration=profiles[b.id].isBoss?Math.min(14,move.bind.duration):move.bind.duration;
       b.immobilizedUntil=game.tick+duration+stop;
       b.bindKind=move.bind.kind;
-      b.bindArt=a.id==="qi" && move.bind.kind==="crystal" ? moveKey==="awaken" ? "joints" : "prison" : null;
+      b.bindArt=a.id==="qi" && move.bind.kind==="crystal" ? moveKey==="awaken" ? "joints" : "prison" :
+        a.id==="chi" && move.bind.kind==="metal" ? "magnet-hand" : null;
       b.bindArtStart=b.bindArt ? game.tick : 0;
       b.bindImmuneUntil=b.immobilizedUntil+84;
       b.vx=b.vy=0;
@@ -1620,7 +1621,7 @@ export class GameLoop {
         const origin=event.anchor??event.source;
         const {damage,range,depth,push,lift}=event.action;
         if(Math.abs(t.x-origin.x)<=range&&Math.abs(t.y-origin.y)<=depth&&Math.abs(t.z-origin.z)<115){
-          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,vfxKind:event.vfxKind},
+          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,vfxKind:event.action.kind==="grab"&&event.source.id==="chi"?"metal_slam":event.vfxKind},
             [t.x,t.y,t.z+74],this);
         }
       }

@@ -1,3 +1,4 @@
+import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
 import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs";
 import {preloadR01Art,r01DashTrail} from "./r01-production-art.mjs";
 import {awaitingR03Blade,preloadR03Art} from "./r03-production-art.mjs";
@@ -192,6 +193,7 @@ export class CameraController {
     if(players.some(f=>f.id==="xiang"))preloadR03Art();
     if(players.some(f=>f.id==="fu"))preloadR01Art();
     if(players.some(f=>f.id==="sheng"))preloadR02Art();
+    if(players.some(f=>f.id==="chi"))preloadR06Art();
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
@@ -490,7 +492,7 @@ export class CameraController {
       r02Floor(ctx,f,ix,iy,game.tick,effects.reducedMotion || effects.quality<=1);
       const bindJoints=reviewCommand?.bindJoints;
       if(skillPolish && skillMotion && f.hp>0 && f.immobilizedUntil>game.tick &&
-          (f.bindKind==="roots" || f.bindKind==="crystal")){
+          (f.bindKind==="roots" || f.bindKind==="crystal" || f.bindArt==="magnet-hand")){
         ctx.save();
         ctx.translate(ix,iy-iz);
         drawSkillBind(ctx,f.bindKind,bindJoints,f.face,f.immobilizedUntil-game.tick,effects.reducedMotion || effects.quality<=1,f.age,true,f.bindArt,game.tick-(f.bindArtStart||game.tick));
@@ -604,6 +606,7 @@ export class CameraController {
         ctx.restore();
       }
       if(f.id==="sheng")r02Charge(ctx,f,x,y,z,castAnchor,effects.reducedMotion || effects.quality<=1);
+      r06CastCue(ctx,f,x,y,z,castAnchor,effects.reducedMotion || effects.quality<=1);
       drawPilotCast(ctx,f,x,y,z,effects.reducedMotion || effects.quality<=1,castAnchor);
       if (f.hp>0 && f.immobilizedUntil > game.tick) {
         ctx.save();
@@ -687,7 +690,7 @@ export class CameraController {
       if (debug?.projectile) drawDebugVolume(ctx, projectileHitbox(p), "#e597ff");
     }
 
-    effects.draw(ctx, delta);
+    effects.draw(ctx,delta,game.players);
     ctx.restore();
 
     if (!decorated) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);

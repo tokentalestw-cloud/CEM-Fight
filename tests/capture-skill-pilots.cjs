@@ -9,19 +9,20 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
  const comparison={};
  const quality=Number(process.env.CEM_CAPTURE_QUALITY)||1.4;
  const r05=process.argv.includes("--r05");
+ const r06=process.argv.includes("--r06");
  const r04=process.argv.includes("--r04");
  const r03=process.argv.includes("--r03");
  const r01=process.argv.includes("--r01");
  const r02=process.argv.includes("--r02");
  const r05Opt=process.argv.includes("--r05-opt");
- const production=r05Opt?"r05":r02?"r02":r01?"r01":r03?"r03":r04?"r04":r05?"r05":null;
+ const production=r05Opt?"r05":r06?"r06":r02?"r02":r01?"r01":r03?"r03":r04?"r04":r05?"r05":null;
  const prefix=r05Opt?"r05-optimization":production?production+"-production":"polish";
  try{
   for(const version of process.env.CEM_CAPTURE_REVERSE==="1"?["after","before"]:["before","after"]){
    const page=await browser.newPage({viewport:{width:500,height:300}});
    const flag=r05Opt?"r05Optimize":production?production+"Art":"pilotPolish";
    await page.goto(base+"/health?renderer=canvas2d&pilotMotion=1&"+flag+"="+(version==="before"?0:1));
-   for(const id of (r05Opt?["xuan"]:r02?["sheng"]:r01?["fu"]:r03?["xiang"]:r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
+   for(const id of (r05Opt?["xuan"]:r06?["chi"]:r02?["sheng"]:r01?["fu"]:r03?["xiang"]:r04?["qi"]:r05?["xuan"]:["fu","xiang","xuan","qi"]))for(const key of ["skill1","skill2","awaken"]){
     const result=await page.evaluate(async({id,key,production,version,r05Opt,quality})=>{
      const [{GameLoop},{CameraController},{EffectManager},{createRigPainter,cleanReference},{SkinManager,readSkinCatalog}]=await Promise.all(
        ["training/engine","training/render","training/vfx","rig-review/sandbox","rig-review/skins"].map(name=>import("/duel/ui/"+name+".mjs")));
@@ -37,7 +38,7 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
      const game=new GameLoop(id,{mode:"duel",lineup:[id,production==="r02"?"fu":"sheng"],map:"lawn"});
      const [hero,target]=game.players;
      Object.assign(hero,{x:350,y:385,face:1});
-     Object.assign(target,{x:production==="r03"&&key==="skill2"?535:production==="r05"&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
+     Object.assign(target,{x:production==="r06"&&key==="skill1"?535:production==="r03"&&key==="skill2"?535:production==="r05"&&key==="skill1"?565:id==="xiang"&&key==="awaken"?590:id==="xuan"&&key==="skill2"?445:id==="fu"&&key==="skill1"?530:457,y:385,face:-1});
      const canvas=document.createElement("canvas");
      canvas.style.cssText="width:480px;height:260px";
      document.body.append(canvas);
@@ -86,7 +87,8 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
       const ev=game.step(playerInput,input(counter && tick===52?"attack":null));
       events.push(...ev.map(e=>[tick,e.kind,e.amount,e.move,e.pulse]));
       if(ev.some(e=>e.kind==="hit"))lastImpact=tick;
-      if(production==="r02" && ev.some(e=>e.kind==="slash" && e.move==="awaken" && e.pulse===1))slamTick=tick;
+      if(ev.some(e=>production==="r02" && e.kind==="slash" && e.move==="awaken" && e.pulse===1 ||
+        production==="r06" && e.kind==="hit" && e.vfxKind==="metal_slam"))slamTick=tick;
       effects.add(ev,game.players);
       peakProjectiles=Math.max(peakProjectiles,game.projectiles.length);
       if(tick%2!==0)continue;
@@ -105,7 +107,7 @@ const dir=process.env.CEM_EVIDENCE_DIR||"deployment/duel/rig-review/evidence";
       const active=hero.move && hero.age>=hero.move.start && hero.age<hero.move.activeEnd;
       const traveling=game.projectiles.filter(p=>!p.delay).length;
       const fullyGrown=game.props.some(p=>p.decoy&&p.until-game.tick<248);
-      const mature=(production==="r02" && (key==="skill2" && tick-lastImpact<=4 && lastImpact>60 || key==="awaken" && hero.shieldUntil>game.tick && hero.age>=24 && hero.age<30) || production==="r01" && key==="skill1" && game.projectiles.some(p=>p.kind==="flame_fist" && p.age>=4)) ||
+      const mature=(production==="r06" && (key==="skill1" && game.projectiles.some(p=>p.kind==="magnetic_blade" && p.age>=6) || key==="awaken" && rootAge>=5 && target.bindKind==="metal")) || (production==="r02" && (key==="skill2" && tick-lastImpact<=4 && lastImpact>60 || key==="awaken" && hero.shieldUntil>game.tick && hero.age>=24 && hero.age<30) || production==="r01" && key==="skill1" && game.projectiles.some(p=>p.kind==="flame_fist" && p.age>=4)) ||
         (production==="r05" && (rootAge>=19 && target.bindKind==="roots" || game.projectiles.some(p=>p.kind==="thorn_field" && p.age>=17))) ||
         (production==="r03" && (key==="skill2" && traveling>=3 || key==="awaken" && traveling>=5)) ||
         (production==="r04" && (rootAge>=15 && target.bindKind==="crystal" || key==="skill2" && tick-lastImpact<=6 && lastImpact>28));

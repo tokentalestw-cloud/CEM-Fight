@@ -1,3 +1,4 @@
+import {r06Bind,r06Blade} from "./r06-production-art.mjs";
 import {r04Bind} from "./r04-production-art.mjs";
 import {r05Bind,r05Decoy} from "./r05-production-art.mjs";
 import {ease,skillMotion,skillPolish} from "./skill-motion.mjs";
@@ -12,6 +13,7 @@ const polygon=(ctx,color,points)=>{
 };
 
 export function drawSliceProjectile(ctx,p,quiet=false) {
+  if(r06Blade(ctx,p,quiet))return true;
   if (drawPilotProjectile(ctx,p,quiet)) return true;
   if (["magnetic_blade","memory_echo","lightning_spear","storm_bolt","molecular_orb"].includes(p.kind)) {
     drawRosterProjectile(ctx,p);
@@ -86,6 +88,10 @@ export function drawPlantDecoy(ctx,p,tick) {
 
 export function drawSkillBind(ctx,kind,joints,face=1,remaining=0,quiet=false,hitAge=0,behind=false,bindArt=null,bindAge=hitAge) {
   if (kind==="crystal" && r04Bind(ctx,bindArt,joints,face,remaining,quiet,bindAge,behind))return;
+  if(kind==="metal"){
+    if(bindArt==="magnet-hand" && r06Bind(ctx,face,bindAge,remaining,quiet,behind))return;
+    if(behind)return;
+  }
   if (kind==="roots" && r05Bind(ctx,joints,face,remaining,quiet,behind))return;
   if (kind==="roots" || kind==="crystal") {
     ctx.save();
