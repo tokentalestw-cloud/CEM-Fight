@@ -70,7 +70,16 @@
 <button data-action="attack" class="primary-attack">攻擊</button>
 </div></div>
 <p id="keys" hidden>WASD／方向鍵移動 · 空白鍵跳躍 · J 攻擊 · K 防禦 · L 閃避 · U/I/P 技能</p>
-<section id="battle-result" hidden role="dialog" aria-modal="true" aria-labelledby="result-title"><div class="result-panel"><small id="result-context"></small><h2 id="result-title"></h2><p id="result-subtitle"></p><div id="result-stats" class="result-stats"></div><div class="result-actions"><button id="result-continue" hidden>下一關</button><button id="result-retry">重新挑戰</button><button id="result-exit">返回選單</button></div></div></section>
+<section id="battle-result" hidden role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-context">
+  <div class="result-panel">
+    <div class="result-header">
+      <span id="result-emblem" class="result-emblem" aria-hidden="true"></span>
+      <div><small id="result-context"></small><h2 id="result-title"></h2></div>
+    </div>
+    <div id="result-stats" class="result-stats" role="group" aria-label="戰鬥摘要"></div>
+    <div class="result-actions"><button id="result-continue" hidden>下一關</button><button id="result-retry">重新挑戰</button><button id="result-exit">返回選單</button></div>
+  </div>
+</section>
 </section>
 <p id="status" role="status">兩位玩家共用同一個四位數房號。</p>
 </main>

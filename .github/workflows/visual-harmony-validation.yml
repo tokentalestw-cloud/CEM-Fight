@@ -58,6 +58,7 @@ jobs:
           done
           curl --fail http://localhost:3000/health
           node tests/browser-campaign-results.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-chapter2-enemy-art.cjs
           node tests/browser-premium-controls.cjs
           CEM_TEST_URL=http://localhost:3000 node tests/browser-split-skills.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-premium-hud.cjs

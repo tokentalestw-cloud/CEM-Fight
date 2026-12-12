@@ -459,20 +459,49 @@ body.fight #room.visual-harmony .actions .ultimate-attack.ultimate-ready::after{
 .stage-browser .ch2-stage-grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:6px 4px 12px;touch-action:pan-x;overscroll-behavior-x:contain}
 .stage-browser .ch2-card{flex:0 0 clamp(148px,35vw,235px);scroll-snap-align:start;touch-action:pan-x}
 .stage-browser .ch2-card img{pointer-events:none}
-#battle-result{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#030912d9;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
-.result-panel{width:min(100%,660px);max-height:100%;overflow:auto;border:1px solid #6e93b0;border-radius:16px;background:linear-gradient(145deg,#14283d,#0b1524);box-shadow:0 12px 50px #0009;padding:clamp(10px,2vw,22px);text-align:center;touch-action:pan-y}
-.result-panel h2{margin:.12rem 0;font-size:clamp(1.4rem,4vw,2.4rem);letter-spacing:.12em;color:#ffdb94}
-#battle-result[data-outcome="loss"] h2{color:#ff9e9a}
-.result-panel p{margin:.2rem 0 .6rem;color:#acc6dc;font-size:.85rem}
-.result-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.result-stat{background:#081626;border:1px solid #35516b;border-radius:8px;padding:6px 3px;min-width:0}
-.result-stat small{display:block;color:#a6c6dc;font-size:.68rem}
-.result-stat strong{display:block;font-variant-numeric:tabular-nums;font-size:clamp(.95rem,2.5vw,1.35rem)}
-.result-actions{display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-.result-actions button{min-height:36px;padding:.35rem .7rem;touch-action:manipulation}
-#result-continue{background:#1d675e;border-color:#80d7bc}
-@media(max-height:430px){.result-panel{padding:8px 12px}.result-stats{gap:4px}.result-stat{padding:3px}.result-panel h2{font-size:1.4rem}.result-panel p{margin:.15rem 0 .3rem}.result-actions{margin-top:6px}}
-@media(max-width:480px) and (orientation:portrait){.result-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#battle-result{
+ --result-accent:#f4cd85;--result-glow:#edb75d29;
+ position:absolute;inset:0;z-index:30;display:grid;place-items:center;
+ background:#030912dc;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ overflow:auto;touch-action:pan-y;
+}
+body.fight:has(#battle-result:not([hidden])) #status{visibility:hidden}
+#battle-result[data-outcome="loss"]{--result-accent:#ffaaa5;--result-glow:#e5767728}
+#battle-result[data-outcome="draw"]{--result-accent:#b9d8f0;--result-glow:#76b9ed27}
+.result-panel{
+ width:min(100%,500px);max-height:100%;overflow:auto;
+ border:1px solid #607b90;border-radius:18px;
+ background:radial-gradient(ellipse at 14% 0%,var(--result-glow),transparent 55%),linear-gradient(148deg,#142538,#0a1421 76%);
+ box-shadow:0 18px 50px #0009,inset 0 1px 0 #fff2;
+ padding:clamp(12px,2.8vw,24px);touch-action:pan-y;
+}
+.result-header{display:flex;align-items:center;gap:12px;margin-bottom:13px;min-width:0}
+.result-header>div{min-width:0}
+.result-header small{display:block;color:#bed0df;font-size:clamp(.68rem,1.4vw,.86rem);overflow-wrap:anywhere}
+.result-panel h2{margin:.1rem 0 0;color:var(--result-accent);font-size:clamp(1.4rem,4vw,2.15rem);line-height:1.08;letter-spacing:.045em}
+.result-emblem{
+ display:grid;place-items:center;flex:none;width:52px;height:52px;border:1px solid var(--result-accent);border-radius:14px;
+ color:var(--result-accent);background:var(--result-glow);
+}
+.result-icon{display:block;width:17px;height:17px;flex:none}
+.result-emblem>.result-icon{width:28px;height:28px}
+.result-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.result-stat{
+ min-width:0;display:grid;justify-items:center;gap:3px;padding:8px 4px;
+ background:#081626;border:1px solid #304a60;border-radius:10px;text-align:center;
+}
+.result-stat .result-icon{color:var(--result-accent)}
+.result-stat small{display:block;color:#b2c7d9;font-size:.72rem}
+.result-stat strong{font-variant-numeric:tabular-nums;font-size:clamp(1rem,2.5vw,1.34rem);line-height:1.05;color:#f2f7fc}
+.result-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:12px;flex-wrap:wrap}
+.result-actions button{min-height:44px;padding:.3rem .62rem;touch-action:manipulation;font-size:.87rem}
+.result-actions button:focus-visible{outline:2px solid var(--result-accent);outline-offset:2px}
+#result-continue,#result-continue[hidden]+#result-retry{background:#1d675e;border-color:#80d7bc}
+@media(max-height:340px){
+ .result-panel{padding:10px 12px}.result-header{margin-bottom:8px}.result-emblem{width:43px;height:43px}
+ .result-emblem>.result-icon{width:24px;height:24px}.result-stat{padding:5px 4px}.result-actions{margin-top:8px}
+}
+@media(max-width:380px){.result-actions{justify-content:center}.result-actions button{flex:auto}}
 
 /* Premium combat controls v4.4 — the original touch hitboxes/anchors stay intact. */
 body[class] #touch[data-control-theme]{

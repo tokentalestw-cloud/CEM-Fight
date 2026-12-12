@@ -363,60 +363,62 @@ export function drawChapter2StageForeground(ctx, stageId, w, h, tick, quality, g
 // ============================================================================
 export function drawChapter2Telegraphs(ctx, game, tick, {steady=false,cues=false}={}) {
   const zones = game?.telegraphs;
-  if (!zones || zones.length === 0) return;
-  const pulse = steady ? .55 : .55 + .35 * Math.sin(tick * .45);
+  if (!zones?.length) return;
+  const motion = steady ? 0 : (tick % 30) / 30;
+  const footprint = (z) => {
+    ctx.beginPath();
+    if(z.kind==="laser") ctx.rect(z.x-z.rx,z.y-z.ry,z.rx*2,z.ry*2);
+    else ctx.ellipse(z.x,z.y,z.rx,z.ry,0,0,Math.PI*2);
+  };
   ctx.save();
-  for (let i = 0; i < zones.length; i++) {
-    const z = zones[i];
-    const progress = clamp(1 - z.remaining / Math.max(1, z.duration), 0, 1);
-    if (z.kind === "safe") {
-      // Bright emerald-cyan safe zone during Boss Phase 3 Storm Cataclysm
-      ctx.fillStyle = `rgba(64, 255, 196, ${0.18 + 0.14 * pulse})`;
-      ctx.strokeStyle = `rgba(124, 255, 224, ${0.85})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#e6fff8";
-      ctx.font = "800 13px system-ui";
-      ctx.textAlign = "center";
-      ctx.fillText("安全區域 SAFE", z.x, z.y + 4);
-      ctx.textAlign = "start";
-    } else if (z.kind === "laser") {
-      // Laser warning lane
-      const h = z.ry * 2;
-      ctx.fillStyle = `rgba(255, 62, 118, ${0.16 + 0.22 * progress})`;
-      ctx.fillRect(z.x - z.rx, z.y - z.ry, z.rx * 2, h);
-      ctx.strokeStyle = `rgba(255, 196, 224, ${0.6 + 0.35 * pulse})`;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(z.x - z.rx, z.y - z.ry, z.rx * 2, h);
-    } else {
-      // Circular/elliptical ground strike warning
-      ctx.fillStyle = `rgba(255, 76, 62, ${0.14 + 0.24 * progress})`;
-      ctx.strokeStyle = `rgba(255, 208, 128, ${0.75})`;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Filling inner charge ring
-      ctx.fillStyle = `rgba(255, 108, 72, ${0.28})`;
-      ctx.beginPath();
-      ctx.ellipse(z.x, z.y, z.rx * progress, z.ry * progress, 0, 0, Math.PI * 2);
-      ctx.fill();
+  for (const z of zones) {
+    if (!(z.rx>0&&z.ry>0)) continue;
+    const progress=clamp(1-z.remaining/Math.max(1,z.duration),0,1);
+    const safe=z.kind==="safe", beam=z.kind==="laser";
+    const edge=safe?"#9afbe0":beam?"#ffb3d3":"#ffcca3";
+    const ink=safe?"52,183,155":beam?"215,65,131":"220,84,52";
+    const outer=safe?"#102923":"#20151e";
+    const w=z.rx*2,h=z.ry*2;
+    ctx.save();
+    footprint(z);
+    ctx.fillStyle=`rgba(${ink},${.14+(safe?.08:.22)*progress})`;
+    ctx.fill();
+    ctx.clip();
+    // Striped impact surface (clipped to the actual footprint) plus a charge sweep.
+    ctx.strokeStyle=`rgba(${ink},${.26+.20*progress})`;
+    ctx.lineWidth=2;
+    const stride=Math.max(14,Math.ceil((w+h)/34));
+    ctx.beginPath();
+    for(let x=-h+motion*stride;x<w;x+=stride){
+      ctx.moveTo(z.x-z.rx+x,z.y+z.ry);
+      ctx.lineTo(z.x-z.rx+x+h,z.y-z.ry);
     }
-    if (cues && z.kind !== "safe") {
-      // Mark the real danger footprint and its remaining warning time.
-      const label=z.kind==="laser"?"雷射":"落點";
+    ctx.stroke();
+    ctx.fillStyle=`rgba(${ink},.16)`;
+    ctx.fillRect(z.x-z.rx,z.y-z.ry,w*progress,h);
+    ctx.restore();
+
+    // A dark under-stroke and a patterned edge remain readable on both lit and dark floors.
+    footprint(z);
+    ctx.strokeStyle=outer; ctx.lineWidth=5; ctx.stroke();
+    ctx.strokeStyle=edge; ctx.lineWidth=2;
+    if(!safe) ctx.setLineDash(beam?[9,5]:[4,5]);
+    ctx.lineDashOffset=-Math.floor(motion*14);
+    ctx.stroke(); ctx.setLineDash([]);
+    if (!safe) {
+      ctx.beginPath(); ctx.strokeStyle=edge; ctx.lineWidth=1.6;
+      const marker=(x,d)=>{ctx.moveTo(x,z.y-5);ctx.lineTo(x+d*6,z.y);ctx.lineTo(x,z.y+5);};
+      marker(z.x-z.rx+3,1);marker(z.x+z.rx-3,-1);ctx.stroke();
+    }
+    if (safe || cues) {
+      const label=safe?"安全區域":beam?"雷射掃描":"落點";
       const seconds=Math.max(0,z.remaining/60).toFixed(1);
-      ctx.fillStyle="#241623de";
-      ctx.fillRect(z.x-33,z.y-10,66,17);
-      ctx.fillStyle="#ffe6d9";
-      ctx.font="800 11px system-ui";
-      ctx.textAlign="center";
-      ctx.fillText(`${label} ${seconds}s`,z.x,z.y+2);
-      ctx.textAlign="start";
+      ctx.font="800 11px system-ui"; ctx.textAlign="center";
+      const caption=safe?label:`${label} ${seconds}s`;
+      const badge=Math.ceil(ctx.measureText(caption).width)+16;
+      ctx.fillStyle=outer; ctx.fillRect(z.x-badge/2,z.y-10,badge,17);
+      ctx.fillStyle=edge; ctx.fillText(caption,z.x,z.y+2);
+      if(!safe) ctx.fillRect(z.x-badge/2,z.y+6,badge*progress,2);
     }
   }
   ctx.restore();

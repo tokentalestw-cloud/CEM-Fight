@@ -31,3 +31,16 @@ export function battleTime(ticks){
   const seconds=Math.max(0,Math.floor(ticks/60));
   return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
 }
+
+
+// Keep detailed telemetry for combat accounting, but only show useful outcomes.
+export function resultSummary(outcome,hero,stats,{duel=false}={}){
+  const life=hero?.maxHp>0&&Number.isFinite(hero.hp)?Math.round(Math.max(0,Math.min(1,hero.hp/hero.maxHp))*100):0;
+  const time=["time","用時",battleTime(stats.ticks)];
+  const health=["health","剩餘生命",life+"%"];
+  const defeated=["target","擊倒敵人",stats.defeated];
+  const combo=["combo","最高連擊",stats.maxCombo];
+  return duel
+    ? [time,outcome==="loss"?["target","命中",stats.hits]:health,combo]
+    : [time,defeated,outcome==="win"?health:combo];
+}
