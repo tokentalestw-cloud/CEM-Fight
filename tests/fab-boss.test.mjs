@@ -54,3 +54,13 @@ test("actual GameLoop triggers fab meeting at phase three and movement resumes",
  const x=hero.x;for(let i=0;i<120;i++)g.step({...idle,x:1});assert.equal(hero.x,x);
  for(let i=0;i<70;i++)g.step({...idle,x:1});assert.ok(hero.x>x);assert.equal(g.fabEncounter.meeting,null);
 });
+
+test("stand is a separate 2.2-second punishment with boss pause and recovery",()=>{
+ const {g,hero,boss}=match();const a=buildFabAttack("stand",hero,boss,10);
+ assert.equal(a.hitAt-10,82);g.fabEncounter.attack=a;g.tick=a.hitAt;
+ stepFabEncounter(g,damage,enter);assert.equal(hero.hp,452);assert.equal(hero.fabLockKind,"stand");
+ assert.equal(hero.immobilizedUntil,g.tick+132);assert.ok(hero.fabControlImmuneUntil>hero.immobilizedUntil);
+ const until=hero.immobilizedUntil;
+ g.tick=until-1;stepFabEncounter(g,damage,enter);assert.equal(hero.hp,452);assert.ok(boss.fabBusy);
+ g.tick=until;stepFabEncounter(g,damage,enter);assert.equal(hero.fabLockKind,null);assert.equal(boss.fabBusy,false);assert.ok(g.fabEncounter.nextAt>g.tick);
+});

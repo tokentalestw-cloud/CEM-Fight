@@ -52,20 +52,20 @@ function alarm(ctx,z,t,a,meeting){
  ctx.save();ctx.beginPath();ctx.ellipse(z.x,z.y,z.rx,z.ry,0,0,TAU);ctx.clip();ctx.strokeStyle=meeting?"#fbd18c38":"#ff9b7c44";ctx.lineWidth=5;
  for(let x=z.x-z.rx-70;x<z.x+z.rx;x+=22){ctx.beginPath();ctx.moveTo(x,z.y+z.ry);ctx.lineTo(x+70,z.y-z.ry);ctx.stroke();}
  ctx.restore();
- txt(ctx,meeting?"緊急召集":"⚠ MO ALARM",z.x,z.y-5,15,meeting?"#fff2d0":"#ffead2");
- txt(ctx,remaining>0?"離開警戒區 "+(Math.ceil(remaining/6)/10).toFixed(1)+"s":meeting?"會議召集":"機台異常",z.x,z.y+12,12,"#ffffff");
+ txt(ctx,a.kind==="stand"?"原地罰站":meeting?"緊急召集":"⚠ MO ALARM",z.x,z.y-5,15,meeting?"#fff2d0":"#ffead2");
+ txt(ctx,remaining>0?"離開警戒區 "+(Math.ceil(remaining/6)/10).toFixed(1)+"s":a.kind==="stand"?"違規待命":meeting?"會議召集":"機台異常",z.x,z.y+12,12,"#ffffff");
 }
 export function drawFabFloor(ctx,game){
  const f=game.fabEncounter;if(!f||game.result!==null)return;
  const a=f.attack,t=game.tick,hero=game.players[0];ctx.save();
  if(a)for(const z of a.zones)if(a.kind==="wafer")wafer(ctx,z,t,a);else alarm(ctx,z,t,a,a.kind==="meeting");
- if(hero?.fabLockKind==="mo"&&hero.fabLockUntil>t){
+ if(["mo","stand"].includes(hero?.fabLockKind)&&hero.fabLockUntil>t){
    const x=hero.x,y=hero.y;ctx.lineWidth=2;
    ellipse(ctx,x,y,43,19,"#c733383d","#ff917d");
    ctx.strokeStyle="#ed655a9c";ctx.fillStyle="#fa594b19";ctx.fillRect(x-40,y-100,80,100);
    for(let dx=-36;dx<=36;dx+=12){ctx.beginPath();ctx.moveTo(x+dx,y-100);ctx.lineTo(x+dx,y);ctx.stroke();}
    ellipse(ctx,x,y-100,43,19,null,"#ff93849c");
-   txt(ctx,"MO · HOLD",x,y-115,12,"#ffe0c4");
+   txt(ctx,hero.fabLockKind==="stand"?"原地罰站":"MO · HOLD",x,y-115,12,"#ffe0c4");
  }
  ctx.restore();
 }
@@ -126,7 +126,7 @@ export function drawFabMeetingWorld(ctx,game){
 export function drawFabHud(ctx,game){
  const f=game.fabEncounter;if(!f||game.result!==null)return;
  const m=f.meeting,a=f.attack,hero=game.players[0];
- const mo=hero?.fabLockKind==="mo"&&hero.fabLockUntil>game.tick;
+ const mo=["mo","stand"].includes(hero?.fabLockKind)&&hero.fabLockUntil>game.tick;
  if(!m&&!a&&!mo)return;
  ctx.save();
  if(m){
@@ -138,7 +138,7 @@ export function drawFabHud(ctx,game){
    txt(ctx,"究責中 · "+(Math.ceil(remaining/6)/10).toFixed(1)+"s",480,203,10,"#ffc88e");
  }else if(mo){
    frame(ctx,310,140,340,31,"#ff876a");
-   txt(ctx,"MO 停線・原地待命 "+(Math.ceil((hero.fabLockUntil-game.tick)/6)/10).toFixed(1)+"s",480,160,15,"#ffe2ce","center",320);
+   txt(ctx,(hero.fabLockKind==="stand"?"原地罰站 ":"MO 停線・原地待命 ")+(Math.ceil((hero.fabLockUntil-game.tick)/6)/10).toFixed(1)+"s",480,160,15,"#ffe2ce","center",320);
  }else if(a&&game.tick<a.hitAt){
    const spec=FAB_ATTACKS[a.kind],remaining=a.hitAt-game.tick;
    frame(ctx,310,140,340,28,a.kind==="wafer"?"#e9c889":"#ff876a");
