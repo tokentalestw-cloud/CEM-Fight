@@ -41,7 +41,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3197";
     await page.waitForFunction(()=>window.__cemEngine3.game.players[0].cooldown.skill2>0);
     assert.equal(await page.evaluate(()=>window.__cemEngine3.game.players[0].cooldown.skill1),0);
     await page.goto(base+"/solo/");
-    await page.selectOption("#fighter","fu");
+    await page.click('#campaign-fighters [data-fighter="fu"]');
     await page.tap("#create");
     await page.waitForFunction(()=>window.__cemEngine3?.game.mode==="solo");
     await skill("skill2").tap();
