@@ -46,3 +46,5 @@ test("legacy backdrop grading is restricted to four campus stages",()=>{
   for(const stage of ["lawn","cafeteria","materials","delta"]) assert.match(legacyBackdropGrade(stage),/^saturate\(/);
   for(const stage of ["library","plum","ch2_stage01","ch2_stage06","unknown"]) assert.equal(legacyBackdropGrade(stage),null);
 });
+
+test("legacy grade rejects inherited keys",()=>{for(const key of ["constructor","toString","__proto__"])assert.equal(legacyBackdropGrade(key),null);});
