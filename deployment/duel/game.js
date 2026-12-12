@@ -1,3 +1,5 @@
+import {createBattleStats,recordBattleEvents,battleTime} from "./training/battle-results.mjs";
+import {harmonyStages} from "./training/visual-harmony.mjs";
 import {predictedOffset,smoothPosition} from "./training/network-motion.mjs";
 import {wardrobePreferenceKey} from "./rig-review/skins.mjs";
 import {configureTouchLayout} from "./training/control-layout.mjs";
@@ -14,7 +16,7 @@ import {visuals} from "./training/animation-data.mjs";
 import {InputManager} from "./training/input.mjs";
 import {AudioManager, CameraController, EffectManager} from "./training/render.mjs";
 import {CH2_STAGES, CH2_ASSET_MANIFEST, CHAPTER2_META} from "./training/chapter2-data.mjs";
-import {loadCampaignProgress, markChapter1Cleared, markChapter2StageCleared, isChapter2StageUnlocked, isBetaDebugEnabled} from "./training/chapter2-progress.mjs";
+import {loadCampaignProgress, markChapter1Cleared, markChapter1StageCleared, isChapter1StageUnlocked, markChapter2StageCleared, isChapter2StageUnlocked, isBetaDebugEnabled} from "./training/chapter2-progress.mjs";
 import {Chapter2MusicEngine} from "./training/chapter2-audio.mjs";
 
 const $ = id => document.getElementById(id);
@@ -22,7 +24,7 @@ const inMatch = () => !$("room")?.hidden;
 
 // Lock viewport against browser pan/zoom during combat
 document.addEventListener("touchmove", event => {
-  if (inMatch() || event.touches.length > 1) event.preventDefault();
+  if ((inMatch() && !event.target.closest?.("#battle-result")) || event.touches.length > 1) event.preventDefault();
 }, {passive: false});
 for (const type of ["gesturestart", "gesturechange"]) {
   document.addEventListener(type, event => event.preventDefault(), {passive: false});
@@ -32,6 +34,7 @@ addEventListener("scroll", () => { if (inMatch() && (scrollX || scrollY)) scroll
 const solo = location.pathname.replace(/\/$/, "") === "/solo";
 const betaDebug = isBetaDebugEnabled();
 const urlParams = new URLSearchParams(location.search);
+let selectedCh1Stage = Math.max(0,Math.min(5,Number(urlParams.get("stage"))||0));
 let selectedChapter = urlParams.get("chapter") === "2" ? 2 : 1;
 let selectedCh2Stage = Math.max(0, Math.min(CH2_STAGES.length - 1, Number(urlParams.get("stage")) || 0));
 let campaignProgress = loadCampaignProgress();
@@ -39,67 +42,53 @@ const ch2Music = new Chapter2MusicEngine();
 
 function renderCampaignSelector() {
   if (!solo) return;
-  campaignProgress = loadCampaignProgress();
-  $("campaign-panel").hidden = false;
-  $("tab-ch1").classList.toggle("active", selectedChapter === 1);
-  $("tab-ch2").classList.toggle("active", selectedChapter === 2);
-  $("ch1-pane").hidden = selectedChapter !== 1;
-  $("ch2-pane").hidden = selectedChapter !== 2;
-  if ($("ch2-beta-debug")) $("ch2-beta-debug").hidden = !betaDebug;
-
-  if (selectedChapter === 1) {
-    $("heading").textContent = "單人闖關 · 第一章";
-    document.title = "CEM FIGHT｜單人闖關 · 第一章";
-    $("create").textContent = "開始第一章闖關（1–6 關）";
-    $("status").textContent = "六大清大著名地標 · 最終迎戰第一章 Boss「HY」（Coin/18650 電芯、論文風暴、CV 充放電曲線）！";
-  } else {
-    $("heading").textContent = `單人闖關 · 第二章`;
-    document.title = `CEM FIGHT｜第二章 ${CHAPTER2_META.titleZh}`;
-    const st = CH2_STAGES[selectedCh2Stage] ?? CH2_STAGES[0];
-    $("create").textContent = `進入 ${st.code} ${st.nameZh}`;
-    $("status").textContent = `${CHAPTER2_META.titleZh}（${CHAPTER2_META.titleEn}）· 選擇已解鎖關卡出擊！`;
+  campaignProgress=loadCampaignProgress();
+  const ch1=selectedChapter===1;
+  const allowed=i=>ch1?isChapter1StageUnlocked(i,campaignProgress):isChapter2StageUnlocked(i,campaignProgress,betaDebug);
+  let selected=ch1?selectedCh1Stage:selectedCh2Stage;
+  if(!allowed(selected))selected=0;
+  if(ch1)selectedCh1Stage=selected;else selectedCh2Stage=selected;
+  $("campaign-panel").hidden=false;
+  $("tab-ch1").classList.toggle("active",ch1);
+  $("tab-ch2").classList.toggle("active",!ch1);
+  $("tab-ch1").setAttribute("aria-selected",String(ch1));
+  $("tab-ch2").setAttribute("aria-selected",String(!ch1));
+  $("ch1-pane").hidden=!ch1;$("ch2-pane").hidden=ch1;
+  $("ch2-beta-debug").hidden=!betaDebug;
+  $("heading").textContent=ch1?"單人闖關 · 第一章":"單人闖關 · 第二章";
+  document.title="CEM FIGHT｜"+$("heading").textContent;
+  $("status").textContent="左右滑動瀏覽關卡，選擇已解鎖關卡出擊。";
+  const ch1Cleared=campaignProgress.ch1Cleared?6:campaignProgress.ch1ClearedStages.length;
+  $("ch1-progress-badge").textContent="進度 "+ch1Cleared+"/6";
+  $("ch2-progress-badge").textContent="進度 "+campaignProgress.ch2ClearedStages.length+"/6";
+  const stages=ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5,thumb:harmonyStages[st.stage]?.backdrop??"nthu-"+st.stage+".jpg"})):CH2_STAGES.map(st=>({...st,thumb:CH2_ASSET_MANIFEST.backgrounds[st.id]?.thumb}));
+  const grid=$(ch1?"ch1-stage-grid":"ch2-stage-grid");
+  grid.replaceChildren();
+  function selectStage(index){
+    if(!allowed(index))return;
+    selected=index;
+    if(ch1)selectedCh1Stage=index;else selectedCh2Stage=index;
+    for(const card of grid.children){
+      const active=Number(card.dataset.stageIndex)===index;
+      card.classList.toggle("selected",active);
+      card.setAttribute("aria-pressed",String(active));
+    }
+    $("create").textContent="進入 "+stages[index].code+" "+stages[index].nameZh;
   }
-
-  const clearedCount = campaignProgress.ch2ClearedStages.length;
-  if ($("ch2-progress-badge")) {
-    $("ch2-progress-badge").textContent = campaignProgress.ch2Completed
-      ? `✦ 全章通關 (${clearedCount}/6)`
-      : `進度 ${clearedCount}/6`;
-  }
-
-  const grid = $("ch2-stage-grid");
-  if (!grid) return;
-  grid.innerHTML = "";
-  for (const stage of CH2_STAGES) {
-    const unlocked = isChapter2StageUnlocked(stage.index, campaignProgress, betaDebug);
-    const cleared = campaignProgress.ch2ClearedStages.includes(stage.id);
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = `ch2-card${stage.isBoss ? " boss" : ""}${selectedCh2Stage === stage.index ? " selected" : ""}`;
-    card.disabled = !unlocked;
-    card.dataset.stageIndex = String(stage.index);
-    const thumb = CH2_ASSET_MANIFEST.backgrounds[stage.id]?.thumb ?? "";
-    const badgeHtml = !unlocked
-      ? `<span class="ch2-badge locked">🔒 未解鎖</span>`
-      : stage.isBoss
-        ? `<span class="ch2-badge boss">${cleared ? "★ BOSS 已通關" : "★ BOSS 決戰"}</span>`
-        : cleared
-          ? `<span class="ch2-badge clear">✓ 已通關</span>`
-          : `<span class="ch2-badge">${stage.waves.length} 波</span>`;
-    card.innerHTML = `
-      <img src="/duel/art/${thumb}" alt="${stage.nameZh}" loading="lazy">
-      ${badgeHtml}
-      <div class="ch2-card-body">
-        <div class="ch2-card-title">${stage.code} ${stage.nameZh}</div>
-        <div class="ch2-card-meta"><span>${stage.nameEn}</span></div>
-      </div>
-    `;
-    card.onclick = () => {
-      selectedCh2Stage = stage.index;
-      renderCampaignSelector();
-    };
+  for(const stage of stages){
+    const unlocked=allowed(stage.index);
+    const cleared=ch1?(campaignProgress.ch1Cleared||campaignProgress.ch1ClearedStages.includes(stage.index)):campaignProgress.ch2ClearedStages.includes(stage.id);
+    const card=document.createElement("button");
+    card.type="button";card.className="ch2-card"+(stage.isBoss?" boss":"");
+    card.disabled=!unlocked;card.dataset.stageIndex=String(stage.index);
+    const badge=!unlocked?"未解鎖":cleared?"✓ 已通關":stage.isBoss?"★ BOSS":"可挑戰";
+    card.innerHTML=`<img src="/duel/art/${stage.thumb}" alt="" loading="lazy"><span class="ch2-badge ${!unlocked?"locked":cleared?"clear":stage.isBoss?"boss":""}">${badge}</span><div class="ch2-card-body"><div class="ch2-card-title">${stage.code} ${stage.nameZh}</div><div class="ch2-card-meta">${stage.nameEn}</div></div>`;
+    card.onclick=()=>selectStage(stage.index);
     grid.append(card);
   }
+  selectStage(selected);
+  for(const button of grid.parentElement.querySelectorAll("[data-scroll]"))button.onclick=()=>grid.scrollBy({left:Number(button.dataset.scroll)*Math.max(150,grid.clientWidth*.75),behavior:"smooth"});
+  requestAnimationFrame(()=>{const card=grid.children[selected];if(card&&!grid.closest("[hidden]"))grid.scrollLeft=Math.max(0,card.offsetLeft-grid.children[0].offsetLeft);});
 }
 
 if (solo) {
@@ -170,6 +159,38 @@ function updateSkillButtons(charId, cooldownSecMap, currentEnergy) {
 let soloGame = null;
 let soloPrev = [];
 let soloActive = false;
+let battleStats=createBattleStats(), countedDefeats=new WeakSet(), settlement=null, duelStartTick=null;
+
+function resetSettlement(){
+  settlement=null;battleStats=createBattleStats();duelStartTick=null;
+  $("battle-result").hidden=true;
+}
+function showSettlement(outcome,hero,context,{next=false,duel=false}={}){
+  if(settlement)return;
+  settlement={next,duel};input.clear();
+  const root=$("battle-result");root.dataset.outcome=outcome;
+  $("result-context").textContent=context;
+  $("result-title").textContent=outcome==="win"?"作戰勝利":outcome==="draw"?"平手":"作戰失敗";
+  $("result-subtitle").textContent=kitProfiles[hero?.id]?.name??"研究員";
+  const stats=battleStats;
+  const values=[["戰鬥時間",battleTime(stats.ticks)],["剩餘生命",Math.ceil(hero?.hp??0)+" / "+(hero?.maxHp??0)],["輸出傷害",Math.round(stats.damageDealt)],["承受傷害",Math.round(stats.damageTaken)],["命中次數",stats.hits],["受到命中",stats.received],["成功格擋",stats.guards],["最高連擊",stats.maxCombo],["技能施放",stats.skills],["大絕施放",stats.ultimate],["普攻施放",stats.attacks],duel?["攻擊遭格擋",stats.blocked]:["擊倒敵人",stats.defeated]];
+  $("result-stats").replaceChildren(...values.map(([label,value])=>{
+    const cell=document.createElement("div");cell.className="result-stat";
+    const caption=document.createElement("small");caption.textContent=label;
+    const number=document.createElement("strong");number.textContent=String(value);
+    cell.append(caption,number);return cell;
+  }));
+  $("result-continue").hidden=!next;
+  $("result-retry").hidden=duel;
+  $("touch").hidden=true;
+  root.hidden=false;
+}
+$("result-continue").onclick=()=>{
+  if(!settlement?.next)return;
+  resetSettlement();input.clear();$("touch").hidden=false;
+};
+$("result-retry").onclick=()=>{if(soloGame)startSoloCampaign(soloGame.soloStageIndex);};
+$("result-exit").onclick=()=>{if(solo)leaveSoloCampaign();else leaveDuelRoom();};
 
 function snapCoords(players, out) {
   out.length = players.length;
@@ -184,7 +205,10 @@ async function startSoloCampaign(overrideStageIndex = null) {
   input.clear();
   ch2Music.stop();
   const heroId = $("fighter").value || "xiang";
-  const stageIdx = overrideStageIndex !== null ? overrideStageIndex : (selectedChapter === 2 ? selectedCh2Stage : 0);
+  const stageIdx = overrideStageIndex !== null ? overrideStageIndex : (selectedChapter === 2 ? selectedCh2Stage : selectedCh1Stage);
+  const progress=loadCampaignProgress();
+  if(!(selectedChapter===2?isChapter2StageUnlocked(stageIdx,progress,betaDebug):isChapter1StageUnlocked(stageIdx,progress)))return;
+  soloActive=false; resetSettlement(); countedDefeats=new WeakSet();
   const debugPhaseVal = betaDebug && $("ch2-debug-phase")?.value ? Number($("ch2-debug-phase").value) : null;
   const campaign = new GameLoop(heroId, {
     mode: "solo",
@@ -222,6 +246,7 @@ async function startSoloCampaign(overrideStageIndex = null) {
 }
 
 function leaveSoloCampaign() {
+  resetSettlement();
   input.clear();
   audio.music(false);
   ch2Music.stop();
@@ -472,6 +497,7 @@ function connectDuelSocket(initialPayload) {
       if (netGameView && !wasWaiting) snapCoords(netGameView.players, netPrev);
       const prevPlayers = (!wasWaiting && netGameView?.players) ? netGameView.players : [];
       const mapped = msg.fighters.map((sf, idx) => mapServerFighterToEngine(sf, idx, prevPlayers[idx], tick));
+      if(!settlement){duelStartTick??=tick; battleStats.ticks=Math.max(battleStats.ticks,tick-duelStartTick);recordBattleEvents(battleStats,msg.events,netSession?.slot??0);}
 
       for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? null;
       renderDuelCosmetics(mapped);
@@ -554,6 +580,7 @@ function connectDuelSocket(initialPayload) {
         updateSkillButtons(me.id, me.cooldown, me.energy);
       }
       window.__cemEngine3 = {game: netGameView, camera, effects, input, netSession};
+      if(msg.winner!==null&&msg.winner!==undefined)showSettlement(msg.winner===-1?"draw":msg.winner===netSession?.slot?"win":"loss",me,"雙人連線對戰",{duel:true});
     }
   });
 
@@ -586,6 +613,7 @@ function inMatchEnded() {
 }
 
 function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號。") {
+  resetSettlement();
   input.clear();audio.music(false);
   reconnecting = false; reconnectAttempts = 0;
   netSession = null;
@@ -607,6 +635,7 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
 }
 
 function resetDuelEffects() {
+  resetSettlement();
   const shakeEnabled = effects.shakeEnabled;
   effects = new EffectManager();
   effects.shakeEnabled = shakeEnabled;
@@ -751,7 +780,7 @@ function frameLoop(now) {
   const debugOpts = debugEnabled ? {hit: true, hurt: true, push: true, projectile: true} : null;
 
   const canPlayMusic = musicEnabled && !document.hidden && !document.body.classList.contains("portrait-blocked") &&
-    (solo ? !!(soloActive && soloGame?.result === null) : !!(inMatch() && netGameView && !netGameView.waitingForPeer && !inMatchEnded()));
+    (solo ? !!(soloActive && soloGame?.result === null && !settlement) : !!(inMatch() && netGameView && !netGameView.waitingForPeer && !inMatchEnded()));
   if (solo && soloGame?.chapter === 2) {
     audio.music(false);
     if (canPlayMusic) {
@@ -767,9 +796,12 @@ function frameLoop(now) {
 
   if (solo && soloActive && soloGame) {
     const alpha = clock.advance(now, () => {
+      if(settlement)return;
       snapCoords(soloGame.players, soloPrev);
       const cmd = input.read();
       const events = soloGame.step(cmd);
+      battleStats.ticks++;recordBattleEvents(battleStats,events);
+      for(const foe of soloGame.players.slice(1))if(foe.hp<=0&&!countedDefeats.has(foe)){countedDefeats.add(foe);battleStats.defeated++;}
       effects.add(events, soloGame.players);
       if (camera.stagePresentation && soloGame.chapter===2) camera.encounter.onEvents(soloGame,events);
       audio.play(events);
@@ -792,6 +824,8 @@ function frameLoop(now) {
             campaignProgress = markChapter2StageCleared(ev.stageId);
             selectedCh2Stage = Math.min(CH2_STAGES.length - 1, ev.stageIndex + 1);
           }
+          if(ev.chapter===1){campaignProgress=markChapter1StageCleared(ev.stageIndex);selectedCh1Stage=Math.min(5,ev.stageIndex+1);}
+          showSettlement("win",soloGame.players[0],"第"+soloGame.chapter+"章 · "+soloGame.stageTitle,{next:true});
           $("status").textContent = `突破關卡！回復生命 → 前往 ${ev.nextStage}`;
           setTimeout(() => { if (soloActive && soloGame?.result === null) $("status").textContent = ""; }, 2000);
         } else if (ev.kind === "chapter1-clear") {
@@ -813,6 +847,7 @@ function frameLoop(now) {
         camera.lineupCount = soloGame.players.length;
       }
       if (soloGame.result !== null) {
+        showSettlement(soloGame.result===0?"win":"loss",soloGame.players[0],"第"+soloGame.chapter+"章 · "+soloGame.stageTitle);
         $("retry-stage").hidden = false;
         if (soloGame.chapter === 2) {
           $("status").textContent = soloGame.result === 0
