@@ -21,7 +21,7 @@ export function buildCrisisZones(kind,hero,phase){
  return [{x,y,rx:p.rx,ry:p.ry}];
 }
 export function stepProductionCrisis(game,hero,boss,{hit,stand}){
- const s=game.productionCrisis;if(!s||hero.hp<=0||boss?.hp<=0||game.result!==null)return;
+ const s=game.productionCrisis;if(!s||!boss||hero.hp<=0||boss.hp<=0||game.result!==null)return;
  const now=game.tick;
  if(s.visual&&now>=s.visual.until)s.visual=null;
  if(s.active){
@@ -31,9 +31,10 @@ export function stepProductionCrisis(game,hero,boss,{hit,stand}){
    s.next=now+p.recovery;
    const contact=a.zones.some(z=>hazardContains(hero,z))&&hero.z<45&&hero.invul<=0&&!["Knockdown","GetUp","Defeat"].includes(hero.state);
    if(contact){
+     const guarded=/^Guard(Start|Loop|Hit)$/.test(hero.state)&&hero.face*(boss.x-hero.x)>=0;
      hit(boss,hero,{key:"skill2",damage:p.damage,push:0,lift:0,stun:10,stop:3,breakArmor:false},[hero.x,hero.y,hero.z+60]);
      // Control has its own immunity and never chains from one meeting to the next.
-     if(p.lock&&hero.hp>0&&now>=(hero.productionImmuneUntil??0)&&hero.state!=="Skill3"&&!hero.knock){
+     if(p.lock&&!guarded&&hero.hp>0&&now>=(hero.productionImmuneUntil??0)&&hero.state!=="Skill3"&&!hero.knock){
        stand(hero,p.lock,a.kind);
        hero.productionImmuneUntil=now+p.lock+240;
        s.next=Math.max(s.next,now+p.lock+96);
@@ -46,6 +47,7 @@ export function stepProductionCrisis(game,hero,boss,{hit,stand}){
  if(now<s.next||boss.move||boss.freeze>0||hero.immobilizedUntil>now||s.meetingUntil>now)return;
  const kind=crisisPattern(game.bossPhase??1,s.sequence++),p=crisisPatterns[kind];
  const zones=buildCrisisZones(kind,hero,game.bossPhase??1);
+ boss.queued?.clear();
  s.active={kind,zones,start:now,at:now+p.warning};
  game.events.push({kind:"production-crisis-warning",crisis:kind,x:hero.x,y:hero.y,z:0});
 }
