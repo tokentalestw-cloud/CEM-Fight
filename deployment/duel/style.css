@@ -573,3 +573,102 @@ body[class] #touch[data-control-theme] #stick span{
 }
 @keyframes cem-insignia-breathe{0%,100%{opacity:.55}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready .cem-ornament{animation:none}}
+
+/* 4.6 — one-screen campaign selection; only the stage rail scrolls horizontally. */
+body.solo-campaign:not(:has(#room:not([hidden]))) main{
+ height:100dvh;max-height:100dvh;overflow:hidden;display:flex;flex-direction:column;
+ padding:max(5px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+}
+body.solo-campaign .site-head{flex:none;margin:0 0 5px;padding:0 0 4px}
+body.solo-campaign .site-head h1{font-size:clamp(15px,4.6dvh,24px);line-height:1.1;margin:0}
+body.solo-campaign .site-head small{display:none}
+body.solo-campaign .site-head a{font-size:12px;padding:4px 10px;white-space:nowrap}
+body.solo-campaign #lobby{width:100%;max-width:58rem;flex:0 1 auto;min-height:0;margin:0 auto;gap:5px;align-content:start}
+#campaign-fighters{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+#campaign-fighters button{min-height:30px;padding:4px 1px;font-size:clamp(11px,3.3dvh,15px);white-space:nowrap;background:#14263b;border-color:#47617b;touch-action:manipulation}
+#campaign-fighters button.selected{background:#e9c58c;color:#182334;border-color:#fff0c6;font-weight:850}
+body.solo-campaign #campaign-panel{margin:0;gap:4px;min-height:0}
+body.solo-campaign .chapter-tabs{gap:5px}
+body.solo-campaign .chapter-tab{min-height:30px;padding:4px 6px;font-size:clamp(11px,3.3dvh,15px);touch-action:manipulation}
+body.solo-campaign .ch2-head{margin:0 0 3px;padding:3px 7px;border-radius:6px;min-height:25px}
+body.solo-campaign .ch2-head strong{font-size:clamp(11px,3dvh,15px)}
+body.solo-campaign .ch2-head small{display:none}
+body.solo-campaign .ch2-progress{font-size:10px;padding:2px 6px}
+body.solo-campaign .stage-browser{grid-template-columns:27px minmax(0,1fr) 27px;gap:4px}
+body.solo-campaign .stage-browser>button{min-height:48px}
+body.solo-campaign .stage-browser .ch2-stage-grid{overflow-x:auto;overflow-y:hidden;gap:8px;padding:3px 3px 5px;scrollbar-width:none;touch-action:pan-x}
+body.solo-campaign .stage-browser .ch2-stage-grid::-webkit-scrollbar{display:none}
+body.solo-campaign .stage-browser .ch2-card{flex:0 0 clamp(145px,25vw,210px);gap:0;border-radius:7px}
+body.solo-campaign .ch2-card img{aspect-ratio:auto;height:clamp(34px,calc(100dvh - 255px),150px);object-fit:cover}
+body.solo-campaign .ch2-card-body{padding:4px 5px;min-height:30px;align-content:center}
+body.solo-campaign .ch2-card-title{font-size:clamp(11px,3dvh,14px);line-height:1.2}
+body.solo-campaign .ch2-card-meta{display:none}
+body.solo-campaign .ch2-card:hover:not(:disabled){transform:none}
+body.solo-campaign #create{min-height:35px;padding:4px 8px;font-size:clamp(13px,3.8dvh,18px);touch-action:manipulation}
+body.solo-campaign:not(:has(#room:not([hidden]))) #status{flex:none;margin:4px auto 0;font-size:11px;line-height:1.25;text-align:center}
+body.solo-campaign .ch2-debug{margin:2px 0 0;padding:2px 5px;font-size:10px;gap:4px}
+body.solo-campaign .ch2-debug select{min-height:23px;padding:1px 4px;font-size:10px}
+@media(max-height:330px){
+ body.solo-campaign #lobby{gap:3px}
+ body.solo-campaign .stage-browser .ch2-card img{height:clamp(24px,calc(100dvh - 245px),72px)}
+ body.solo-campaign .ch2-card-body{min-height:25px;padding:2px 4px}
+ body.solo-campaign .chapter-tab,#campaign-fighters button{min-height:26px;padding:2px}
+ body.solo-campaign #create{min-height:30px}
+}
+/* 4.6 — legibility first: fixed command names and a universal semantic status palette. */
+body[class] #touch[data-control-theme] .actions button{
+ gap:1px;justify-content:center;filter:none;
+}
+body[class] #touch[data-control-theme] .actions button b,
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready b{
+ position:relative;z-index:4;color:#fff;font-size:clamp(11px,3.2dvh,16px);
+ font-weight:900;line-height:1.05;text-shadow:0 1px 3px #000,0 0 2px #000;
+ margin:0;max-width:95%;
+}
+body[class] #touch[data-control-theme] .actions button.primary-attack b{font-size:clamp(15px,4.6dvh,23px)}
+body[class] #touch[data-control-theme] .actions button .cem-icon,
+body[class] #touch[data-control-theme] .actions button:has(small:not(:empty)) .cem-icon{
+ width:32%;height:32%;flex:0 0 32%;margin:0;color:#e4edf6;opacity:1;
+}
+body[class] #touch[data-control-theme] .actions button:not([data-skill-state]) .cem-icon{width:39%;height:39%;flex-basis:39%}
+body[class] #touch[data-control-theme] .actions button.primary-attack .cem-icon{width:43%;height:43%;flex-basis:43%}
+body[class] #touch[data-control-theme] .actions button .cem-ornament{opacity:.34}
+body[class] #touch[data-control-theme] .actions button[data-skill-state]{
+ background:radial-gradient(circle at 50% 35%,#304355,#0a1420 75%);opacity:1;filter:none;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state] small,
+body[class] #touch[data-control-theme] .actions button.cooling small{
+ position:relative;z-index:4;inset:auto;display:block;line-height:1.05;
+ padding:1px 3px;border-radius:4px;font-size:clamp(10px,2.7dvh,13px);
+ font-weight:850;white-space:nowrap;text-shadow:none;color:#e6edf4;background:#07101c;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="ready"]{
+ border-color:#a4ffd0;background:radial-gradient(circle at 50% 40%,#245f49,#0d2926 78%);
+ box-shadow:0 0 7px #72e8b477,inset 0 0 0 2px #0a1520,inset 0 0 0 4px #5cbf91,inset 0 0 0 6px #142e2d;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="ready"] small{color:#c2ffdb;background:#0d3828}
+body.fight #room.visual-harmony #touch[data-control-theme] .actions .ultimate-attack.ultimate-ready,
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready{
+ border-color:#fff0b1;background:radial-gradient(circle at 50% 36%,#80632b,#34281b 75%);
+ box-shadow:0 0 11px #e9c76b99,inset 0 0 0 2px #241b16,inset 0 0 0 5px #eac775,inset 0 0 0 7px #493a23;
+}
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready small{color:#d4ffdc;background:#15392a}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="cooldown"]{
+ border-color:#7f9bb4;background:#111d2d;filter:none;opacity:1;
+ box-shadow:inset 0 0 0 3px #101927,inset 0 0 0 5px #43586e,0 3px 8px #000a;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="cooldown"]::before{
+ background:conic-gradient(from 0deg,#03070dda var(--cooldown,0%),transparent 0);z-index:1;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="cooldown"] .cem-icon{opacity:.35}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="cooldown"] b{opacity:1}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="cooldown"] small{font-size:clamp(13px,3.8dvh,20px);color:#fff;background:#101b2a}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="energy"],
+body[class] #touch[data-control-theme] .actions button[data-skill-state="locked"]{
+ border-color:#8b8d99;background:#232a35;opacity:1;filter:none;
+ box-shadow:inset 0 0 0 3px #141d29,inset 0 0 0 5px #515d69;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="energy"] small{color:#ffd5a0;background:#422f23}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="locked"] small{color:#ffe2e2;background:#482b35}
+body[class] #touch[data-control-theme] .actions.fighter-behind-controls button:not(.held):not(:focus-visible){opacity:.85}
+body[class] #touch[data-control-theme] .actions button.held{transform:scale(.93);filter:brightness(1.15)}
