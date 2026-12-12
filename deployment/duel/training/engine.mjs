@@ -1079,6 +1079,7 @@ export class GameLoop {
   skipBossIntro() {
     if (this.bossIntroTicks > 0) {
       this.bossIntroTicks = 0;
+      if(this.productionCrisis)this.productionCrisis.next=this.tick+80;
       this.events.push({kind: "boss-intro-end"});
     }
   }
