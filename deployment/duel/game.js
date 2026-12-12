@@ -215,6 +215,7 @@ async function startSoloCampaign(overrideStageIndex = null) {
     level: "normal",
     chapter: selectedChapter,
     stageIndex: stageIdx,
+    allowChapter1StageSelect: selectedChapter===1,
     debugBossPhase: debugPhaseVal
   });
   soloGame = campaign;
