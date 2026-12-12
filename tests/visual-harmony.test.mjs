@@ -26,3 +26,17 @@ test("harmony covers both chapters and all newly registered art exists", () => {
   }
   assert.ok(harmonyStages[CH2_BOSS_ZEPHYR_X.stage].enemies[CH2_BOSS_ZEPHYR_X.art]);
 });
+
+import { sampleActorLight } from "../deployment/duel/training/stage-light.mjs";
+
+test("actor skill lighting is bounded, local and expires", () => {
+  const wave={x:100,y:100,z:0,r1:80,color:"#ff8800",age:0,life:20};
+  assert.deepEqual(sampleActorLight([],100,100),null);
+  const near=sampleActorLight([wave],100,100);
+  assert.equal(near.strength,.18);
+  assert.deepEqual(near.rgb,[1,136/255,0]);
+  assert.equal(sampleActorLight([wave],500,100),null);
+  assert.equal(sampleActorLight([{...wave,age:20}],100,100),null);
+  assert.ok(sampleActorLight([{...wave,age:10}],100,100).strength<near.strength);
+  assert.equal(sampleActorLight([wave,...Array(8).fill({...wave,x:500})],100,100),null);
+});
