@@ -1,3 +1,4 @@
+import {drawHazardFootprint} from "./hazard-footprint.mjs";
 import {FAB_ATTACKS,MEETING_LINES} from "./fab-boss.mjs";
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const TAU=Math.PI*2;
@@ -25,9 +26,7 @@ function waferTexture(index){
 }
 function wafer(ctx,z,t,a){
  const age=t-a.start,warning=a.hitAt-a.start,remaining=a.hitAt-t,progress=clamp(age/warning);
- ctx.lineWidth=2;
- ellipse(ctx,z.x,z.y,z.rx,z.ry,"#d69e5040","#ffd796");
- ellipse(ctx,z.x,z.y,z.rx*progress,z.ry*progress,"#e6b35b40",null);
+ drawHazardFootprint(ctx,z,progress,"wafer",t);
  if(remaining>0){
    const height=140*(1-progress)+22;
    ctx.save();ctx.translate(z.x,z.y-height);ctx.rotate(age*.06);
@@ -47,12 +46,7 @@ function wafer(ctx,z,t,a){
 function alarm(ctx,z,t,a,meeting){
  const stand=a.kind==="stand";
  const remaining=a.hitAt-t,progress=clamp((t-a.start)/(a.hitAt-a.start));
- ctx.lineWidth=2.5;
- ellipse(ctx,z.x,z.y,z.rx,z.ry,meeting?"#d9a04433":"#f0444738",meeting?"#ffdc9b":"#ff9a86");
- ellipse(ctx,z.x,z.y,z.rx*progress,z.ry*progress,meeting?"#eeb54930":"#ff64384a",null);
- ctx.save();ctx.beginPath();ctx.ellipse(z.x,z.y,z.rx,z.ry,0,0,TAU);ctx.clip();ctx.strokeStyle=meeting?"#fbd18c38":"#ff9b7c44";ctx.lineWidth=5;
- for(let x=z.x-z.rx-70;x<z.x+z.rx;x+=22){ctx.beginPath();ctx.moveTo(x,z.y+z.ry);ctx.lineTo(x+70,z.y-z.ry);ctx.stroke();}
- ctx.restore();
+ drawHazardFootprint(ctx,z,progress,meeting?"meeting":stand?"stand":"mo",t);
  txt(ctx,meeting?"緊急召集":stand?"強制罰站":"⚠ MO ALARM",z.x,z.y-5,15,meeting?"#fff2d0":"#ffead2");
  txt(ctx,remaining>0?"離開警戒區 "+(Math.ceil(remaining/6)/10).toFixed(1)+"s":meeting?"會議召集":stand?"原地罰站":"機台異常",z.x,z.y+12,12,"#ffffff");
 }
@@ -62,7 +56,7 @@ export function drawFabFloor(ctx,game){
  if(a)for(const z of a.zones)if(a.kind==="wafer")wafer(ctx,z,t,a);else alarm(ctx,z,t,a,a.kind==="meeting");
  if(["mo","stand"].includes(hero?.fabLockKind)&&hero.fabLockUntil>t){
    const x=hero.x,y=hero.y;ctx.lineWidth=2;
-   ellipse(ctx,x,y,43,19,"#c733383d","#ff917d");
+   drawHazardFootprint(ctx,{x,y,rx:43,ry:19},1,hero.fabLockKind,t,true);
    ctx.strokeStyle="#ed655a9c";ctx.fillStyle="#fa594b19";ctx.fillRect(x-40,y-100,80,100);
    for(let dx=-36;dx<=36;dx+=12){ctx.beginPath();ctx.moveTo(x+dx,y-100);ctx.lineTo(x+dx,y);ctx.stroke();}
    ellipse(ctx,x,y-100,43,19,null,"#ff93849c");
@@ -98,19 +92,44 @@ function supervisor(ctx,x,y,flip,idx,t){
  ctx.strokeStyle=skin[idx];ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(53,5);ctx.lineTo(64,-7);ctx.stroke();
  ctx.restore();
 }
+// Eight individual engineer reaction cards; lightweight Canvas art, no extra network requests.
+function engineer(ctx,x,y,i,t){
+ ctx.save();ctx.translate(x,y);
+ const colors=["#607b90","#5d7570","#7b6c85","#50677d"],skin=["#d6a58b","#c58e76","#e0b197","#ba886f"];
+ frame(ctx,-24,-36,48,53,"#8ba9b5");
+ ctx.beginPath();ctx.roundRect(-22,-34,44,49,5);ctx.clip();
+ const c=colors[i%4],s=skin[i%4],bob=Math.sin(t*.05+i)*.65;
+ ctx.translate(0,bob);
+ const g=ctx.createLinearGradient(-20,-9,20,21);g.addColorStop(0,c);g.addColorStop(1,"#233246");
+ ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-23,21);ctx.lineTo(-20,-1);ctx.quadraticCurveTo(-14,-9,-6,-9);ctx.lineTo(7,-9);ctx.quadraticCurveTo(18,-8,21,0);ctx.lineTo(24,21);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#a6b6bf";ctx.beginPath();ctx.moveTo(-8,-7);ctx.lineTo(0,2);ctx.lineTo(9,-7);ctx.lineTo(5,-10);ctx.lineTo(-5,-10);ctx.fill();
+ ellipse(ctx,0,-18,10,12,s,"#513e3a");
+ ctx.fillStyle=i%3===0?"#55515c":"#202b39";ctx.beginPath();ctx.moveTo(-11,-18);ctx.quadraticCurveTo(-13,-33,1,-32);ctx.quadraticCurveTo(15,-30,10,-18);ctx.lineTo(5,-26);ctx.lineTo(-8,-23);ctx.closePath();ctx.fill();
+ ctx.strokeStyle="#4e3434";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-7,-19);ctx.lineTo(-2,-18);ctx.moveTo(2,-18);ctx.lineTo(7,-20);ctx.moveTo(-2,-12);ctx.lineTo(3,-12);ctx.stroke();
+ if(i%2===0){ctx.strokeStyle="#c5d2da";ctx.lineWidth=1;ctx.strokeRect(-9,-21,8,5);ctx.strokeRect(1,-21,8,5);ctx.beginPath();ctx.moveTo(-1,-19);ctx.lineTo(1,-19);ctx.stroke();}
+ ctx.strokeStyle="#c0b295";ctx.beginPath();ctx.moveTo(-5,-7);ctx.lineTo(3,6);ctx.lineTo(8,-7);ctx.stroke();
+ ctx.fillStyle="#e1e4e3";ctx.fillRect(1,5,7,9);ctx.fillStyle="#6e8fa6";ctx.fillRect(2,6,5,2);
+ ctx.save();ctx.translate(i%2?-12:10,10);ctx.rotate(i%2?.14:-.14);ctx.fillStyle="#1b2534";ctx.fillRect(-8,-7,16,14);ctx.strokeStyle="#89a7b9";ctx.strokeRect(-8,-7,16,14);ctx.fillStyle="#9fbbca";for(let k=0;k<3;k++)ctx.fillRect(-5,-4+k*3,10,1);ctx.restore();
+ ctx.restore();
+}
 export function drawFabMeetingWorld(ctx,game){
  const m=game.fabEncounter?.meeting;if(!m||game.result!==null)return;
  const t=game.tick-m.start,remaining=m.until-game.tick;
  ctx.save();ctx.globalAlpha=Math.min(1,(t+1)/10,remaining/10);
  const x=m.x,y=m.y;
- ellipse(ctx,x,y,105,42,"#1e263d9c","#f9ce83");
- ellipse(ctx,x,y,84,32,null,"#ffd58a80");
- ctx.setLineDash([7,5]);ctx.lineWidth=2;ellipse(ctx,x,y,95,37,null,"#ffde8c");ctx.setLineDash([]);
- const positions=[[-112,-38,1],[112,-38,-1],[-122,25,1],[122,25,-1]];
+ drawHazardFootprint(ctx,{x,y,rx:105,ry:42},1,"meeting",t,true);
+ // Place eight witnesses at the sides, clear of the central player and dialogue.
+ const center=Math.max(285,Math.min(675,x));
+ const engineerOffsets=[-244,-192,-244,-192,192,244,192,244];
+ for(let i=0;i<8;i++){
+   const py=Math.max(225,Math.min(420,y-76+(i%4>=2?60:0)));
+   ctx.save();ctx.globalAlpha*=.82;engineer(ctx,center+engineerOffsets[i],py,i,t);ctx.restore();
+ }
+ const positions=[[-111,-38,1],[111,-38,-1],[-111,25,1],[111,25,-1]];
  for(const [i,[dx,dy,flip]] of positions.entries()){
-   ctx.save();ctx.globalAlpha*=i===Math.floor(t/45)%4?1:.66;
-   const px=Math.max(85,Math.min(875,x+dx)),py=y+dy-70;
-   const active=i===Math.floor(t/45)%4;
+   ctx.save();ctx.globalAlpha*=i===Math.floor(t/75)%4?1:.66;
+   const px=Math.max(85,Math.min(875,center+dx)),py=y+dy-70;
+   const active=i===Math.floor(t/75)%4;
    if(executiveArt?.complete&&executiveArt.naturalWidth){
      const w=86,h=67,ox=px-w/2,oy=py-42;
      frame(ctx,ox-4,oy-4,w+8,h+17,active?"#ffb16b":"#6bb5e8");
@@ -131,7 +150,7 @@ export function drawFabHud(ctx,game){
  if(!m&&!a&&!mo)return;
  ctx.save();
  if(m){
-   const t=game.tick-m.start,remaining=m.until-game.tick,idx=Math.floor(t/45)%MEETING_LINES.length;
+   const t=game.tick-m.start,remaining=m.until-game.tick,idx=Math.floor(t/75)%MEETING_LINES.length;
    const line=MEETING_LINES[idx];
    frame(ctx,185,145,590,62,"#ffb773");
    txt(ctx,"緊急生產會議 · "+line.role,480,165,14,"#ffbc82");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { CH2_STAGES, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X } from "../deployment/duel/training/chapter2-data.mjs";
-import { harmonyStages, stageHarmony } from "../deployment/duel/training/visual-harmony.mjs";
+import { harmonyStages, stageHarmony, chapter2EnemyArt, chapter2PaintedArt } from "../deployment/duel/training/visual-harmony.mjs";
 import { soloWaveRoster } from "../deployment/duel/training/moves.mjs";
 
 test("harmony covers both chapters and all newly registered art exists", () => {
@@ -25,6 +25,9 @@ test("harmony covers both chapters and all newly registered art exists", () => {
     assert.ok(path?.endsWith(".webp"),enemy.id);
   }
   assert.ok(harmonyStages[CH2_BOSS_ZEPHYR_X.stage].enemies[CH2_BOSS_ZEPHYR_X.art]);
+  assert.equal(Object.keys(chapter2PaintedArt).length,19);
+  for(const enemy of Object.values(CH2_ENEMIES))assert.match(chapter2EnemyArt(enemy.assetRef+".webp"),/redraw-/);
+  assert.match(chapter2EnemyArt(CH2_BOSS_ZEPHYR_X.art),/redraw-executive\.svg$/);
 });
 
 import { sampleActorLight } from "../deployment/duel/training/stage-light.mjs";
