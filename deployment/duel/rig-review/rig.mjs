@@ -155,7 +155,7 @@ export function attachmentTransforms(p){
     armLower:forearm,
     blade:rigid(p.grip,p.bladeAngle),
     hand:rigid(p.grip,handAngle),
-    head:rigid(p.neck,p.turn*.25),
+    head:rigid(p.neck,p.headPitch??p.turn*.25),
   };
 }
 

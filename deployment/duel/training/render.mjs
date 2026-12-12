@@ -597,7 +597,7 @@ export class CameraController {
         tint: [0.97, 1.0, 1.03],
         outCommands: commands
       });
-      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale);
+      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale,game.players);
       if(reviewCommand){
         commands.length=beforeLen;
         reviewCommand.flash = hitFlash ? .42 : 0;

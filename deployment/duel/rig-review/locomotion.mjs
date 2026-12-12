@@ -54,10 +54,11 @@ export function motionTarget(f,scale){
   return reactionPose(f);
 }
 
-export function createReviewMotion(){
+export function createReviewMotion(refine){
   let prior, from, state, last, turnPlant;
   return (f,scale)=>{
-    const target=motionTarget(f,scale);
+    const sampled=motionTarget(f,scale);
+    const target=refine?refine(f,sampled,null,scale):sampled;
     if(state!==f.state){
       from=prior;
       state=f.state;

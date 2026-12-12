@@ -1,3 +1,4 @@
+import {createLook,settleTarget,followPose} from "./follow-through.mjs";
 import {largeHeads} from "../training/depth.mjs";
 import {skillGesture,skillPolish,skillMotion} from "../training/skill-motion.mjs";
 import {groundContact} from "./ground-contact.mjs";
@@ -63,19 +64,23 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];
   const px=offset[0]+(pilot?.pivot??source.width*base.pivot[0]),py=offset[1]+source.height;
-  let motion=createReviewMotion(),lastFighter,lastKey,jointPose,jointTransform;
-  function renderPose(f,worldScale){
+  const refine=largeHeads && params.get("motion")!=="62" ? settleTarget : null;
+  const look=createLook();
+  let motion=createReviewMotion(refine),lastFighter,lastKey,jointPose,jointTransform;
+  function renderPose(f,worldScale,pitch=0){
     const identity=network?f.slot:f;
-    const key=[f.state,f.age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,f.bindKind,f.state==="Turn"?f.x:0,f.state==="Turn"?f.y:0,worldScale,wardrobe.revision].join(":");
+    const key=[pitch,f.state,f.age,f.moveKey,f.walkPhase,f.vx,f.vy,f.face,f.bindKind,f.state==="Turn"?f.x:0,f.state==="Turn"?f.y:0,worldScale,wardrobe.revision].join(":");
     if(lastFighter!==identity||lastKey!==key){
-      if(lastFighter!==identity)motion=createReviewMotion();
+      if(lastFighter!==identity)motion=createReviewMotion(refine);
       lastFighter=identity;lastKey=key;
       frameCtx.setTransform(1,0,0,1,0,0);
       frameCtx.clearRect(0,0,width,height);
       bounds?.reset();
       frameCtx.setTransform(density,0,0,density,offset[0]*density,offset[1]*density);
-      const target=pilot?.target(f,worldScale);
+      const raw=pilot?.target(f,worldScale);
+      const target=raw && refine ? refine(f,raw,pilot,worldScale) : raw;
       let pose=target?{...samplePose(0,{...target,params:skillGesture(f,target.params,target.feet,target.rig)}),roll:target.roll}:motion(f,worldScale);
+      if(refine)followPose(pose,f,pitch);
       if(pose.roll&&["Defeat","Knockdown","GetUp"].includes(f.state)){
         pose=settleGroundPose(pose);
         const contact=groundContact(pose);
@@ -94,14 +99,14 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
       srcRect=bounds?.rect()??null;
     }
   }
-  const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale)=>{
+  const sprite=(f,anim,x,y,z,scale,matrix,opacity,charScale,actors)=>{
     const eligible=pilot?f.id===character&&(network||f.slot===0)&&Object.hasOwn(pilot.actions,f.state):supportsReview(f,network?f.slot:0);
     if(!eligible){
       if((network?f.slot:f)===lastFighter){lastFighter=null;lastKey=null;}
       return null;
     }
     const worldScale=base.worldH*anim.stature(f)/source.height;
-    renderPose(f,worldScale*charScale);
+    renderPose(f,worldScale*charScale,refine?look(f,actors):0);
     const size=worldScale*scale;
     const left=x*scale+matrix.e-f.face*px*size;
     const top=(y-z)*scale+matrix.f-py*size;

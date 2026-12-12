@@ -117,6 +117,9 @@ function fitHead(def,id){
   layer.mask=mask;
 }
 
+// Only the trailing ends of long hair, in source pixels. Do not rotate
+// glasses, cheeks, the cap or the collar independently of the head.
+const locks={xuan:69,chi:61,wei:133,yun:45};
 export class SkinManager {
   constructor({approved,character="xiang", budget=6*1024*1024}={}){
     this.approved=approved;
@@ -215,7 +218,17 @@ export class SkinManager {
         ctx.closePath();ctx.clip();
       }
       if(layer.clip){ctx.beginPath();ctx.rect(...layer.clip);ctx.clip();}
-      ctx.drawImage(layer.image,x,y,w,h,0,0,w,h);
+      const lock=pose.hairLag && layer.id==="head" && locks[this.character];
+      if(lock){
+        const u=lock;
+        ctx.save();
+        // The join stays fixed along its entire length. Only the ends lag.
+        const slope=Math.tan(pose.hairLag);
+        ctx.transform(1,slope,0,1,0,-u*slope);
+        ctx.drawImage(layer.image,x,y,u+1,h,0,0,u+1,h);
+        ctx.restore();
+        ctx.drawImage(layer.image,x+u,y,w-u,h,u,0,w-u,h);
+      }else ctx.drawImage(layer.image,x,y,w,h,0,0,w,h);
       ctx.restore();
     }
     return true;
