@@ -1,3 +1,5 @@
+import { CH2_ENEMIES } from "./chapter2-data.mjs";
+
 // Screen-space key direction: -1 lights from the left, 1 from the right.
 const preset = (light, shade, dust, panel, key, backdrop = null, enemies = {}) =>
   Object.freeze({
@@ -5,10 +7,14 @@ const preset = (light, shade, dust, panel, key, backdrop = null, enemies = {}) =
     key, backdrop, enemies: Object.freeze(enemies)
   });
 
-const redrawn = new Set(["bamboo_imp","stone_guardian","wind_sprite","kite_phantom","mudskipper","fiddler_crab","meatball_mimic","noodle_yokai","persimmon_sprite","tea_sorcerer","leopard_cat_assassin","ancient_tree_spirit","rainbow_barbet","tung_fairy","wafer_sentinel","cleanroom_android","glass_chimera","patrol_drone"]);
-const chapter2Enemies = (...names) => Object.fromEntries(names.map(name =>
-  ["chapter2/enemies/" + name + ".webp", "chapter2/enemies/" + (redrawn.has(name)?"redraw-":"harmony-") + name.replaceAll("_","-") + ".webp"]
-));
+// Regular Chapter 2 actors already use the production sprite in the combat model.
+// The atmosphere preset never swaps back to the old geometric sprite, even in rollback.
+const chapter2Enemies = stage => Object.fromEntries(
+  Object.values(CH2_ENEMIES).filter(enemy => enemy.stage === stage).map(({assetRef}) => {
+    const art = assetRef + ".webp";
+    return [art, art];
+  })
+);
 const campus = Object.freeze({
   "enemy-campus-dog.webp":"harmony-campus-dog.webp",
   "enemy-squirrel.png":"harmony-campus-squirrel.webp"
@@ -22,17 +28,17 @@ export const harmonyStages = Object.freeze({
   materials: preset("#acd1d1","#283740","#8d9eaa","#222e37",1,null,campus),
   delta: preset("#ebc596","#453728","#b4a18b","#2f2724",-1),
   ch2_stage01: preset("#dfc397","#252d29","#bdb097","#192520",-1,
-    "chapter2/backgrounds/stage01/harmony.webp",chapter2Enemies("bamboo_imp","stone_guardian","wind_sprite")),
+    "chapter2/backgrounds/stage01/harmony.webp",chapter2Enemies("ch2_stage01")),
   ch2_stage02: preset("#bfdae1","#33414c","#aab8b3","#24343e",1,"chapter2/backgrounds/stage02/harmony.webp",
-    chapter2Enemies("mudskipper","fiddler_crab","kite_phantom")),
+    chapter2Enemies("ch2_stage02")),
   ch2_stage03: preset("#e9bc86","#51362c","#b59e89","#322921",-1,"chapter2/backgrounds/stage03/harmony.webp",
-    chapter2Enemies("meatball_mimic","noodle_yokai","persimmon_sprite","tea_sorcerer")),
+    chapter2Enemies("ch2_stage03")),
   ch2_stage04: preset("#b6cfaa","#263e3d","#8d9e86","#213333",-1,"chapter2/backgrounds/stage04/harmony.webp",
-    chapter2Enemies("leopard_cat_assassin","rainbow_barbet","ancient_tree_spirit","tung_fairy")),
+    chapter2Enemies("ch2_stage04")),
   ch2_stage05: preset("#abd5d9","#293c42","#82979c","#222f3a",1,
-    "chapter2/backgrounds/stage05/harmony.webp",chapter2Enemies("wafer_sentinel","patrol_drone","cleanroom_android","glass_chimera")),
+    "chapter2/backgrounds/stage05/harmony.webp",chapter2Enemies("ch2_stage05")),
   ch2_stage06: preset("#cabcdf","#3b344c","#a29ab2","#292536",-1,
-    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/redraw-zephyr.webp"})
+    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/redraw-zephyr-executive.webp":"chapter2/boss/redraw-zephyr-executive.webp"})
 });
 
 export function stageHarmony(stage, enabled) {

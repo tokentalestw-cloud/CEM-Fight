@@ -25,7 +25,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   await page.evaluate(()=>{const f=window.__cemEngine3.game.players[0];f.immobilizedUntil=window.__cemEngine3.game.tick+180;window.hudText.clear();});
   await waitText("束縛");
   await capture("player-bind");
-  for(const [chapter,expect] of [[1,"HY · 電化學首領"],[2,"天晶風皇 · Zephyr-X"]]){
+  for(const [chapter,expect] of [[1,"HY · 電化學首領"],[2,"天晶總裁 · Zephyr-X"]]){
    await page.goto(base+"/solo/?chapter="+chapter+"&stage=5&betaDebug=1");
    await page.click('#campaign-fighters [data-fighter="xiang"]');
    await page.click("#campaign-confirm");

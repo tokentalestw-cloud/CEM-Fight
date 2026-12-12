@@ -1,4 +1,5 @@
-import {createBattleStats,recordBattleEvents,battleTime} from "./training/battle-results.mjs";
+import {createBattleStats,recordBattleEvents} from "./training/battle-results.mjs";
+import {renderBattleResult} from "./training/battle-results-view.mjs";
 import {harmonyStages} from "./training/visual-harmony.mjs";
 import {predictedOffset,smoothPosition} from "./training/network-motion.mjs";
 import {wardrobePreferenceKey} from "./rig-review/skins.mjs";
@@ -215,22 +216,15 @@ function resetSettlement(){
 function showSettlement(outcome,hero,context,{next=false,duel=false}={}){
   if(settlement)return;
   settlement={next,duel};input.clear();
-  const root=$("battle-result");root.dataset.outcome=outcome;
-  $("result-context").textContent=context;
-  $("result-title").textContent=outcome==="win"?"作戰勝利":outcome==="draw"?"平手":"作戰失敗";
-  $("result-subtitle").textContent=kitProfiles[hero?.id]?.name??"研究員";
-  const stats=battleStats;
-  const values=[["戰鬥時間",battleTime(stats.ticks)],["剩餘生命",Math.ceil(hero?.hp??0)+" / "+(hero?.maxHp??0)],["輸出判定傷害",Math.round(stats.damageDealt)],["承受判定傷害",Math.round(stats.damageTaken)],["命中次數",stats.hits],["受到命中",stats.received],["成功格擋",stats.guards],["最高連擊",stats.maxCombo],["技能施放",stats.skills],["大絕施放",stats.ultimate],["普攻施放",stats.attacks],duel?["攻擊遭格擋",stats.blocked]:["擊倒敵人",stats.defeated]];
-  $("result-stats").replaceChildren(...values.map(([label,value])=>{
-    const cell=document.createElement("div");cell.className="result-stat";
-    const caption=document.createElement("small");caption.textContent=label;
-    const number=document.createElement("strong");number.textContent=String(value);
-    cell.append(caption,number);return cell;
-  }));
-  $("result-continue").hidden=!next;
-  $("result-retry").hidden=duel;
+  const root=$("battle-result");
+  renderBattleResult(root,{outcome,hero,context,name:kitProfiles[hero?.id]?.name,stats:battleStats,duel});
+  const nextButton=$("result-continue");
+  const retryButton=$("result-retry");
+  nextButton.hidden=!next;
+  retryButton.hidden=duel;
   $("touch").hidden=true;
   root.hidden=false;
+  (next?nextButton:duel?$("result-exit"):retryButton).focus({preventScroll:true});
 }
 $("result-continue").onclick=()=>{
   if(!settlement?.next)return;

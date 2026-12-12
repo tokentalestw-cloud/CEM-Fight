@@ -7,13 +7,27 @@ export const FAB_ATTACKS=Object.freeze({
  stand:{name:"強制原地罰站",warning:82,damage:8,recovery:150},
  meeting:{name:"緊急生產會議・原地罰站",warning:100,damage:0,recovery:200}
 });
+// These masks are the actual hit boundary; the visible floor art traces these same vertices.
+const footprints=Object.freeze({
+ wafer:[[-.96,0],[-.64,-.9],[.52,-.9],[.96,-.38],[.96,.38],[.52,.9],[-.64,.9]],
+ mo:[[-.95,-.57],[-.75,-.94],[.75,-.94],[.95,-.57],[.95,.57],[.75,.94],[-.75,.94],[-.95,.57]],
+ stand:[[-.99,0],[-.68,-.92],[.68,-.92],[.99,0],[.68,.92],[-.68,.92]],
+ meeting:[[-.95,-.55],[-.74,-.93],[.74,-.93],[.95,-.55],[.95,.55],[.74,.93],[-.74,.93],[-.95,.55]]
+});
+export const FAB_MEETING_LOCK_TICKS=180;
+export const FAB_MEETING_SCENE_TICKS=300;
 const sequences={1:["wafer","wafer","mo"],2:["wafer","mo","stand"],3:["wafer","mo","meeting","stand"]};
 export const MEETING_LINES=[
  {role:"製造處長",line:"這個 MO 怎麼還沒處理？！"},
  {role:"廠長",line:"今天的產出呢？誰來負責！"},
  {role:"整合大主管",line:"良率掉了，八點前給我原因！"},
- {role:"設備大主管",line:"為什麼機台還沒復機！"}
+ {role:"設備大主管",line:"為什麼機台還沒復機！"},
+ {role:"天晶總裁",line:"報告先放下。誰把這批放行的？"}
 ];
+export const MEETING_ENGINEERS=Object.freeze(["值班工程師","製程工程師","整合工程師","設備工程師"]);
+export function fabMeetingSpeaker(elapsed){
+ return Math.min(MEETING_LINES.length-1,Math.floor(Math.max(0,elapsed)/56));
+}
 export function resetFabEncounter(game){
  game.fabEncounter={index:0,nextAt:game.tick+100,phase:game.bossPhase??1,attack:null,meeting:null};
 }
@@ -22,10 +36,18 @@ export function buildFabAttack(kind,hero,boss,tick){
  const spec=FAB_ATTACKS[kind],center=position(hero.x,hero.y);
  const zones=kind==="wafer"?[-112,0,112].map(dx=>({...position(center.x+dx,center.y),rx:45,ry:27})):
  kind==="mo"?[{...center,rx:98,ry:44}]:kind==="stand"?[{...center,rx:90,ry:36}]:[{...center,rx:132,ry:59}];
- return {kind,start:tick,hitAt:tick+spec.warning,end:tick+spec.warning+35,zones,hit:false,sourceSlot:boss.slot};
+ return {kind,start:tick,hitAt:tick+spec.warning,end:tick+spec.warning+35,zones:zones.map(z=>({...z,kind})),hit:false,sourceSlot:boss.slot};
+}
+export function fabZoneOutline(zone){
+ return (footprints[zone.kind]??footprints.wafer).map(([x,y])=>[zone.x+x*zone.rx,zone.y+y*zone.ry]);
 }
 export function inFabZone(hero,z){
- return ((hero.x-z.x)/z.rx)**2+((hero.y-z.y)/z.ry)**2<=1;
+ const poly=footprints[z.kind]??footprints.wafer;
+ const x=(hero.x-z.x)/z.rx,y=(hero.y-z.y)/z.ry;
+ return poly.every(([u,v],i)=>{
+   const [a,b]=poly[(i+1)%poly.length];
+   return (a-u)*(y-v)-(b-v)*(x-u)>=-1e-9;
+ });
 }
 export function stepFabEncounter(game,applyDamage,enter){
  if(game.mode!=="solo"||game.chapter!==2||!game.isBossStage)return;
@@ -69,9 +91,12 @@ export function stepFabEncounter(game,applyDamage,enter){
        if(canLock){
          enter(hero,"Idle");hero.vx=hero.vy=hero.vz=0;hero.z=0;
          hero.queued.clear();hero.freeze=0;
-         hero.immobilizedUntil=t+180;hero.fabControlImmuneUntil=t+360;hero.fabLockKind="meeting";hero.fabLockUntil=t+180;
-         f.meeting={start:t,until:t+180,x:hero.x,y:hero.y};
+         const controlUntil=t+FAB_MEETING_LOCK_TICKS;
+         hero.immobilizedUntil=controlUntil;hero.fabControlImmuneUntil=t+360;hero.fabLockKind="meeting";hero.fabLockUntil=controlUntil;
+         f.meeting={start:t,controlUntil,until:t+FAB_MEETING_SCENE_TICKS,x:hero.x,y:hero.y};
+         f.attack=null;
          game.events.push({kind:"fab-meeting",sourceSlot:boss.slot,targetSlot:hero.slot,x:hero.x,y:hero.y,z:0});
+         return;
        }
      }else{
        const spec=FAB_ATTACKS[a.kind];

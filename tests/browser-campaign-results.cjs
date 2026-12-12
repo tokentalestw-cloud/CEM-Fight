@@ -1,4 +1,6 @@
 const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 (async()=>{
@@ -6,6 +8,12 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
  try{
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  const capture=async name=>{
+   const dir=process.env.CEM_RESULTS_SCREENSHOTS;
+   if(!dir)return;
+   fs.mkdirSync(dir,{recursive:true});
+   await page.screenshot({path:path.join(dir,name+".png")});
+  };
   await page.goto(base+"/solo/");
   assert.equal(await page.locator("#fighter").isVisible(),false);
   assert.equal(await page.locator("#campaign-panel").isVisible(),false);
@@ -61,7 +69,21 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   await page.evaluate(()=>{for(const f of window.__cemEngine3.game.players.slice(1))f.hp=0});
   await page.waitForFunction(()=>!document.querySelector("#battle-result").hidden);
   assert.match(await page.locator("#result-title").textContent(),/勝利/);
-  assert.equal(await page.locator("#result-stats .result-stat").count(),12);
+  assert.deepEqual(await page.locator("#result-stats .result-stat small").allTextContents(),["用時","擊倒敵人","剩餘生命"]);
+  assert.equal(await page.locator("#battle-result svg[aria-hidden=true]").count(),4);
+  assert.equal(await page.locator("#status").isVisible(),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"result-continue");
+  for(const [width,height] of [[568,320],[667,375],[844,390],[932,430],[1536,710]]){
+   await page.setViewportSize({width,height});
+   const fits=await page.locator(".result-panel").evaluate(panel=>{
+    const rect=panel.getBoundingClientRect(),end=panel.querySelector("#result-exit");
+    const exit=end.getBoundingClientRect();
+    return panel.scrollHeight<=panel.clientHeight+1&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight&&end.contains(document.elementFromPoint(exit.x+exit.width/2,exit.y+exit.height/2));
+   });
+   assert.ok(fits,`compact results fit ${width}x${height}`);
+  }
+  await page.setViewportSize({width:844,height:390});
+  await capture("battle-summary-win");
   const stage=await page.evaluate(()=>window.__cemEngine3.game.soloStageIndex);
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(()=>window.__cemEngine3.game.soloStageIndex),stage);
@@ -70,11 +92,16 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   await page.evaluate(()=>{window.__cemEngine3.game.players[0].hp=0});
   await page.waitForFunction(()=>!document.querySelector("#battle-result").hidden);
   assert.match(await page.locator("#result-title").textContent(),/失敗/);
+  assert.deepEqual(await page.locator("#result-stats .result-stat small").allTextContents(),["用時","擊倒敵人","最高連擊"]);
+  assert.equal(await page.locator("#battle-result svg[aria-hidden=true]").count(),4);
+  assert.equal(await page.locator("#status").isVisible(),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"result-retry");
+  await capture("battle-summary-loss");
   await page.click("#result-exit");
   assert.ok(await page.locator("#campaign-panel").isVisible());
   assert.match(await page.locator("#campaign-selected-name").textContent(),/阿祥/);
   assert.equal(await page.locator("#ch1-stage-grid .ch2-card").nth(1).isDisabled(),false);
   assert.deepEqual(errors,[]);
-  console.log("PASS: two-step character confirmation, five viewport sizes, CTA hit-testing, both horizontal rails, locked stages, victory pause, next stage, defeat and progress");
+  console.log("PASS: two-step character confirmation, five viewport sizes, CTA hit-testing, both horizontal rails, locked stages, victory pause, next stage, three-icon settlement summary, defeat and progress");
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

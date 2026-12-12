@@ -23,7 +23,7 @@ import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
 import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds, ultimateProtection} from "./engine.mjs";
 import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
-import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
+import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, CH2_STAGE_MAP, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
 import {drawChapter2StageBack, drawChapter2StageForeground, drawChapter2Telegraphs, drawChapter2EnemyVisual} from "./chapter2-stage.mjs";
 
 export {AnimationController, EffectManager};
@@ -111,7 +111,8 @@ export class CameraController {
 
     const params=new URLSearchParams(location.search);
     this.stagePresentation=params.get("stagePresentation")!=="off";
-    this.visualHarmony=params.get("visualHarmony")==="1";
+    // Public solo routes get the finished Chapter 2 treatment. Preserve a QA rollback.
+    this.visualHarmony=params.get("visualHarmony");
     const renderer=params.get("renderer");
     if(params.get("staticBackground")==="1"){
       this.staticBackground=document.createElement("canvas");
@@ -203,6 +204,10 @@ export class CameraController {
     return (this.maps[map] ??= sprite(`nthu-${map}.jpg`));
   }
 
+  sceneMaterial(stage) {
+    return stageHarmony(stage, this.visualHarmony === "1" || (this.visualHarmony !== "0" && isChapter2Stage(stage)));
+  }
+
   preloadLineup(players, stage) {
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
     if(players.some(f=>f.id==="qi"))preloadR04Art();
@@ -214,14 +219,28 @@ export class CameraController {
     if(finalCaster)usesFinalArt(finalCaster.id);
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
-    const harmony = stageHarmony(stage, this.visualHarmony);
+    const harmony = this.sceneMaterial(stage);
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
     if (harmony?.backdrop) {
       lineup.push((this.maps[harmony.backdrop] ??= sprite(harmony.backdrop)).decode().catch(()=>{}));
     }
+    const queued = new Set();
+    const preloadEnemy = (id, path) => {
+      if (!path || queued.has(id + ":" + path)) return;
+      queued.add(id + ":" + path);
+      const image = this.animation(id, path).enemyImage;
+      if (image?.decode) lineup.push(image.decode().catch(() => {}));
+    };
     for (const fighter of players) {
-      const path = harmony?.enemies[fighter.enemyArt];
-      if (path) lineup.push(this.animation(fighter.id, path).preload());
+      preloadEnemy(fighter.id, harmony?.enemies[fighter.enemyArt]);
+    }
+    // Decode later-wave sprites before the fight, not on the first frame of their entrance.
+    const chapter = isChapter2Stage(stage) ? CH2_STAGE_MAP[stage] : null;
+    for (const wave of chapter?.waves ?? []) for (const [id] of wave.enemies) {
+      const art = CH2_ENEMIES[id]?.assetRef;
+      if (!art) continue;
+      const source = art + ".webp";
+      preloadEnemy(id, harmony?.enemies[source] ?? source);
     }
     return Promise.all(lineup);
   }
@@ -332,7 +351,7 @@ export class CameraController {
 
     // Stage background
     const back = this.background(game.map);
-    const harmony = stageHarmony(game.map, this.visualHarmony);
+    const harmony = this.sceneMaterial(game.map);
     const replacement = harmony?.backdrop && (this.maps[harmony.backdrop] ??= sprite(harmony.backdrop));
     const harmonyImage = replacement?.complete && replacement.naturalWidth ? replacement : back;
     const painted = Boolean(harmony && harmonyImage?.complete && harmonyImage.naturalWidth);
@@ -859,10 +878,10 @@ export class CameraController {
           ctx.textAlign = "center";
           ctx.fillStyle = "#ffe28a";
           ctx.font = "900 26px system-ui";
-          ctx.fillText("⚠ 天晶風皇 Zephyr-X 降臨", 480, 188);
+          ctx.fillText(CH2_BOSS_ZEPHYR_X.name + " 親自督線", 480, 188);
           ctx.fillStyle = "#bceeff";
           ctx.font = "700 14px system-ui";
-          ctx.fillText("Sovereign of the Crystal Storm · 按空白鍵或點擊「跳過演出」立即開戰", 480, 218);
+          ctx.fillText("末班生產會議 · 按空白鍵或點擊「跳過演出」立即開戰", 480, 218);
           ctx.textAlign = "start";
         }
       } else {

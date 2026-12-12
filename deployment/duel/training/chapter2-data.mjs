@@ -6,7 +6,7 @@ export const CHAPTER2_META = {
   number: 2,
   titleZh: "風城異變・竹塹之戰",
   titleEn: "Wind City: The Hsinchu Uprising",
-  subtitle: "竹塹古城 → 南寮港灣 → 客家山城 → 神木禁地 → 晶核工廠 → 最終 Boss：天晶風皇 Zephyr-X",
+  subtitle: "竹塹古城 → 南寮港灣 → 客家山城 → 神木禁地 → 晶核工廠 → 最終 Boss：天晶總裁 Zephyr-X",
   nextChapterId: "ch3", // Future Chapter 3 extension hook
   targetPlaytimeMinutes: [16, 24]
 };
@@ -48,13 +48,13 @@ export const CH2_ASSET_MANIFEST = {
   },
   boss: {
     ch2_boss_zephyr_x: {
-      sprite: "chapter2/boss/zephyr_x.webp",
+      sprite: "chapter2/boss/redraw-zephyr-executive.webp",
       type: "generated-art+rig-fx"
     }
   },
   enemies: {
-    // Procedural vector/silhouette sprites with distinct per-enemy anatomy, palette & weapon VFX;
-    // any entry can be hot-swapped to a dedicated WebP sprite sheet without changing combat logic.
+    // Production campaign waves use the illustrated assetRef per enemy.
+    // Procedural drawing remains for diagnostic actors that lack a sprite reference.
     fallbackMode: "procedural-distinct"
   },
   audio: {
@@ -106,7 +106,7 @@ export const CH2_ENEMIES = {
     color: "#57d98b",
     accent: "#d9ff9e",
     shape: "bamboo_imp",
-    assetRef: "chapter2/enemies/bamboo_imp",
+    assetRef: "chapter2/enemies/redraw-bamboo-imp",
     animationSet: "fast_melee"
   },
   ch2_stone_guardian: {
@@ -131,7 +131,7 @@ export const CH2_ENEMIES = {
     color: "#8fa6a8",
     accent: "#ffd57e",
     shape: "stone_guardian",
-    assetRef: "chapter2/enemies/stone_guardian",
+    assetRef: "chapter2/enemies/redraw-stone-guardian",
     animationSet: "heavy_melee"
   },
   ch2_wind_sprite: {
@@ -158,7 +158,7 @@ export const CH2_ENEMIES = {
     shape: "wind_sprite",
     projectileKind: "wind_blade",
     projectileSpeed: 410,
-    assetRef: "chapter2/enemies/wind_sprite",
+    assetRef: "chapter2/enemies/redraw-wind-sprite",
     animationSet: "ranged"
   },
 
@@ -186,7 +186,7 @@ export const CH2_ENEMIES = {
     color: "#ff7e6b",
     accent: "#5ce1ff",
     shape: "kite_phantom",
-    assetRef: "chapter2/enemies/kite_phantom",
+    assetRef: "chapter2/enemies/redraw-kite-phantom",
     animationSet: "flying"
   },
   ch2_mudskipper: {
@@ -211,7 +211,7 @@ export const CH2_ENEMIES = {
     color: "#4db8d6",
     accent: "#ffe082",
     shape: "mudskipper",
-    assetRef: "chapter2/enemies/mudskipper",
+    assetRef: "chapter2/enemies/redraw-mudskipper",
     animationSet: "charger"
   },
   ch2_fiddler_crab: {
@@ -236,7 +236,7 @@ export const CH2_ENEMIES = {
     color: "#ff6f4c",
     accent: "#fff1d0",
     shape: "fiddler_crab",
-    assetRef: "chapter2/enemies/fiddler_crab",
+    assetRef: "chapter2/enemies/redraw-fiddler-crab",
     animationSet: "heavy_melee"
   },
 
@@ -263,7 +263,7 @@ export const CH2_ENEMIES = {
     color: "#d99b66",
     accent: "#fff0c4",
     shape: "meatball_mimic",
-    assetRef: "chapter2/enemies/meatball_mimic",
+    assetRef: "chapter2/enemies/redraw-meatball-mimic",
     animationSet: "charger"
   },
   ch2_noodle_yokai: {
@@ -288,7 +288,7 @@ export const CH2_ENEMIES = {
     color: "#f5ebd6",
     accent: "#e87848",
     shape: "noodle_yokai",
-    assetRef: "chapter2/enemies/noodle_yokai",
+    assetRef: "chapter2/enemies/redraw-noodle-yokai",
     animationSet: "fast_melee"
   },
   ch2_persimmon_sprite: {
@@ -315,7 +315,7 @@ export const CH2_ENEMIES = {
     shape: "persimmon_sprite",
     projectileKind: "persimmon_disc",
     projectileSpeed: 390,
-    assetRef: "chapter2/enemies/persimmon_sprite",
+    assetRef: "chapter2/enemies/redraw-persimmon-sprite",
     animationSet: "ranged"
   },
   ch2_tea_sorcerer: {
@@ -344,7 +344,7 @@ export const CH2_ENEMIES = {
     shape: "tea_sorcerer",
     projectileKind: "tea_wave",
     projectileSpeed: 340,
-    assetRef: "chapter2/enemies/tea_sorcerer",
+    assetRef: "chapter2/enemies/redraw-tea-sorcerer",
     animationSet: "support"
   },
 
@@ -372,7 +372,7 @@ export const CH2_ENEMIES = {
     color: "#3ce8c8",
     accent: "#ffe680",
     shape: "leopard_cat_assassin",
-    assetRef: "chapter2/enemies/leopard_cat_assassin",
+    assetRef: "chapter2/enemies/redraw-leopard-cat-assassin",
     animationSet: "assassin"
   },
   ch2_ancient_tree_spirit: {
@@ -397,7 +397,7 @@ export const CH2_ENEMIES = {
     color: "#3f7a58",
     accent: "#66ffdd",
     shape: "ancient_tree_spirit",
-    assetRef: "chapter2/enemies/ancient_tree_spirit",
+    assetRef: "chapter2/enemies/redraw-ancient-tree-spirit",
     animationSet: "heavy_melee"
   },
   ch2_rainbow_barbet: {
@@ -425,7 +425,7 @@ export const CH2_ENEMIES = {
     shape: "rainbow_barbet",
     projectileKind: "prism_feather",
     projectileSpeed: 430,
-    assetRef: "chapter2/enemies/rainbow_barbet",
+    assetRef: "chapter2/enemies/redraw-rainbow-barbet",
     animationSet: "flying"
   },
   ch2_tung_fairy: {
@@ -455,7 +455,7 @@ export const CH2_ENEMIES = {
     shape: "tung_fairy",
     projectileKind: "blossom_orb",
     projectileSpeed: 360,
-    assetRef: "chapter2/enemies/tung_fairy",
+    assetRef: "chapter2/enemies/redraw-tung-fairy",
     animationSet: "support"
   },
 
@@ -484,7 +484,7 @@ export const CH2_ENEMIES = {
     shape: "wafer_sentinel",
     projectileKind: "wafer_disc",
     projectileSpeed: 460,
-    assetRef: "chapter2/enemies/wafer_sentinel",
+    assetRef: "chapter2/enemies/redraw-wafer-sentinel",
     animationSet: "ranged"
   },
   ch2_cleanroom_android: {
@@ -511,7 +511,7 @@ export const CH2_ENEMIES = {
     shape: "cleanroom_android",
     projectileKind: "laser_beam",
     projectileSpeed: 540,
-    assetRef: "chapter2/enemies/cleanroom_android",
+    assetRef: "chapter2/enemies/redraw-cleanroom-android",
     animationSet: "ranged"
   },
   ch2_glass_chimera: {
@@ -538,7 +538,7 @@ export const CH2_ENEMIES = {
     color: "#a2e8ff",
     accent: "#d68cff",
     shape: "glass_chimera",
-    assetRef: "chapter2/enemies/glass_chimera",
+    assetRef: "chapter2/enemies/redraw-glass-chimera",
     animationSet: "shielded"
   },
   ch2_patrol_drone: {
@@ -566,16 +566,16 @@ export const CH2_ENEMIES = {
     shape: "patrol_drone",
     projectileKind: "drone_bolt",
     projectileSpeed: 470,
-    assetRef: "chapter2/enemies/patrol_drone",
+    assetRef: "chapter2/enemies/redraw-patrol-drone",
     animationSet: "flying"
   }
 };
 
-// Final Boss: 天晶風皇 Zephyr-X (3-Phase Sovereign)
+// Final Boss: 天晶總裁 Zephyr-X (3-Phase Sovereign)
 export const CH2_BOSS_ZEPHYR_X = {
   id: "ch2_boss_zephyr_x",
-  name: "天晶風皇 Zephyr-X",
-  nameEn: "Zephyr-X, Sovereign of the Crystal Storm",
+  name: "天晶總裁 Zephyr-X",
+  nameEn: "Zephyr-X, Chief Executive of the Crystal Fab",
   role: "第二章最終 Boss · 晶圓廠生產危機",
   stage: "ch2_stage06",
   aiType: CH2_AI_TYPES.BOSS,
@@ -588,7 +588,7 @@ export const CH2_BOSS_ZEPHYR_X = {
   color: "#d4af37",
   accent: "#66f2ff",
   shape: "zephyr_x",
-  art: "chapter2/boss/zephyr_x.webp",
+  art: "chapter2/boss/redraw-zephyr-executive.webp",
   introTicks: 210, // ~3.5 seconds skippable intro
   phases: [
     {
@@ -740,9 +740,9 @@ export const CH2_STAGES = [
     bossId: "ch2_boss_zephyr_x",
     palette: {primary: "#2a1442", secondary: "#d4af37", accent: "#74f9ff"},
     audioTheme: "zephyr_boss",
-    introText: "浮空要塞凌駕竹塹夜空，失控晶核與九降風匯聚成「天晶風皇 Zephyr-X」！",
+    introText: "天晶廠最後一座機台突然停線。生產警報響起，天晶總裁 Zephyr-X 親自來究責。",
     waves: [
-      {label: "最終決戰 · 天晶風皇 Zephyr-X", boss: "ch2_boss_zephyr_x", enemies: []}
+      {label: "最終決戰 · 天晶總裁 Zephyr-X", boss: "ch2_boss_zephyr_x", enemies: []}
     ]
   }
 ];
@@ -767,7 +767,7 @@ export class Chapter2AssetManager {
     const bg = CH2_ASSET_MANIFEST.backgrounds[stageId];
     if (bg?.main) urls.push(bg.main);
     if (stageId === "ch2_stage06" && CH2_ASSET_MANIFEST.boss.ch2_boss_zephyr_x?.sprite) {
-      urls.push(CH2_ASSET_MANIFEST.boss.ch2_boss_zephyr_x.sprite);
+      urls.push(CH2_ASSET_MANIFEST.boss.ch2_boss_zephyr_x.sprite, "chapter2/boss/fab-supervisors.webp", "chapter2/boss/fab-engineers.webp");
     }
     return urls;
   }
