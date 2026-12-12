@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42]
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,3 +45,16 @@ jobs:
           done
           curl --fail http://localhost:3000/health
           python tests/duel_latency.py
+      - name: Browser campaign results
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          CEM_DUEL_CORE=shared PORT=3000 python deployment/server.py > /tmp/cem-results.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/cem-results.log' EXIT
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://localhost:3000/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://localhost:3000/health
+          node tests/browser-campaign-results.cjs
