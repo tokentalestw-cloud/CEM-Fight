@@ -5,8 +5,8 @@ import {loadCampaignProgress,markChapter1StageCleared,isChapter1StageUnlocked} f
 import {createBattleStats,recordBattleEvents,battleTime} from "../deployment/duel/training/battle-results.mjs";
 
 test("chapter one starts at the chosen stage and clamps invalid bounds",()=>{
-  for(let i=0;i<6;i++)assert.equal(new GameLoop("fu",{mode:"solo",chapter:1,stageIndex:i}).soloStageIndex,i);
-  assert.equal(new GameLoop("fu",{mode:"solo",chapter:1,stageIndex:99}).soloStageIndex,5);
+  for(let i=0;i<6;i++)assert.equal(new GameLoop("fu",{mode:"solo",chapter:1,allowChapter1StageSelect:true,stageIndex:i}).soloStageIndex,i);
+  assert.equal(new GameLoop("fu",{mode:"solo",chapter:1,allowChapter1StageSelect:true,stageIndex:99}).soloStageIndex,5);
 });
 test("chapter one progress is sequential and preserves previous saves",()=>{
   const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
