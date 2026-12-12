@@ -1,4 +1,4 @@
-import {skillResource} from "./skill-resource.mjs";
+import {skillResource,skillHardLock} from "./skill-resource.mjs";
 import {applyControlTheme} from "./control-themes.mjs";
 export function createTouchSkillDisplay(root) {
   const parts = ["skill1","skill2","awaken"].map(key=>{
@@ -6,22 +6,24 @@ export function createTouchSkillDisplay(root) {
     return {key,element, label:element.querySelector("b"), icon:element.querySelector("span"), time:element.querySelector("small")};
   });
   const write = (el,text) => {if (el.textContent !== text) el.textContent = text;};
-  return (profile,cooldown,energy,ticksPerSecond=1) => {
+  return (profile,cooldown,energy,ticksPerSecond=1,fighter=null,tick=0) => {
     applyControlTheme(root,profile);
     for (let i=0;i<parts.length;i++) {
       const {key,element,label,icon,time} = parts[i], ultimate = key==="awaken";
       const index = i;
       const move = profile.moves[key];
       const resource=skillResource(move,cooldown[key]??0,energy,ticksPerSecond);
-      const {seconds,ready}=resource;
+      const {seconds}=resource;
+      const lock=fighter?skillHardLock(fighter,tick):"";
+      const ready=resource.ready&&!lock;
       element.hidden=!move;
       if(!move)continue;
       element.classList.toggle("skill-ready",ready);
-      const text = seconds > 0 ? resource.countdown : !ready ? "缺 "+Math.ceil(resource.deficit)+" 氣" : ultimate ? "就緒" : resource.cost+" 氣";
+      const text = seconds > 0 ? resource.countdown : lock ? lock : !ready ? "缺 "+Math.ceil(resource.deficit)+" 氣" : ultimate ? "就緒" : resource.cost+" 氣";
       const disabled=String(!ready);
       if(element.getAttribute("aria-disabled")!==disabled)element.setAttribute("aria-disabled",disabled);
       element.classList.toggle("cooling",seconds > 0);
-      element.classList.toggle("unavailable",energy < move.cost);
+      element.classList.toggle("unavailable",Boolean(lock)||energy < move.cost);
       if (ultimate) element.classList.toggle("ultimate-ready",ready);
       write(label,ultimate ? profile.labels[index] : profile.labels[index]);
       // Icon artwork is installed once per character; never overwrite its SVG.
