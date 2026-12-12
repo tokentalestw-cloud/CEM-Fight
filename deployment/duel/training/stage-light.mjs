@@ -24,8 +24,9 @@ export class StageLight {
     this.shadow.width=128;this.shadow.height=40;
     glow(this.shadow.getContext("2d"),64,20,63,19,"#02060cda");
   }
-  prop(ctx,prop){
-    this.contact(ctx,prop.x,prop.y,0);
+  prop(ctx,prop,materials=null){
+    if(materials) this.paintedContact(ctx,prop.x,prop.y,0,.65,materials,false);
+    else this.contact(ctx,prop.x,prop.y,0);
     ctx.save();if(prop.hp<28)ctx.filter="saturate(.7) brightness(.8)";
     ctx.drawImage(this.crate,prop.x-26,prop.y-47,52,49);ctx.restore();
   }
@@ -58,8 +59,8 @@ export class StageLight {
   }
   paintedContact(ctx,x,y,height,scale,materials,local) {
     this.prepareMaterials(materials);
-    const rise = Math.min(1, Math.max(0,height)/145);
-    const foot = Math.max(.46, scale);
+    const rise = Math.min(1, Math.max(0,Number.isFinite(height)?height:0)/145);
+    const foot = Math.max(.46, Number.isFinite(scale)?scale:1);
     const span = (88+42*rise)*foot;
     ctx.save();
     ctx.globalAlpha = .77-.46*rise;
@@ -67,7 +68,7 @@ export class StageLight {
     ctx.drawImage(this.castShadow,x-span*.5+shadowShift,y-10*foot+7*rise,span,28*foot);
     ctx.globalAlpha = .61*(1-rise);
     ctx.drawImage(this.shadow,x-30*foot,y-7*foot,60*foot,14*foot);
-    ctx.globalAlpha = (local ? .42 : .27)*(1-rise*.75);
+    ctx.globalAlpha = (local ? .32 : .22)*(1-rise);
     ctx.drawImage(this.bounce,x-25*foot+materials.key*12*foot,y+3,50*foot,12*foot);
     ctx.restore();
   }
