@@ -3,7 +3,7 @@ export function sampleActorLight(waves,x,y,z=0) {
   let best=null, strength=0;
   for(let i=waves.length-1;i>=Math.max(0,waves.length-8);i--){
     const w=waves[i];
-    if(!/^#[a-f0-9]{6}$/i.test(w.color)||!(w.life>0))continue;
+    if(!w || !/^#[a-f0-9]{6}$/i.test(w.color) || ![w.x,w.y,w.r1,w.age,w.life].every(Number.isFinite) || w.life<=0 || w.r1<=0 || w.age<0 || w.age>=w.life)continue;
     const radius=Math.max(36,Math.min(150,w.r1*1.6));
     const distance=Math.hypot(x-w.x,(y-w.y)*1.8,(z-(w.z??0))*.8);
     const amount=Math.max(0,1-distance/radius)*Math.max(0,1-w.age/w.life);
@@ -94,8 +94,9 @@ export class StageLight {
     ctx.save();
     ctx.globalCompositeOperation="screen";
     let count=0;
-    for(let i=waves.length-1;i>=0 && count<2;i--){
+    for(let i=waves.length-1;i>=Math.max(0,waves.length-8) && count<2;i--){
       const wave=waves[i];
+      if(!wave || ![wave.x,wave.y,wave.r1,wave.age,wave.life].every(Number.isFinite) || wave.life<=0 || wave.r1<=0 || wave.age<0 || wave.age>=wave.life)continue;
       const reach = wave.ground ? 1 : Math.max(0, 1-(wave.z ?? 0)/72)*.55;
       if (!reach) continue;
       const fade = Math.max(0,1-wave.age/wave.life);
