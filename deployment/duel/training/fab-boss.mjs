@@ -37,7 +37,7 @@ export function stepFabEncounter(game,applyDamage,enter){
      f.meeting=null;boss.fabBusy=false;
      f.nextAt=t+165;
    }else{
-     boss.fabBusy=true;boss.vx=boss.vy=0;
+     boss.fabBusy=true;boss.vx=boss.vy=0;boss.queued?.clear();
      return;
    }
  }
@@ -63,7 +63,7 @@ export function stepFabEncounter(game,applyDamage,enter){
        if((hero.fabControlImmuneUntil??0)<=t){
          enter(hero,"Idle");hero.vx=hero.vy=hero.vz=0;hero.z=0;
          hero.queued.clear();hero.freeze=0;
-         hero.immobilizedUntil=t+180;hero.fabControlImmuneUntil=t+360;
+         hero.immobilizedUntil=t+180;hero.fabControlImmuneUntil=t+360;hero.fabLockKind="meeting";hero.fabLockUntil=t+180;
          f.meeting={start:t,until:t+180,x:hero.x,y:hero.y};
          game.events.push({kind:"fab-meeting",sourceSlot:boss.slot,targetSlot:hero.slot,x:hero.x,y:hero.y,z:0});
        }
@@ -73,7 +73,7 @@ export function stepFabEncounter(game,applyDamage,enter){
        applyDamage(boss,hero,damage,[hero.x,hero.y,hero.z+60],game);
        if(a.kind==="mo"&&hero.hp>0&&(hero.fabControlImmuneUntil??0)<=t&&hero.moveKey!=="awaken"&&!hero.knock){
          enter(hero,"Idle");hero.vx=hero.vy=hero.vz=0;hero.z=0;hero.freeze=0;
-         hero.queued.clear();hero.immobilizedUntil=t+72;hero.fabControlImmuneUntil=t+240;
+         hero.queued.clear();hero.immobilizedUntil=t+72;hero.fabControlImmuneUntil=t+240;hero.fabLockKind="mo";hero.fabLockUntil=t+72;
        }
      }
    }else{
