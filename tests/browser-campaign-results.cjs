@@ -7,6 +7,19 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(base+"/solo/");
+  assert.equal(await page.locator("#fighter").isVisible(),false);
+  assert.equal(await page.locator("#campaign-fighters button").count(),9);
+  await page.click('#campaign-fighters [data-fighter="fu"]');
+  assert.equal(await page.locator("#fighter").inputValue(),"fu");
+  for(const [width,height] of [[568,320],[667,375],[844,390],[932,430]]){
+   await page.setViewportSize({width,height});
+   for(const ch of [1,2]){
+    await page.click("#tab-ch"+ch);
+    const geometry=await page.evaluate(()=>{const m=document.querySelector("main"),c=document.querySelector("#create").getBoundingClientRect(),s=document.querySelector("#status").getBoundingClientRect();return {scrollHeight:m.scrollHeight,clientHeight:m.clientHeight,createBottom:c.bottom,statusBottom:s.bottom,height:innerHeight,mainScroll:m.scrollTop};});
+    assert.ok(geometry.scrollHeight<=geometry.clientHeight+1&&geometry.createBottom<=height&&geometry.statusBottom<=height&&geometry.mainScroll===0,JSON.stringify({width,height,ch,geometry}));
+   }
+  }
+  await page.setViewportSize({width:844,height:390});
   for(const ch of [1,2]){
    await page.click("#tab-ch"+ch);
    const rail=page.locator("#ch"+ch+"-stage-grid");
