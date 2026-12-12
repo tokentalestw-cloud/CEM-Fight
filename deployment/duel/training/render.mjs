@@ -1,3 +1,4 @@
+import {setSceneMaterial,sceneArt} from "./scene-art.mjs";
 import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
@@ -181,6 +182,7 @@ export class CameraController {
       const animKeys = Object.keys(this.animations);
       if (animKeys.length > 18) {
         const keep = new Set(players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)));
+        for(const fighter of players){const path=this.harmony?.enemies[fighter.enemyArt];if(path)keep.add(`${fighter.id}:${path}`);}
         for (const k of animKeys) {
           if (!keep.has(k)) delete this.animations[k];
         }
@@ -346,6 +348,8 @@ export class CameraController {
       }
     }
     effects.stageMaterials = this.harmony;
+    setSceneMaterial(ctx,this.harmony);
+    setSceneMaterial(this.foreground,this.harmony);
     // Restrained sprite-only ambient grading; never tint HUD or attack telegraphs.
     const ambientRGB = painted ? [1,3,5].map(i => parseInt(harmony.light.slice(i,i+2),16)/255) : null;
     const ambientTint = ambientRGB?.map(v => .91 + .09*v);
@@ -535,6 +539,8 @@ export class CameraController {
         reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
       }
+      // Both chapters use the same alpha-safe painted enemy source, independent of quality.
+      if(f.enemyArt)for(let j=beforeLen;j<commands.length;j++)commands[j].image=sceneArt(ctx,commands[j].image,"enemy");
       if (ambientTint && effects.quality > 1) {
         const local = !effects.reducedMotion && f.hp>0
           ? sampleActorLight(effects.pools.shockwaves.active,ix,iy,iz) : null;

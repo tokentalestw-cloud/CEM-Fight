@@ -1,3 +1,4 @@
+import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -25,7 +26,7 @@ export function preloadR05Art(){
 }
 
 function sprite(ctx,key,x,y,width,height,pivotY=.5){
-  ctx.drawImage(atlas,...frames[key],x-width*.5,y-height*pivotY,width,height);
+  drawSceneArt(ctx,atlas,"plant",...frames[key],x-width*.5,y-height*pivotY,width,height);
 }
 
 function growFromGround(ctx,key,x,y,w,h,growth){
@@ -33,7 +34,7 @@ function growFromGround(ctx,key,x,y,w,h,growth){
     // Clip at ground using the atlas source rectangle, with no Canvas path.
     if(growth<=0)return;
     const [sx,sy,sw,sh]=frames[key];
-    ctx.drawImage(atlas,sx,sy,sw,sh*growth,x-w*.5,y-h*growth,w,h*growth);
+    drawSceneArt(ctx,atlas,"plant",sx,sy,sw,sh*growth,x-w*.5,y-h*growth,w,h*growth);
     return;
   }
   ctx.save();
