@@ -149,8 +149,8 @@ addEventListener("keydown", e => {
   }
 });
 
-function updateSkillButtons(charId, cooldownSecMap, currentEnergy) {
-  updateTouchSkills(kitProfiles[charId] ?? kitProfiles.xiang, cooldownSecMap, currentEnergy);
+function updateSkillButtons(charId, cooldownSecMap, currentEnergy, fighter=null, tick=0) {
+  updateTouchSkills(kitProfiles[charId] ?? kitProfiles.xiang, cooldownSecMap, currentEnergy,1,fighter,tick);
 }
 
 // ============================================================================
@@ -579,7 +579,7 @@ function connectDuelSocket(initialPayload) {
 
       const me = mapped[netSession?.slot ?? 0] ?? mapped[0];
       if (me) {
-        updateSkillButtons(me.id, me.cooldown, me.energy);
+        updateSkillButtons(me.id, me.cooldown, me.energy,me,tick);
       }
       window.__cemEngine3 = {game: netGameView, camera, effects, input, netSession};
       if(msg.winner!==null&&msg.winner!==undefined)showSettlement(msg.winner===-1?"draw":msg.winner===netSession?.slot?"win":"loss",me,"雙人連線對戰",{duel:true});
@@ -871,7 +871,7 @@ function frameLoop(now) {
         skill2: hero.cooldown.skill2 / 60,
         awaken: hero.cooldown.awaken / 60
       },
-      hero.energy
+      hero.energy,hero,soloGame.tick
     );
     camera.observeFrame(elapsed);
     camera.draw(soloGame, soloPrev, alpha, dt, debugOpts, effects);
