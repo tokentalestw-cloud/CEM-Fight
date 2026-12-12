@@ -40,3 +40,9 @@ test("actor skill lighting is bounded, local and expires", () => {
   assert.ok(sampleActorLight([{...wave,age:10}],100,100).strength<near.strength);
   assert.equal(sampleActorLight([wave,...Array(8).fill({...wave,x:500})],100,100),null);
 });
+
+import { legacyBackdropGrade } from "../deployment/duel/training/visual-harmony.mjs";
+test("legacy backdrop grading is restricted to four campus stages",()=>{
+  for(const stage of ["lawn","cafeteria","materials","delta"]) assert.match(legacyBackdropGrade(stage),/^saturate\(/);
+  for(const stage of ["library","plum","ch2_stage01","ch2_stage06","unknown"]) assert.equal(legacyBackdropGrade(stage),null);
+});
