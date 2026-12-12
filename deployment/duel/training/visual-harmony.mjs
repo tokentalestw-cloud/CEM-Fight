@@ -51,6 +51,7 @@ export function drawHarmonyBackdrop(ctx, image, w, h, cameraX) {
 
 // Legacy backgrounds retain their landmarks; grade only the background layer.
 // Cache one viewport-sized result, never apply this filter to actors or HUD.
+const legacyGrades=Object.freeze({lawn:"saturate(.84) contrast(.94)",cafeteria:"saturate(.86) contrast(.94)",materials:"saturate(.80) contrast(.95)",delta:"saturate(.86) contrast(.94)"});
 export function legacyBackdropGrade(stage) {
-  return ({lawn:"saturate(.84) contrast(.94)",cafeteria:"saturate(.86) contrast(.94)",materials:"saturate(.80) contrast(.95)",delta:"saturate(.86) contrast(.94)"})[stage] ?? null;
+  return Object.hasOwn(legacyGrades,stage) ? legacyGrades[stage] : null;
 }
