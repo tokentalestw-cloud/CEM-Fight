@@ -797,11 +797,11 @@ export class CameraController {
     }
 
     effects.draw(ctx,delta,game.players);
+    drawFabMeetingWorld(ctx,game);
     ctx.restore();
 
     if (!decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
     if (decorated && !painted) this.environment.foreground(ctx, game.map, w, h);
-    drawFabMeetingWorld(ctx,game);
     effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay
