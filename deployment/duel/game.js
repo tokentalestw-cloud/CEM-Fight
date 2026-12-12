@@ -8,7 +8,7 @@ import {createTouchSkillDisplay} from "./training/touch-skills.mjs";
 // and renders Online Room-Code Duels through the same CameraController, Skeletal/Atlas Animator & 4-Stage VFX System
 // with automatic WebSocket disconnect recovery (rejoin token).
 
-import {GameLoop, FixedClock} from "./training/engine.mjs";
+import {GameLoop, FixedClock, bounds} from "./training/engine.mjs";
 import {profiles as kitProfiles, soloWaveRoster} from "./training/moves.mjs";
 import {visuals} from "./training/animation-data.mjs";
 import {InputManager} from "./training/input.mjs";
@@ -723,14 +723,18 @@ if(!solo)setInterval(sendDuelInput,16);
 
 function renderDuel(now,dt,debugOpts) {
   const game=netGameView;
+  if(urlParams.get("netMotion")==="0"){
+    camera.draw(game,netPrev,Math.min(1,.28+(now-lastSnapshotAt)/snapshotInterval),dt,debugOpts,effects);
+    return;
+  }
   const age=now-lastSnapshotAt;
   const active=game.sharedCore && !game.waitingForPeer && !game.peerPaused &&
     socket?.readyState===WebSocket.OPEN && !document.hidden && !inMatchEnded();
   if(!active || age>100 || displayPositions.length!==game.players.length)displayPositions=[];
   const players=game.players.map(f=>{
     const local=f.slot===netSession?.slot;
-    const lead=local?predictedOffset(f,lastDuelCommand,kitProfiles[f.id],{active,age,tick:game.tick,rtt:networkStats.rtt}):{x:0,y:0};
-    const target={x:Math.max(18,Math.min(942,f.x+lead.x)),y:Math.max(250,Math.min(485,f.y+lead.y)),z:f.z};
+    const lead=local?predictedOffset(f,lastDuelCommand,kitProfiles[f.id],{active:active&&now-lastNetSendAt<65,age,tick:game.tick,rtt:networkStats.rtt}):{x:0,y:0};
+    const target={x:Math.max(bounds.minX,Math.min(bounds.maxX,f.x+lead.x)),y:Math.max(bounds.minY,Math.min(bounds.maxY,f.y+lead.y)),z:f.z};
     if(!lead.x&&!lead.y){target.x=f.x;target.y=f.y;}
     const position=smoothPosition(displayPositions[f.slot],target,dt,local);
     displayPositions[f.slot]=position;
