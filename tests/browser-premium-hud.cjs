@@ -28,6 +28,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   for(const [chapter,expect] of [[1,"HY · 電化學首領"],[2,"天晶風皇 · Zephyr-X"]]){
    await page.goto(base+"/solo/?chapter="+chapter+"&stage=5&betaDebug=1");
    await page.click('#campaign-fighters [data-fighter="xiang"]');
+   await page.click("#campaign-confirm");
    await page.tap("#create");
    await page.waitForFunction(ch=>window.__cemEngine3?.game.chapter===ch&&window.__cemEngine3.game.soloStageIndex===5,chapter);
    await waitText(expect);

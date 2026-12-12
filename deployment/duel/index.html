@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>CEM Lab 線上對戰</title>
-<link rel="stylesheet" href="/duel/ui/style.css?v=19">
+<link rel="stylesheet" href="/duel/ui/style.css?v=20">
 <script type="module" src="/duel/ui/orientation.js"></script>
-<script type="module" src="/duel/ui/game.js?v=19"></script>
+<script type="module" src="/duel/ui/game.js?v=20"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/duel/ui/manifest.webmanifest">
@@ -18,7 +18,7 @@
 <main>
 <header class="site-head"><div><small>CEM LAB</small><h1 id="heading">連線對戰</h1></div><a href="/">返回首頁</a></header>
 <section id="lobby">
-<label id="fighter-label" for="fighter">選擇研究員</label><select id="fighter"></select><div id="campaign-fighters" hidden role="group" aria-label="選擇研究員"></div>
+<label id="fighter-label" for="fighter">選擇研究員</label><select id="fighter"></select><section id="campaign-character" hidden aria-label="第一步：選擇角色"><div id="campaign-fighters" role="group" aria-label="選擇研究員"></div><div id="campaign-character-detail" aria-live="polite"></div></section><button id="campaign-confirm" type="button" hidden disabled>確認角色・下一步</button>
 <div id="stage-row">
 <label for="stage">對戰場地</label>
 <select id="stage">
@@ -30,7 +30,7 @@
 <option value="delta">台達館前面</option>
 </select>
 </div>
-<section id="campaign-panel" hidden>
+<section id="campaign-panel" hidden aria-label="第二步：選擇關卡"><div id="campaign-selected"><button id="campaign-back" type="button">‹ 更換角色</button><span id="campaign-selected-name"></span><small>步驟 2 / 2</small></div>
 <div class="chapter-tabs" role="tablist">
 <button type="button" id="tab-ch1" class="chapter-tab active" data-chapter="1">第一章 · 清華校園篇</button>
 <button type="button" id="tab-ch2" class="chapter-tab" data-chapter="2">第二章 · 風城異變（Beta）</button>

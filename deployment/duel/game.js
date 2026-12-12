@@ -38,10 +38,11 @@ let selectedCh1Stage = Math.max(0,Math.min(5,Number(urlParams.get("stage"))||0))
 let selectedChapter = urlParams.get("chapter") === "2" ? 2 : 1;
 let selectedCh2Stage = Math.max(0, Math.min(CH2_STAGES.length - 1, Number(urlParams.get("stage")) || 0));
 let campaignProgress = loadCampaignProgress();
+let campaignStep="character", confirmedFighter=null;
 const ch2Music = new Chapter2MusicEngine();
 
 function renderCampaignSelector() {
-  if (!solo) return;
+  if (!solo||campaignStep!=="stage") return;
   campaignProgress=loadCampaignProgress();
   const ch1=selectedChapter===1;
   const allowed=i=>ch1?isChapter1StageUnlocked(i,campaignProgress):isChapter2StageUnlocked(i,campaignProgress,betaDebug);
@@ -98,7 +99,6 @@ if (solo) {
   $("copy").hidden = true;
   $("tab-ch1").onclick = () => { selectedChapter = 1; renderCampaignSelector(); };
   $("tab-ch2").onclick = () => { selectedChapter = 2; renderCampaignSelector(); };
-  renderCampaignSelector();
 }
 
 // Populate researcher selector in canonical R01..R09 order
@@ -111,26 +111,49 @@ for (const id of rosterIds) {
 $("fighter").value = "xiang";
 if(solo){
   const picker=$("campaign-fighters");
-  $("fighter").hidden=true;
-  $("fighter-label").hidden=true;
-  picker.hidden=false;
+  $("fighter").hidden=true;$("fighter-label").hidden=true;
   function syncFighter(){
+    const id=$("fighter").value,p=kitProfiles[id];
+    if(!rosterIds.includes(id))return;
     for(const button of picker.querySelectorAll("button")){
-      const selected=button.dataset.fighter===$("fighter").value;
-      button.classList.toggle("selected",selected);
-      button.setAttribute("aria-pressed",String(selected));
+      const selected=button.dataset.fighter===id;
+      button.classList.toggle("selected",selected);button.setAttribute("aria-pressed",String(selected));
     }
+    $("campaign-character-detail").textContent=p.name+" · "+p.role+" ｜ HP "+p.hp+" · 氣 "+p.mp+" ｜ "+p.labels.join(" / ");
+    $("campaign-confirm").disabled=false;
+    $("campaign-confirm").textContent="確認 "+p.name+"・選擇關卡 ›";
   }
   for(const id of rosterIds){
     const button=document.createElement("button");
     button.type="button";button.dataset.fighter=id;
-    button.textContent=kitProfiles[id].name;
-    button.title=kitProfiles[id].role;
-    button.addEventListener("click",()=>{$("fighter").value=id; $("fighter").dispatchEvent(new Event("change",{bubbles:true}));});
+    const img=document.createElement("img");img.src="/duel/art/"+id+"_portrait.png";img.alt="";img.draggable=false;
+    const label=document.createElement("strong");label.textContent=kitProfiles[id].name;
+    const role=document.createElement("small");role.textContent=kitProfiles[id].role;
+    button.append(img,label,role);
+    button.addEventListener("click",()=>{$("fighter").value=id;$("fighter").dispatchEvent(new Event("change",{bubbles:true}));});
     picker.append(button);
   }
   $("fighter").addEventListener("change",syncFighter);
-  syncFighter();
+  function showCharacters(){
+    campaignStep="character";confirmedFighter=null;
+    $("lobby").dataset.campaignStep="character";
+    $("campaign-character").hidden=false;$("campaign-confirm").hidden=false;
+    $("campaign-panel").hidden=true;$("create").hidden=true;
+    $("heading").textContent="單人闖關 · 選擇角色";
+    $("status").textContent="步驟 1 / 2 · 選擇研究員後確認，接著選擇關卡。";
+    syncFighter();
+  }
+  $("campaign-confirm").onclick=()=>{
+    const id=$("fighter").value;if(!rosterIds.includes(id))return;
+    confirmedFighter=id;campaignStep="stage";
+    $("lobby").dataset.campaignStep="stage";
+    $("campaign-character").hidden=true;$("campaign-confirm").hidden=true;
+    $("create").hidden=false;
+    $("campaign-selected-name").textContent="出戰： "+kitProfiles[id].name+" · "+kitProfiles[id].role;
+    renderCampaignSelector();
+  };
+  $("campaign-back").onclick=showCharacters;
+  showCharacters();
 }
 
 const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
@@ -228,7 +251,8 @@ function snapCoords(players, out) {
 async function startSoloCampaign(overrideStageIndex = null) {
   input.clear();
   ch2Music.stop();
-  const heroId = $("fighter").value || "xiang";
+  if(campaignStep!=="stage"||!confirmedFighter)return;
+  const heroId = confirmedFighter;
   const stageIdx = overrideStageIndex !== null ? overrideStageIndex : (selectedChapter === 2 ? selectedCh2Stage : selectedCh1Stage);
   const progress=loadCampaignProgress();
   if(!(selectedChapter===2?isChapter2StageUnlocked(stageIdx,progress,betaDebug):isChapter1StageUnlocked(stageIdx,progress)))return;
