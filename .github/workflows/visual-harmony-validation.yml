@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45]
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45, feature/readability-46]
   workflow_dispatch:
 permissions:
   contents: read
