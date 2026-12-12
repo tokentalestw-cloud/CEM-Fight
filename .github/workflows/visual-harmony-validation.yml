@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43]
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44]
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,3 +58,5 @@ jobs:
           done
           curl --fail http://localhost:3000/health
           node tests/browser-campaign-results.cjs
+          node tests/browser-premium-controls.cjs
+          CEM_TEST_URL=http://localhost:3000 node tests/browser-split-skills.cjs
