@@ -9,6 +9,7 @@ function defaultState() {
   return {
     version: 2,
     ch1Cleared: false,
+    ch1ClearedStages: [],
     ch2UnlockedStage: 0, // 0..5 index in CH2_STAGES
     ch2ClearedStages: [], // stage IDs e.g. ["ch2_stage01"]
     ch2Completed: false,
@@ -32,6 +33,7 @@ export function loadCampaignProgress(storage = typeof localStorage !== "undefine
     return {
       ...base,
       ch1Cleared: Boolean(parsed.ch1Cleared),
+      ch1ClearedStages: Array.isArray(parsed.ch1ClearedStages) ? [...new Set(parsed.ch1ClearedStages.filter(i=>Number.isInteger(i)&&i>=0&&i<6))] : [],
       ch2UnlockedStage: Math.max(0, Math.min(CH2_STAGES.length - 1, Number(parsed.ch2UnlockedStage) || 0)),
       ch2ClearedStages: Array.isArray(parsed.ch2ClearedStages)
         ? [...new Set(parsed.ch2ClearedStages.filter(id => typeof id === "string"))]
@@ -56,6 +58,16 @@ export function markChapter1Cleared(storage) {
   const state = loadCampaignProgress(storage);
   state.ch1Cleared = true;
   return saveCampaignProgress(state, storage);
+}
+
+export function markChapter1StageCleared(index, storage) {
+  const state=loadCampaignProgress(storage);
+  if(Number.isInteger(index)&&index>=0&&index<6&&!state.ch1ClearedStages.includes(index))state.ch1ClearedStages.push(index);
+  return saveCampaignProgress(state,storage);
+}
+
+export function isChapter1StageUnlocked(index, progress) {
+  return Number.isInteger(index)&&index>=0&&index<6&&(index===0||Boolean(progress?.ch1Cleared)||progress?.ch1ClearedStages?.includes(index-1)||progress?.ch1ClearedStages?.includes(index));
 }
 
 export function markChapter2StageCleared(stageId, storage) {
