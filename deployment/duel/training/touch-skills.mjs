@@ -11,6 +11,7 @@ export function createTouchSkillDisplay(root) {
     for (let i=0;i<parts.length;i++) {
       const {key,element,label,icon,time} = parts[i], ultimate = key==="awaken";
       const index = i;
+      const command=ultimate?"大絕":`技能${index+1}`;
       const move = profile.moves[key];
       const resource=skillResource(move,cooldown[key]??0,energy,ticksPerSecond);
       const {seconds}=resource;
@@ -19,13 +20,17 @@ export function createTouchSkillDisplay(root) {
       element.hidden=!move;
       if(!move)continue;
       element.classList.toggle("skill-ready",ready);
-      const text = seconds > 0 ? resource.countdown : lock ? lock : !ready ? "缺 "+Math.ceil(resource.deficit)+" 氣" : ultimate ? "就緒" : resource.cost+" 氣";
+      const text = seconds > 0 ? resource.countdown : lock ? lock : !ready ? "缺 "+Math.ceil(resource.deficit)+" 氣" : "可施放";
+      const state=seconds>0?"cooldown":lock?"locked":ready?"ready":"energy";
+      if(element.dataset.skillState!==state)element.dataset.skillState=state;
       const disabled=String(!ready);
       if(element.getAttribute("aria-disabled")!==disabled)element.setAttribute("aria-disabled",disabled);
       element.classList.toggle("cooling",seconds > 0);
       element.classList.toggle("unavailable",Boolean(lock)||energy < move.cost);
       if (ultimate) element.classList.toggle("ultimate-ready",ready);
-      write(label,ultimate ? profile.labels[index] : profile.labels[index]);
+      write(label,command);
+      const skillName=profile.labels[index];
+      if(element.title!==skillName+" · "+resource.cost+" 氣")element.title=skillName+" · "+resource.cost+" 氣";
       // Icon artwork is installed once per character; never overwrite its SVG.
       if (time.textContent !== text || time.dataset.skill !== key) {
         time.dataset.skill = key;
@@ -34,7 +39,7 @@ export function createTouchSkillDisplay(root) {
       }
       const fill=(resource.fraction*100).toFixed(1)+"%";
       if(element.style.getPropertyValue("--cooldown")!==fill)element.style.setProperty("--cooldown",fill);
-      const name = ultimate ? `大絕 · ${profile.labels[index]}` : profile.labels[index];
+      const name = `${command} · ${profile.labels[index]} · ${resource.cost} 氣`;
       const accessible = text ? `${name}，${seconds > 0 ? text+" 秒冷卻" : text}` : name;
       if (element.getAttribute("aria-label") !== accessible) element.setAttribute("aria-label",accessible);
     }
