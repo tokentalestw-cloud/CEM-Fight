@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45, feature/readability-46, feature/campaign-flow-47, feature/stage-art-48, feature/ultimate-scene-49]
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45, feature/readability-46, feature/campaign-flow-47, feature/stage-art-48, feature/ultimate-scene-49, feature/production-crisis-50]
   workflow_dispatch:
 permissions:
   contents: read
@@ -62,6 +62,8 @@ jobs:
           CEM_TEST_URL=http://localhost:3000 node tests/browser-split-skills.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-premium-hud.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-stage-art.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-production-crisis.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-production-crisis.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

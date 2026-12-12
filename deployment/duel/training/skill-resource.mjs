@@ -10,6 +10,6 @@ export function skillResource(move,cooldown,energy,ticksPerSecond=60){
 }
 export function skillHardLock(f,tick){
  if(!f||f.hp<=0||f.state==="Victory"||f.state==="Defeat")return "戰鬥結束";
- if(f.immobilizedUntil>tick)return "束縛中";
+ if(f.immobilizedUntil>tick)return f.bindKind==="production"?"罰站中":"束縛中";
  return "";
 }

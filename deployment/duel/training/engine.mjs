@@ -1,3 +1,4 @@
+import {createProductionCrisis,stepProductionCrisis} from "./production-crisis.mjs";
 import {skillResource} from "./skill-resource.mjs";
 import {bladeContact} from "./skyblades.mjs";
 import {decoySpec} from "./skill-slice.mjs";
@@ -1078,6 +1079,7 @@ export class GameLoop {
   skipBossIntro() {
     if (this.bossIntroTicks > 0) {
       this.bossIntroTicks = 0;
+      if(this.productionCrisis)this.productionCrisis.next=this.tick+80;
       this.events.push({kind: "boss-intro-end"});
     }
   }
@@ -1088,6 +1090,7 @@ export class GameLoop {
     this._pendingNextWave = false;
     this.telegraphs.length = 0;
     this.activeSafeZone = null;
+    this.productionCrisis=null;
     this.pending.length = 0;
     this.projectiles.length = 0;
     this.props=this.props?.filter(prop=>!prop.decoy)??[];
@@ -1150,6 +1153,7 @@ export class GameLoop {
         }
         bossFighter.bossPhase = this.bossPhase;
         this.players.push(bossFighter);
+        this.productionCrisis=createProductionCrisis(this.tick+this.bossIntroTicks);
       } else {
         const spawnCoords = [[620, 340], [725, 405], [820, 355], [865, 425]];
         let slotIdx = 0;
@@ -1331,6 +1335,16 @@ export class GameLoop {
       if(prop.decoy && (prop.hp<=0 || prop.until<=this.tick))this.props.splice(i,1);
     }
     const hero = this.players[0];
+    if(this.productionCrisis&&this.mode==="solo"&&this.chapter===2&&this.isBossStage){
+      stepProductionCrisis(this,hero,this.players[1],{
+        hit:(a,b,move,point)=>applyHit(a,b,move,point,this),
+        stand:(f,ticks,kind)=>{
+          enter(f,"Idle");f.vx=f.vy=f.vz=0;f.z=0;f.queued.clear();
+          f.immobilizedUntil=this.tick+ticks;f.bindKind="production";f.bindArt=null;
+          f.productionLockKind=kind;f.invul=Math.max(f.invul,20);
+        }
+      });
+    }
     if (this.mode === "training" && this.freeHealth) {
       if (this.result !== null) this.result = null;
       for (let i = 0; i < this.players.length; i++) {
@@ -1344,7 +1358,7 @@ export class GameLoop {
 
     for (let i = 0; i < this.players.length; i++) {
       const f = this.players[i];
-      if(f.bindKind&&(f.hp<=0||f.immobilizedUntil<=this.tick)){f.bindKind=null;f.bindArt=null;f.bindArtStart=0;}
+      if(f.bindKind&&(f.hp<=0||f.immobilizedUntil<=this.tick)){f.bindKind=null;f.bindArt=null;f.bindArtStart=0;f.productionLockKind=null;}
       if (f.hp <= 0 && f.state === "Defeat") {
         f.age++;
         continue;
@@ -1365,7 +1379,7 @@ export class GameLoop {
           ? neutral
           : this.mode === "training"
             ? (remote ?? trainingOpponentInput(target, f, this.tick, this.opponent))
-            : aiCommand(f, target, this.tick, this.level, canAiAttack);
+            : this.productionCrisis&&(this.productionCrisis.active||this.productionCrisis.meetingUntil>this.tick||hero.immobilizedUntil>this.tick)?neutral:aiCommand(f, target, this.tick, this.level, canAiAttack);
 
       if (this.mode !== "duel" && f !== hero && target && !f.move && !disabledStates.has(f.state) && f.state !== "Dodge") {
         f.face = Math.sign(target.x - f.x) || f.face;

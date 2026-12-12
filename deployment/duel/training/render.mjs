@@ -1,3 +1,4 @@
+import {drawCrisisFloor,drawCrisisMeeting,drawCrisisNotice} from "./production-crisis-art.mjs";
 import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
 import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
@@ -424,6 +425,7 @@ export class CameraController {
     }
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
+    drawCrisisFloor(ctx,game);
 
     const order = this._renderOrder;
     const commands = this._commands;
@@ -795,12 +797,14 @@ export class CameraController {
     }
 
     effects.draw(ctx,delta,game.players);
+    drawCrisisMeeting(ctx,game);
     ctx.restore();
 
     if (!decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
     if (decorated && !painted) this.environment.foreground(ctx, game.map, w, h);
     effects.drawCinematicTitle(ctx,w,h);
 
+    drawCrisisNotice(ctx,game,w,h);
     // Screen-space HUD & Debug Telemetry Overlay
     ctx.save();
     ctx.scale(w / 960, w / 960);
