@@ -92,6 +92,7 @@ function renderCampaignSelector() {
 }
 
 if (solo) {
+  document.body.classList.add("solo-campaign");
   $("join-row").hidden = true;
   $("stage-row").hidden = true;
   $("copy").hidden = true;
@@ -108,6 +109,29 @@ for (const id of rosterIds) {
   $("fighter").append(new Option(`${visuals[id].number} ${kitProfiles[id].name} — ${kitProfiles[id].role}`, id));
 }
 $("fighter").value = "xiang";
+if(solo){
+  const picker=$("campaign-fighters");
+  $("fighter").hidden=true;
+  $("fighter-label").hidden=true;
+  picker.hidden=false;
+  function syncFighter(){
+    for(const button of picker.querySelectorAll("button")){
+      const selected=button.dataset.fighter===$("fighter").value;
+      button.classList.toggle("selected",selected);
+      button.setAttribute("aria-pressed",String(selected));
+    }
+  }
+  for(const id of rosterIds){
+    const button=document.createElement("button");
+    button.type="button";button.dataset.fighter=id;
+    button.textContent=kitProfiles[id].name;
+    button.title=kitProfiles[id].role;
+    button.addEventListener("click",()=>{$("fighter").value=id; $("fighter").dispatchEvent(new Event("change",{bubbles:true}));});
+    picker.append(button);
+  }
+  $("fighter").addEventListener("change",syncFighter);
+  syncFighter();
+}
 
 const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
 const updateTouchSkills = createTouchSkillDisplay($("touch"));

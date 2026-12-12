@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>CEM Lab 線上對戰</title>
-<link rel="stylesheet" href="/duel/ui/style.css?v=18">
+<link rel="stylesheet" href="/duel/ui/style.css?v=19">
 <script type="module" src="/duel/ui/orientation.js"></script>
-<script type="module" src="/duel/ui/game.js?v=18"></script>
+<script type="module" src="/duel/ui/game.js?v=19"></script>
 <link rel="apple-touch-icon" sizes="180x180" href="/duel/ui/cem-icon-180.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/duel/ui/manifest.webmanifest">
@@ -18,7 +18,7 @@
 <main>
 <header class="site-head"><div><small>CEM LAB</small><h1 id="heading">連線對戰</h1></div><a href="/">返回首頁</a></header>
 <section id="lobby">
-<label for="fighter">選擇研究員</label><select id="fighter"></select>
+<label id="fighter-label" for="fighter">選擇研究員</label><select id="fighter"></select><div id="campaign-fighters" hidden role="group" aria-label="選擇研究員"></div>
 <div id="stage-row">
 <label for="stage">對戰場地</label>
 <select id="stage">
