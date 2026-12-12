@@ -20,6 +20,16 @@ export function cleanArtPixels(data,w,h,{plant=false,materials=null,enemy=false}
    const i=(y*w+x)*4,a=source[i+3];if(!a)continue;
    let r=source[i],g=source[i+1],b=source[i+2];
    const hi=Math.max(r,g,b),lo=Math.min(r,g,b);
+   // R05 source plates contain a wide neutral translucent matte, not only edge pixels.
+   // Remove that diffuse backing, preserve chromatic foliage/wood and opaque painted highlights.
+   if(plant&&a<246&&lo>=82&&hi-lo<=Math.max(28,hi*.27)){
+     const neutrality=clamp(1-(hi-lo)/Math.max(29,hi*.28),0,1);
+     const fade=clamp((246-a)/76,0,1);
+     const keep=1-Math.min(.98,fade*(.80+.20*neutrality));
+     data[i+3]=Math.round(a*keep);
+     if(data[i+3]<5)data[i+3]=0;
+     if(data[i+3]!==a)cleaned++;
+   }
    if(lo>=(plant?164:209)&&hi-lo<(plant?78:32)){
      let edge=false,best=-1,bestDist=Infinity;
      // Check the local silhouette first; do not scan white interior highlights.
@@ -42,7 +52,7 @@ export function cleanArtPixels(data,w,h,{plant=false,materials=null,enemy=false}
      if(edge&&best>=0&&lo>Math.min(source[best],source[best+1],source[best+2])+32){
        const t=plant?.88:.72;
        r=r*(1-t)+source[best]*t;g=g*(1-t)+source[best+1]*t;b=b*(1-t)+source[best+2]*t;
-       data[i+3]=Math.round(a*(plant?.78:.90));cleaned++;
+       data[i+3]=Math.round(data[i+3]*(plant?.78:.90));cleaned++;
      }
    }
    if(materials){
