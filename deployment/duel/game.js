@@ -1,3 +1,4 @@
+import {predictedOffset,smoothPosition} from "./training/network-motion.mjs";
 import {wardrobePreferenceKey} from "./rig-review/skins.mjs";
 import {configureTouchLayout} from "./training/control-layout.mjs";
 import {createImpactHaptics} from "./training/impact.mjs";
@@ -250,11 +251,13 @@ let netSession = null; // {code, slot, token, character, stageKey}
 let reconnecting = false, reconnectAttempts = 0;
 let netGameView = null;
 let netPrev = [];
+let displayPositions=[], lastDuelCommand=null;
 let lastNetSendAt = 0, lastSnapshotAt=0, snapshotInterval=1000/60;
 const networkStats = {rtt:null, snapshotGap:null, bufferedBytes:0, deferredInputs:0};
 let probeSequence=0, pendingProbe=null, lastProbeAt=0;
 function resetNetworkStats() {
   Object.assign(networkStats,{rtt:null,snapshotGap:null,bufferedBytes:0,deferredInputs:0});
+  displayPositions=[]; lastDuelCommand=null;
   pendingProbe=null; lastProbeAt=0; lastNetSendAt=0; lastSnapshotAt=0; snapshotInterval=1000/60;
   const badge=$("netQuality");
   if(badge){badge.hidden=true;badge.textContent="";}
@@ -530,6 +533,7 @@ function connectDuelSocket(initialPayload) {
         mode: "versus",
         sharedCore: Boolean(msg.sharedCore),
         waitingForPeer: false,
+        peerPaused: Boolean(msg.peerPaused),
         focusSlot: netSession?.slot ?? 0,
         map: msg.stageKey ?? netSession?.stageKey ?? "lawn",
         tick,
@@ -692,7 +696,7 @@ function sendDuelInput() {
   lastNetSendAt=now;
       const cmd = input.read();
       const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k) || cmd.held[k]) ?? null;
-      socket.send(JSON.stringify({
+      const packet={
         type: "input",
         x: Math.max(-1, Math.min(1, cmd.x)),
         y: Math.max(-1, Math.min(1, cmd.y)),
@@ -705,7 +709,9 @@ function sendDuelInput() {
         dash: Boolean(cmd.pressed.has("dash")),
         jump: Boolean(cmd.pressed.has("jump")),
         skill
-      }));
+      };
+      lastDuelCommand=packet;
+      socket.send(JSON.stringify(packet));
 
   if(now-lastProbeAt>=1000 && (!pendingProbe || now-pendingProbe.at>3000)){
     lastProbeAt=now;pendingProbe={id:++probeSequence,at:now};
@@ -714,6 +720,25 @@ function sendDuelInput() {
   }
 }
 if(!solo)setInterval(sendDuelInput,16);
+
+function renderDuel(now,dt,debugOpts) {
+  const game=netGameView;
+  const age=now-lastSnapshotAt;
+  const active=game.sharedCore && !game.waitingForPeer && !game.peerPaused &&
+    socket?.readyState===WebSocket.OPEN && !document.hidden && !inMatchEnded();
+  if(!active || age>100 || displayPositions.length!==game.players.length)displayPositions=[];
+  const players=game.players.map(f=>{
+    const local=f.slot===netSession?.slot;
+    const lead=local?predictedOffset(f,lastDuelCommand,kitProfiles[f.id],{active,age,tick:game.tick,rtt:networkStats.rtt}):{x:0,y:0};
+    const target={x:Math.max(18,Math.min(942,f.x+lead.x)),y:Math.max(250,Math.min(485,f.y+lead.y)),z:f.z};
+    if(!lead.x&&!lead.y){target.x=f.x;target.y=f.y;}
+    const position=smoothPosition(displayPositions[f.slot],target,dt,local);
+    displayPositions[f.slot]=position;
+    return {...f,...position};
+  });
+  // Only the camera receives these positions. Authoritative HP, skills and simulation stay unchanged.
+  camera.draw({...game,players},null,1,dt,debugOpts,effects);
+}
 
 function frameLoop(now) {
   const elapsed = prevFrameMs ? (now - prevFrameMs) / 1000 : 1 / 60;
@@ -813,7 +838,7 @@ function frameLoop(now) {
     if (netGameView) {
       if (netGameView.waitingForPeer) netGameView.tick++;
       camera.observeFrame(elapsed);
-      camera.draw(netGameView, netPrev, Math.min(1,.28+(now-lastSnapshotAt)/snapshotInterval), dt, debugOpts, effects);
+      renderDuel(now,dt,debugOpts);
     }
   }
 
