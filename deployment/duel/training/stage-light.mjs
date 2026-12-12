@@ -1,3 +1,17 @@
+// Visual-only light sampling: at most eight recent effects, no gameplay mutation.
+export function sampleActorLight(waves,x,y,z=0) {
+  let best=null, strength=0;
+  for(let i=waves.length-1;i>=Math.max(0,waves.length-8);i--){
+    const w=waves[i];
+    if(!/^#[a-f0-9]{6}$/i.test(w.color)||!(w.life>0))continue;
+    const radius=Math.max(36,Math.min(150,w.r1*1.6));
+    const distance=Math.hypot(x-w.x,(y-w.y)*1.8,(z-(w.z??0))*.8);
+    const amount=Math.max(0,1-distance/radius)*Math.max(0,1-w.age/w.life);
+    if(amount>strength){strength=amount;best=w.color;}
+  }
+  return best ? {rgb:[1,3,5].map(i=>parseInt(best.slice(i,i+2),16)/255),strength:Math.min(.18,strength*.18)} : null;
+}
+
 const glow=(ctx,x,y,rx,ry,color)=>{
   ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
   const fill=ctx.createRadialGradient(0,0,0,0,0,1);
