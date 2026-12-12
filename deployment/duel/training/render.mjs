@@ -1,4 +1,4 @@
-import {setSceneMaterial,sceneArt} from "./scene-art.mjs";
+import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
 import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
@@ -20,7 +20,7 @@ import {StageLight,sampleActorLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
-import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds} from "./engine.mjs";
+import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds, ultimateProtection} from "./engine.mjs";
 import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
 import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
 import {drawChapter2StageBack, drawChapter2StageForeground, drawChapter2Telegraphs, drawChapter2EnemyVisual} from "./chapter2-stage.mjs";
@@ -413,7 +413,15 @@ export class CameraController {
     }
     if (painted) this.stageLight.skillLight(ctx, effects);
     effects.drawFloor(ctx);
-    for(const p of game.projectiles)if(awaitingR03Blade(p))effects.projectile(ctx,p);
+    if(painted)this.stageLight.skillGrounding(ctx,game,effects,harmony);
+    const behindProjectiles=new Set();
+    for(const p of game.projectiles){
+      if(awaitingR03Blade(p)||projectileBehindActor(p,game.players)){
+        behindProjectiles.add(p);
+        ctx.save();ctx.globalAlpha*=painted?sceneDepthOpacity(p.y):1;
+        effects.projectile(ctx,p);ctx.restore();
+      }
+    }
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
 
@@ -674,6 +682,11 @@ export class CameraController {
         ctx.restore();
       }
 
+      if(ultimateProtection(f,null,null,game)){
+        ctx.save();ctx.strokeStyle=harmony?.light??"#eac889";ctx.globalAlpha=.62;ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.ellipse(x,y-z+2,37*charScale,9*charScale,0,0,Math.PI*2);ctx.stroke();
+        ctx.font="700 10px system-ui";ctx.textAlign="center";ctx.fillStyle=harmony?.light??"#eac889";ctx.fillText("霸體",x,y-z-175*charScale);ctx.restore();
+      }
       // R07 Min psychic tome glyph barrier on Guard (explicitly NO physical shield or round bubble!)
       if (f.id === "min" && (f.state === "GuardStart" || f.state === "GuardLoop" || f.state === "GuardHit")) {
         ctx.save();
@@ -774,7 +787,7 @@ export class CameraController {
 
     for (let i = 0; i < game.projectiles.length; i++) {
       const p = game.projectiles[i];
-      if(!awaitingR03Blade(p))effects.projectile(ctx,p);
+      if(!behindProjectiles.has(p)){ctx.save();ctx.globalAlpha*=painted?sceneDepthOpacity(p.y):1;effects.projectile(ctx,p);ctx.restore();}
       if (debug?.projectile) drawDebugVolume(ctx, projectileHitbox(p), "#e597ff");
     }
 
