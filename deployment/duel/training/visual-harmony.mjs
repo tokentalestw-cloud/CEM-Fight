@@ -5,7 +5,7 @@ const preset = (light, shade, dust, panel, key, backdrop = null, enemies = {}) =
     key, backdrop, enemies: Object.freeze(enemies)
   });
 
-const redrawn = new Set(["leopard_cat_assassin","ancient_tree_spirit","rainbow_barbet","tung_fairy","wafer_sentinel","cleanroom_android","glass_chimera","patrol_drone"]);
+const redrawn = new Set(["bamboo_imp","stone_guardian","wind_sprite","kite_phantom","mudskipper","fiddler_crab","meatball_mimic","noodle_yokai","persimmon_sprite","tea_sorcerer","leopard_cat_assassin","ancient_tree_spirit","rainbow_barbet","tung_fairy","wafer_sentinel","cleanroom_android","glass_chimera","patrol_drone"]);
 const chapter2Enemies = (...names) => Object.fromEntries(names.map(name =>
   ["chapter2/enemies/" + name + ".webp", "chapter2/enemies/" + (redrawn.has(name)?"redraw-":"harmony-") + name.replaceAll("_","-") + ".webp"]
 ));
