@@ -251,6 +251,22 @@ let reconnecting = false, reconnectAttempts = 0;
 let netGameView = null;
 let netPrev = [];
 let lastNetSendAt = 0, lastSnapshotAt=0, snapshotInterval=1000/60;
+const networkStats = {rtt:null, snapshotGap:null, bufferedBytes:0, deferredInputs:0};
+let probeSequence=0, pendingProbe=null, lastProbeAt=0;
+function resetNetworkStats() {
+  Object.assign(networkStats,{rtt:null,snapshotGap:null,bufferedBytes:0,deferredInputs:0});
+  pendingProbe=null; lastProbeAt=0; lastNetSendAt=0; lastSnapshotAt=0; snapshotInterval=1000/60;
+  const badge=$("netQuality");
+  if(badge){badge.hidden=true;badge.textContent="";}
+}
+function updateNetworkBadge() {
+  const badge=$("netQuality");
+  if(!badge)return;
+  badge.hidden=false;
+  badge.textContent=networkStats.rtt===null?"Ping —":`Ping ${Math.round(networkStats.rtt)} ms`;
+  badge.title=`快照間隔 ${Math.round(networkStats.snapshotGap??0)} ms · 待送 ${networkStats.bufferedBytes} B`;
+}
+if(!solo)window.__cemNetwork=networkStats;
 
 function mapServerFighterToEngine(sf, slot, prevF, tick) {
   const id = kitProfiles[sf.character] ? sf.character : "xiang";
@@ -347,6 +363,7 @@ function connectDuelSocket(initialPayload) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${proto}//${location.host}/duel/ws`);
   socket = ws;
+  resetNetworkStats();
 
   ws.addEventListener("open", () => {
     let cosmetics;
@@ -362,6 +379,14 @@ function connectDuelSocket(initialPayload) {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
 
+    if (msg.type === "pong") {
+      if(pendingProbe && msg.id===pendingProbe.id){
+        const rtt=performance.now()-pendingProbe.at;
+        networkStats.rtt=networkStats.rtt===null?rtt:networkStats.rtt*.7+rtt*.3;
+        pendingProbe=null;updateNetworkBadge();
+      }
+      return;
+    }
     if (msg.type === "error") {
       $("status").textContent = msg.message || "連線發生錯誤";
       if (reconnecting) {
@@ -436,6 +461,7 @@ function connectDuelSocket(initialPayload) {
 
     if (msg.type === "state") {
       const now=performance.now(), gap=now-lastSnapshotAt;
+      if (lastSnapshotAt && gap>0) networkStats.snapshotGap=networkStats.snapshotGap===null?gap:networkStats.snapshotGap*.8+gap*.2;
       if (lastSnapshotAt && gap>4 && gap<80) snapshotInterval=snapshotInterval*.8+gap*.2;
       lastSnapshotAt=now;
       const wasWaiting = Boolean(netGameView?.waitingForPeer);
@@ -531,6 +557,7 @@ function connectDuelSocket(initialPayload) {
     if (socket !== ws) return;
     input.clear();
     socket = null;
+    resetNetworkStats();
     // Automatic disconnect recovery if match is still active!
     if (netSession?.code && netSession?.token && !inMatchEnded()) {
       if (reconnectAttempts >= 5) {leaveDuelRoom("連線未能恢復，請重新建立或加入房間。");return;}
@@ -559,6 +586,7 @@ function leaveDuelRoom(statusMsg = "兩位玩家共用同一個四位數房號�
   reconnecting = false; reconnectAttempts = 0;
   netSession = null;
   netGameView = null;
+  resetNetworkStats();
   netPrev.length = 0;
   cosmeticPainter?.then(update=>update([])).catch(()=>{});
   if (socket) {
@@ -652,6 +680,40 @@ syncMusicToggle();
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){ audio.music(false); ch2Music.stop(); }
 });
+
+// Input sampling no longer waits for requestAnimationFrame. Both callbacks
+// still share the browser main thread; this is not a worker or rollback system.
+function sendDuelInput() {
+  if(!netSession || !inMatch() || inMatchEnded() || document.hidden || socket?.readyState!==WebSocket.OPEN)return;
+  const now=performance.now();
+  networkStats.bufferedBytes=socket.bufferedAmount;
+  if(socket.bufferedAmount>1024){networkStats.deferredInputs++;return;}
+  if(now-lastNetSendAt<14)return;
+  lastNetSendAt=now;
+      const cmd = input.read();
+      const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k) || cmd.held[k]) ?? null;
+      socket.send(JSON.stringify({
+        type: "input",
+        x: Math.max(-1, Math.min(1, cmd.x)),
+        y: Math.max(-1, Math.min(1, cmd.y)),
+        run: Boolean(cmd.held.run),
+        heavy: Boolean(cmd.held.heavy),
+        heavyTap: cmd.pressed.has("heavy"),
+        attack: Boolean(cmd.held.attack),
+        attackTap: cmd.pressed.has("attack") || (!netGameView?.sharedCore && cmd.pressed.has("heavy")),
+        guard: Boolean(cmd.held.guard),
+        dash: Boolean(cmd.pressed.has("dash")),
+        jump: Boolean(cmd.pressed.has("jump")),
+        skill
+      }));
+
+  if(now-lastProbeAt>=1000 && (!pendingProbe || now-pendingProbe.at>3000)){
+    lastProbeAt=now;pendingProbe={id:++probeSequence,at:now};
+    socket.send(JSON.stringify({type:"ping",id:pendingProbe.id}));
+    updateNetworkBadge();
+  }
+}
+if(!solo)setInterval(sendDuelInput,16);
 
 function frameLoop(now) {
   const elapsed = prevFrameMs ? (now - prevFrameMs) / 1000 : 1 / 60;
@@ -748,26 +810,6 @@ function frameLoop(now) {
     camera.observeFrame(elapsed);
     camera.draw(soloGame, soloPrev, alpha, dt, debugOpts, effects);
   } else if (!solo && inMatch()) {
-    // Send inputs at ~50Hz to authoritative duel server
-    if (socket?.readyState === WebSocket.OPEN && now - lastNetSendAt >= 15) {
-      lastNetSendAt = now;
-      const cmd = input.read();
-      const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k) || cmd.held[k]) ?? null;
-      socket.send(JSON.stringify({
-        type: "input",
-        x: Math.max(-1, Math.min(1, cmd.x)),
-        y: Math.max(-1, Math.min(1, cmd.y)),
-        run: Boolean(cmd.held.run),
-        heavy: Boolean(cmd.held.heavy),
-        heavyTap: cmd.pressed.has("heavy"),
-        attack: Boolean(cmd.held.attack),
-        attackTap: cmd.pressed.has("attack") || (!netGameView?.sharedCore && cmd.pressed.has("heavy")),
-        guard: Boolean(cmd.held.guard),
-        dash: Boolean(cmd.pressed.has("dash")),
-        jump: Boolean(cmd.pressed.has("jump")),
-        skill
-      }));
-    }
     if (netGameView) {
       if (netGameView.waitingForPeer) netGameView.tick++;
       camera.observeFrame(elapsed);
