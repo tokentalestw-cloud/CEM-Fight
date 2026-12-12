@@ -34,8 +34,35 @@ export const harmonyStages = Object.freeze({
     "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/harmony-zephyr.webp"})
 });
 
-export function stageHarmony(stage, enabled) {
-  return enabled && Object.hasOwn(harmonyStages, stage) ? harmonyStages[stage] : null;
+const campus41 = {
+  ...campus,
+  "enemy-bike-admin.webp":"harmony-bike-admin.webp",
+  "enemy-strange-person.webp":"harmony-strange-person.webp"
+};
+const delta41 = {
+  "@hy":"harmony-hy.webp",
+  "enemy-george.webp":"harmony-george.webp",
+  "enemy-tr.webp":"harmony-tr.webp"
+};
+const backdrops41 = {
+  lawn:"harmony-lawn.webp",
+  cafeteria:"harmony-cafeteria.webp",
+  materials:"harmony-materials.webp",
+  delta:"harmony-delta.webp"
+};
+export const harmony41Stages = Object.freeze(Object.fromEntries(Object.entries(harmonyStages).map(([key, base]) => [
+  key,Object.freeze({
+    ...base,
+    backdrop:backdrops41[key] ?? base.backdrop,
+    enemies:Object.freeze(key==="delta" ? delta41 : ["lawn","cafeteria","materials","library","plum"].includes(key) ? campus41 : base.enemies),
+    foreground:key==="ch2_stage01" ? "chapter2/backgrounds/stage01/harmony-bamboo-canopy.webp" : null,
+    polish:true
+  })
+])));
+
+export function stageHarmony(stage, enabled, polish=false) {
+  const list=polish?harmony41Stages:harmonyStages;
+  return enabled && Object.hasOwn(list, stage) ? list[stage] : null;
 }
 
 export function drawHarmonyBackdrop(ctx, image, w, h, cameraX) {
@@ -46,5 +73,15 @@ export function drawHarmonyBackdrop(ctx, image, w, h, cameraX) {
   ctx.save();
   ctx.resetTransform();
   ctx.drawImage(image, (w - dw) * (.5 + drift * .32), (h - dh) * .50, dw, dh);
+  ctx.restore();
+}
+
+// Independent RGBA layer. Art contains only upper-corner silhouettes.
+export function drawHarmonyCanopy(ctx, image, w, h, cameraX) {
+  const dx=Math.max(-1,Math.min(1,(cameraX-480)/260)) * w * .018;
+  ctx.save();
+  ctx.resetTransform();
+  ctx.globalAlpha=.55;
+  ctx.drawImage(image,-w*.022-dx,0,w*1.044,h*.63);
   ctx.restore();
 }

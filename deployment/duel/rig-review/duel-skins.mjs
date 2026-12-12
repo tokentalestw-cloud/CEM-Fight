@@ -22,6 +22,7 @@ export async function setupDuelSkins(camera){
     workingBytes:painter?painter.width*painter.height*4:0
   }));
   return fighters=>{
+    const requests=[];
     for(const [slot,entry] of slots){
       if(!fighters.some(fighter=>fighter.slot===slot&&fighter.cosmetics))slots.delete(slot);
     }
@@ -36,7 +37,7 @@ export async function setupDuelSkins(camera){
       if(entry.key===key)continue;
       entry.key=key;
       const current=entry;
-      load(fighter.id).then(async({catalog,source})=>{
+      requests.push(load(fighter.id).then(async({catalog,source})=>{
         if(slots.get(fighter.slot)!==current||current.key!==key)return;
         const selection=Object.fromEntries(Object.entries(catalog).map(([kind,ids])=>{
           const id=fighter.cosmetics[kind];
@@ -45,7 +46,8 @@ export async function setupDuelSkins(camera){
         current.wardrobe??=new SkinManager({approved:source,character:fighter.id});
         current.painter??=createRigPainter(source,current.wardrobe,{network:true,character:fighter.id});
         if(await current.wardrobe.select(selection))current.ready=true;
-      }).catch(()=>{});
+      }).catch(()=>{}));
     }
+    return Promise.all(requests);
   };
 }

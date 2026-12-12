@@ -1,3 +1,4 @@
+import {faceTile} from "./portrait.mjs";
 import {productionManifest} from "./production-manifest.mjs";
 import {configureTouchLayout} from "./control-layout.mjs";
 import {createImpactHaptics} from "./impact.mjs";
@@ -279,10 +280,8 @@ if (alphaMode) {
   $("alpha-setup").hidden = false;
   $("arena-title").textContent = "CEM Fight Alpha";
   for (const id of roster) {
-    const b = document.createElement("button"), img = new Image();
+    const b = document.createElement("button"), img = faceTile(id,profiles[id].color);
     b.dataset.id = id;
-    img.src = "/duel/art/" + id + "_portrait.png";
-    img.alt = "";
     const caption = document.createElement("span"), number = document.createElement("small");
     number.textContent = visuals[id].number;
     caption.append(number, profiles[id].name);

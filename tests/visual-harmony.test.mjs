@@ -26,3 +26,35 @@ test("harmony covers both chapters and all newly registered art exists", () => {
   }
   assert.ok(harmonyStages[CH2_BOSS_ZEPHYR_X.stage].enemies[CH2_BOSS_ZEPHYR_X.art]);
 });
+
+test("4.1 resolves twelve backdrops and adds five campus designs without modifying 4.0", async () => {
+  const {harmony41Stages}=await import("../deployment/duel/training/visual-harmony.mjs");
+  assert.equal(Object.keys(harmony41Stages).length,12);
+  assert.equal(harmonyStages.lawn.backdrop,null);
+  const enemyArt=new Set();
+  for(const [stage,value] of Object.entries(harmony41Stages)){
+    assert.equal(stageHarmony(stage,true,true),value);
+    assert.ok(value.backdrop,stage);
+    for(const path of [value.backdrop,value.foreground,...Object.values(value.enemies)]){
+      if(path) assert.ok(existsSync(new URL("../assets/"+path,import.meta.url)),path);
+    }
+    for (const path of Object.values(value.enemies)) enemyArt.add(path);
+  }
+  assert.equal(enemyArt.size,26);
+  assert.ok(existsSync(new URL("../assets/vfx/harmony-motion41.webp",import.meta.url)));
+});
+
+test("bamboo poses use the active window and keep presentation separate from poise", async () => {
+  const {authoredEnemyPose,enemyPoseImages}=await import("../deployment/duel/training/enemy-pose41.mjs");
+  const path="chapter2/enemies/harmony-bamboo-imp.webp";
+  const attack={start:8,activeEnd:14};
+  const poses=enemyPoseImages(path);
+  assert.equal(poses.length,4);
+  for (const pose of poses) assert.ok(existsSync(new URL("../assets/"+pose,import.meta.url)));
+  assert.equal(authoredEnemyPose(path,"Attack1",7,attack),null);
+  assert.ok(authoredEnemyPose(path,"Attack1",8,attack).image.endsWith("-attack.webp"));
+  assert.equal(authoredEnemyPose(path,"Attack1",14,attack),null);
+  assert.ok(authoredEnemyPose(path,"HitHeavy",0,attack).image.endsWith("-hit.webp"));
+  assert.ok(authoredEnemyPose(path,"Knockdown",0,null).height<.5);
+  assert.ok(authoredEnemyPose(path,"GetUp",0,null).image.endsWith("-rise.webp"));
+});

@@ -33,8 +33,24 @@ const gestures={
       awaken:[[-9,8,-11,18,-8,11,-4],[9,-6,8,-14,12,-9,18]]}
 };
 
+const harmony41=new URLSearchParams(globalThis.location?.search).get("visualHarmony")==="41";
+const gestures41={
+  chi:{skill1:[[-4,4,-14,13,-11,9,5],[7,-3,14,-14,17,-8,10]],
+       skill2:[[7,3,9,-11,10,-8,-5],[-8,5,-17,17,-12,15,-6]],
+       awaken:[[-11,10,-17,18,19,14,2],[9,-2,16,-18,-20,-12,11]]},
+  min:{skill1:[[-3,4,-9,12,16,9,5],[2,-3,8,-9,-12,-6,10]],
+       skill2:[[4,2,9,13,-14,5,6],[-6,-5,-12,-10,15,-7,-10]],
+       awaken:[[-6,6,-9,11,15,15,-8],[5,-5,14,-13,-10,-8,11]]},
+  wei:{skill1:[[-14,9,-13,13,-11,-10,-5],[14,-5,14,-15,14,8,10]],
+       skill2:[[-9,4,-17,18,11,9,-6],[10,-2,14,-14,-8,-12,7]],
+       awaken:[[-12,10,-9,12,16,16,-9],[12,-8,17,-16,-17,-14,6]]},
+  yun:{skill1:[[-5,5,-9,13,18,6,-3],[6,-4,10,-11,-15,-8,8]],
+       skill2:[[2,6,7,10,-8,-8,-4],[4,-4,-9,-12,10,9,7]],
+       awaken:[[-7,8,-10,15,17,17,4],[8,-6,12,-13,-14,-16,11]]}
+};
 export function skillGesture(f,params,feet,rig) {
-  const pair=skillMotion && (f.id!=="sheng" || shengArt) && gestures[f.id]?.[f.moveKey];
+  const pair=skillMotion && (f.id!=="sheng" || shengArt) &&
+    (gestures[f.id] ?? (harmony41 ? gestures41[f.id] : null))?.[f.moveKey];
   if (!pair || !f.move) return params;
   const {phase,t}=castMotion(f);
   const [wind,release]=pair;

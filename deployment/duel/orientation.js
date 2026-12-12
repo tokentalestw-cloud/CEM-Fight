@@ -32,3 +32,14 @@ button.addEventListener("click", requestLandscape);
 if (matchMedia("(display-mode: standalone)").matches) {
   screen.orientation?.lock?.("landscape").catch(() => {});
 }
+
+// Keep the optional art pass active through menu navigation without persisting it.
+if (new URLSearchParams(location.search).get("visualHarmony")==="41") {
+  for (const link of document.querySelectorAll('a[href^="/"]')) {
+    const url=new URL(link.href);
+    if (url.origin===location.origin && ["/","/solo/","/alpha/","/training/","/duel/","/characters/"].includes(url.pathname)) {
+      url.searchParams.set("visualHarmony","41");
+      link.href=url.href;
+    }
+  }
+}

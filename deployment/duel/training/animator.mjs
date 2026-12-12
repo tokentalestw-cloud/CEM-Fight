@@ -1,3 +1,4 @@
+import {authoredEnemyPose,enemyPoseImages} from "./enemy-pose41.mjs";
 // Combat Engine 3.0 — Hybrid 2D Skeletal Rig (50-120ms Pose Blending) + Texture Atlas Keypose Animator
 import {productionManifest} from "./production-manifest.mjs";
 import {atlasManifest, animationManifest} from "./atlas-manifest.mjs";
@@ -80,8 +81,9 @@ function waitForImage(img) {
 }
 
 export class AnimationController {
-  constructor(id, enemyArtUrl = null) {
+  constructor(id, enemyArtUrl = null, authoredEnemies=false) {
     this.id = id;
+    this.authoredEnemyArt=authoredEnemies ? enemyArtUrl : null;
     this.atlas = atlasManifest[id] ?? atlasManifest.xiang;
     this.descriptor = animationManifest[id] ?? animationManifest.xiang;
     this.atlasImage = makeImage("/duel/art/" + this.atlas.image);
@@ -105,6 +107,7 @@ export class AnimationController {
     const imgs = [this.atlasImage];
     if (this.enemyImage) imgs.push(this.enemyImage);
     if (this.enemyStrike) imgs.push(this.enemyStrike);
+    for (const path of enemyPoseImages(this.authoredEnemyArt)) imgs.push(this.productionImage(path));
     if (this.fallbackIdle) imgs.push(this.fallbackIdle);
     const opening = productionManifest[this.id]?.Attack1;
     if (!this.enemyImage && opening) {
@@ -312,12 +315,15 @@ export class AnimationController {
       const stature = f.visualScale ?? 1;
       const state = canonicalState(f.state);
       const stepBob = (state === "Walk" || state === "RunLoop") ? Math.abs(Math.sin((f.walkPhase ?? 0) * 1.4)) * 3.2 : 0;
-      const worldH = (state === "Knockdown" || state === "Defeat" ? 88 : 148) * stature;
+      const pose=authoredEnemyPose(this.authoredEnemyArt,state,f.age,f.move);
+      const poseImage=pose && this.productionImage(pose.image);
+      const authored=poseImage?.complete && poseImage.naturalWidth>0;
+      const worldH = (authored ? 148*pose.height : state === "Knockdown" || state === "Defeat" ? 88 : 148) * stature;
       const striking = this.enemyStrike?.complete && this.enemyStrike.naturalWidth &&
         f.moveKey === "Attack1" && f.move && f.age >= f.move.start && f.age < f.move.activeEnd + 4;
-      const art = striking ? this.enemyStrike : this.enemyImage;
+      const art = authored ? poseImage : striking ? this.enemyStrike : this.enemyImage;
       const worldW = (art.naturalWidth / Math.max(1, art.naturalHeight)) * worldH;
-      const left = x - f.face * worldW * (striking ? 0.42 : 0.48);
+      const left = x - f.face * worldW * (authored ? pose.pivot : striking ? 0.42 : 0.48);
       const right = left + f.face * worldW;
       const top = y - z - stepBob - worldH;
       const bottom = y - z - stepBob;
@@ -331,7 +337,7 @@ export class AnimationController {
         flash,
         tint
       });
-      return {pose: "enemy", mode: "frames", frameIndex: 0, frameCount: 1};
+      return {pose: authored ? pose.image.split("/").at(-1) : "enemy", mode: "frames", frameIndex: 0, frameCount: 1};
     }
 
     const info = this.resolve(f, dtSeconds, tick);

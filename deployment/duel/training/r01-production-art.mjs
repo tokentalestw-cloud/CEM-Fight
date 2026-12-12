@@ -1,3 +1,4 @@
+import {authoredMotion} from "./visual-motion41.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -59,7 +60,10 @@ export function r01Shot(ctx,p,quiet){
   ctx.save();
   ctx.translate(p.x,p.y-p.z);
   ctx.scale(face,1);
-  if(isDragon) dragon(ctx,age,quiet);
+  if(isDragon){
+    const wave=quiet ? .5 : (age%15)/15;
+    if (!authoredMotion(ctx,"dragon",wave,-4,1,320,142,.91,.59)) dragon(ctx,age,quiet);
+  }
   else sprite(ctx,"fist",0,0,119*(.88+.12*ease(age/4)),77,.81,.50);
   ctx.restore();
   return true;

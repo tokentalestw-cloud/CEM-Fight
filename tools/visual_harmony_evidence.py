@@ -34,9 +34,10 @@ def paired(stem, label):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("capture",type=Path)
+    parser.add_argument("--41", dest="polish", action="store_true")
     args = parser.parse_args()
     source = args.capture
-    output = REVIEW / "rollout"
+    output = REVIEW / ("harmony-41" if args.polish else "rollout")
     output.mkdir(parents=True,exist_ok=True)
     for chapter in (1,2):
         stages = [entry for stage in range(1,7) for entry in
@@ -59,10 +60,22 @@ def main():
                 label = path.stem.removeprefix("skin-").removesuffix("-before")
                 skins += paired(path.stem.removesuffix("-before"),label.upper())
         sheet(source,output/f"skins-{group+1}.jpg",skins,4,400)
+    if args.polish:
+        poses=[entry for name in ("attack","hit","down","rise") for entry in paired(f"bamboo-{name}",name.upper())]
+        sheet(source,output/"bamboo-poses.jpg",poses,4,415)
+        full=output/"full"
+        full.mkdir(exist_ok=True)
+        originals=[f"audit-{chapter}-{stage}" for chapter in (1,2) for stage in range(1,7)]
+        originals += [f"{hero}-awaken" for hero in ROSTER]
+        originals += [f"boss-{chapter}-phase3" for chapter in (1,2)]
+        for stem in originals:
+            for version in VERSIONS:
+                name=f"{stem}-{version}.jpg"
+                shutil.copyfile(source/name,full/name)
     for clip in (*ROSTER,"stage-tour"):
         for version in VERSIONS:
             name = f"{clip}-{version}.mp4"
-            shutil.copyfile(source / name, REVIEW / ("harmony-rollout-"+name))
+            shutil.copyfile(source / name, REVIEW / (("harmony-41-" if args.polish else "harmony-rollout-")+name))
     for name in ("mobile-667.jpg","mobile-812.jpg","mobile-844.jpg","parity.json"):
         shutil.copyfile(source / name,output / name)
 

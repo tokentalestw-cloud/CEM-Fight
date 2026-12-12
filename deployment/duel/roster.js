@@ -1,3 +1,4 @@
+import {faceTile} from "./training/portrait.mjs";
 const $ = id => document.getElementById(id);
 const asset = path => "/duel/art/" + path.split("/").pop();
 let selected;
@@ -13,10 +14,8 @@ try {
   if (!response.ok) throw Error();
   for (const profile of await response.json()) {
     const button = document.createElement("button");
-    const img = new Image();
-    img.src = asset(profile.portrait);
-    img.alt = "";
-    button.append(img, profile.name);
+    button.style.setProperty("--tone",profile.color);
+    button.append(faceTile(profile.id,profile.color),profile.name);
     button.title = profile.number + " " + profile.role;
     button.onclick = () => {
       selected = profile;

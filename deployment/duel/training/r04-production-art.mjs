@@ -1,3 +1,4 @@
+import {authoredMotion} from "./visual-motion41.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -41,10 +42,14 @@ export function r04Bind(ctx,kind,joints,face,remaining,quiet,age,behind){
     const width=quiet?110:141;
     if(behind){
       sprite(ctx,"seal",0,4,width+19,34,.75);
-      rise(ctx,"rear",0,0,width,136,growth);
+      if (growth>.8 || !authoredMotion(ctx,"crystal",quiet?.5:growth*.72,0,0,width,130,.5,1)) {
+        rise(ctx,"rear",0,0,width,136,growth);
+      }
     }else{
       rise(ctx,"front",0,3,width,64,growth);
-      if(breakup>0 && !quiet)sprite(ctx,"shards",0,-45,88+64*breakup,85);
+      if(breakup>0 && !quiet && !authoredMotion(ctx,"crystal",1,0,-45,88+64*breakup,85)) {
+        sprite(ctx,"shards",0,-45,88+64*breakup,85);
+      }
     }
   }else if(behind){
     sprite(ctx,"seal",0,4,108,28,.75);
@@ -91,6 +96,7 @@ export function r04Cue(ctx,key,phase,t){
 export function r04Impact(ctx,width,progress,guarded){
   if(!ready())return false;
   const size=width*(guarded?.75:1.35);
+  if(!guarded && authoredMotion(ctx,"crystal",.5+progress*.5,0,-10*progress,size,size*.85))return true;
   sprite(ctx,guarded?"cube":"shards",0,-10*progress,size,size*.85);
   return true;
 }

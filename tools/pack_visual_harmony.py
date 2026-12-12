@@ -35,11 +35,11 @@ def enemy_path(name):
     return name if name.endswith(".webp") else f"chapter2/enemies/harmony-{name}.webp"
 
 
-def pack_board(board, destinations):
+def pack_board(board, destinations, source_directory=SOURCE):
     import numpy as np
     from scipy.ndimage import distance_transform_edt, find_objects, label
 
-    with Image.open(SOURCE / f"{board}.png") as source:
+    with Image.open(source_directory / f"{board}.png") as source:
         if source.mode != "RGBA":
             raise ValueError(f"{board} requires RGBA")
         pixels = np.asarray(source)

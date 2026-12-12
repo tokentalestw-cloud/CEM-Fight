@@ -9,7 +9,8 @@ const flags=(["crop","combined"].includes(variant)?"&rigCrop=1":"")+
   (["background","combined"].includes(variant)?"&staticBackground=1":"");
 const surface=process.env.CEM_RIG_SURFACE==="low"?"&rigSurface=low":"";
 const harmony=process.env.CEM_BENCH_HARMONY;
-const stageFlag=harmony===undefined?"":"&visualHarmony="+Number(harmony==="1");
+const stageFlag=harmony===undefined?"":"&visualHarmony="+(harmony==="41"?41:Number(harmony==="1"));
+const quality=Number(process.env.CEM_BENCH_QUALITY||0);
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
@@ -80,8 +81,9 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
         },{count,skillFinal});
         await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
-      await page.evaluate(fixed=>{
+      await page.evaluate(({fixed,quality})=>{
         const env=window.__cemEngine3;
+        if(quality)env.camera.setQuality(quality);
         const result=window.benchmark={frames:[],initialTick:env.game.tick,initialHeap:performance.memory.usedJSHeapSize};
         const step=env.game.step;
         env.game.step=function(...args){
@@ -113,7 +115,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           last=now;
           requestAnimationFrame(sample);
         });
-      },harmony!==undefined);
+      },{fixed:harmony!==undefined,quality});
       const began=Date.now();
       let i=0;
       const keys=["d","j","u","a","Space","i","k","j"];
@@ -136,7 +138,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
           ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.()};
       });
-      console.log(JSON.stringify({variant,count,skillFinal,harmony,surface:surface?"low":"native",seconds:(Date.now()-began)/1000,...result}));
+      console.log(JSON.stringify({variant,count,skillFinal,harmony,quality,surface:surface?"low":"native",seconds:(Date.now()-began)/1000,...result}));
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));

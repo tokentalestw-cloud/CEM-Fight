@@ -79,6 +79,13 @@ for (const id of ["fu","xiang","xuan"]) {
   byId("harmony-options").append(new Option(name + " · 竹塹古城", key));
   descriptions[key] = name + "｜第一、第二技能與大絕。相同鏡頭和輸入，右側使用新版場景、敵人與接地光影。";
 }
+const polish41Clips={"harmony-41-stage-tour":"兩章十二關巡覽"};
+for(const [id,[name]] of Object.entries(pilotLabels)) polish41Clips["harmony-41-"+id]=name;
+for(const [key,name] of Object.entries(polish41Clips)){
+  pilotStages.add(key);
+  byId("harmony-41-options").append(new Option(name,key));
+  descriptions[key]=name+"｜左側 4.0，右側 4.1，同一組遊戲輸入與相機。";
+}
 const pilots = {};
 const pilotNumbers={min:"r07",wei:"r08",yun:"r09",chi:"r06",sheng:"r02",fu:"r01",xiang:"r03",xuan:"r05",qi:"r04"};
 for (const [id,[name,...skills]] of Object.entries(pilotLabels)) {
@@ -116,7 +123,7 @@ function selectClip(clip) {
   const stagePilot = pilotStages.has(clip);
   training.hidden = !stagePilot && !pilots[clip];
   training.textContent = stagePilot ? "試玩竹塹古城" : "進入該角色訓練場";
-  if (stagePilot) training.href = "/solo/?chapter=2&visualHarmony=1";
+  if (stagePilot) training.href = "/solo/?chapter=2&visualHarmony="+(clip.startsWith("harmony-41-") ? "41" : "1");
   else if(pilots[clip]){
     const id=pilots[clip];
     training.href=/^(motion|polish|r0[123456]-production|r07-r09-production)-/.test(clip) ? `/training/?${pilotNumbers[id]}rig=1&pilotMotion=1` : `/training/?p1=${id}`;

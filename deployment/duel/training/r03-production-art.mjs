@@ -1,3 +1,4 @@
+import {authoredMotion} from "./visual-motion41.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -66,6 +67,7 @@ export function r03Cue(ctx,key,phase,progress,quiet){
 export function r03Slash(ctx,progress,quiet){
   if(!usesR03Art())return false;
   const size=115+44*progress;
+  if(authoredMotion(ctx,"blade",quiet?.49:progress,27*progress,0,size,size*.73,.43))return true;
   sprite(ctx,"slash",27*progress,0,size,size*.73,.43);
   if(!quiet){
     ctx.globalAlpha*=.5;

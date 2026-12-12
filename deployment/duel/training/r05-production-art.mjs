@@ -1,3 +1,4 @@
+import {authoredMotion} from "./visual-motion41.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -60,8 +61,10 @@ export function r05Field(ctx,p,quiet){
   const growth=ease(((p.age??0)+1)/15);
   ctx.save();
   ctx.globalAlpha*=Math.min(quiet?.83:1,(p.life??15)/15);
-  if(quiet) sprite(ctx,"rupture",p.x,p.y+7,152,96,.89);
-  else growFromGround(ctx,"rupture",p.x,p.y+10,170,122,growth);
+  if (!authoredMotion(ctx,"roots",quiet?.62:Math.min(.70,growth*.70),p.x,p.y+8,157,110,.5,1)) {
+    if(quiet) sprite(ctx,"rupture",p.x,p.y+7,152,96,.89);
+    else growFromGround(ctx,"rupture",p.x,p.y+10,170,122,growth);
+  }
   ctx.restore();
   return true;
 }
@@ -77,7 +80,7 @@ export function r05Bind(ctx,joints,face,remaining,quiet,behind){
   ctx.save();
   ctx.globalAlpha*=Math.min(1,remaining/6)*(quiet?.87:1);
   if(behind){
-    growFromGround(ctx,"rear",waist*.36,4,width,116,growth);
+    if(!authoredMotion(ctx,"roots",remaining<9?1:Math.min(.70,growth*.70),waist*.36,4,width,116,.5,1))growFromGround(ctx,"rear",waist*.36,4,width,116,growth);
   }else{
     const wrap=ease((44-remaining)/15);
     sprite(ctx,"front",waist*.52,4-37*wrap+18*release,width,38+10*wrap,1);
@@ -93,7 +96,7 @@ export function r05Bind(ctx,joints,face,remaining,quiet,behind){
 
 export function r05RootImpact(ctx,width){
   if(!ready())return false;
-  sprite(ctx,"debris",0,0,width*1.18,width*.86);
+  if(!authoredMotion(ctx,"roots",1,0,0,width*1.18,width*.86))sprite(ctx,"debris",0,0,width*1.18,width*.86);
   return true;
 }
 

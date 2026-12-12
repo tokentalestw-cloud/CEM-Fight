@@ -139,3 +139,9 @@ a{color:inherit;text-decoration:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.team .ensemble{filter:brightness(1.055) contrast(1.035) drop-shadow(0 9px 9px #030915ae)}
+.team::before{content:"";position:absolute;inset:0;background:
+ radial-gradient(ellipse 54% 8% at 51% 93%,#020817d9,transparent),
+ radial-gradient(ellipse 48% 65% at 37% 36%,#7bcfff3a,transparent),
+ radial-gradient(ellipse 38% 59% at 79% 32%,#ffbd812f,transparent)}

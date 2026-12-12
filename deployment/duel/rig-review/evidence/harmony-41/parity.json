@@ -1,0 +1,398 @@
+{
+  "fu-skill1": {
+    "hp": [
+      430,
+      110,
+      145
+    ],
+    "participants": [
+      "fu",
+      "ch2_bamboo_imp",
+      "ch2_bamboo_imp"
+    ],
+    "activeTick": 20,
+    "events": 33
+  },
+  "fu-skill2": {
+    "hp": [
+      445,
+      113,
+      117
+    ],
+    "participants": [
+      "fu",
+      "ch2_bamboo_imp",
+      "ch2_bamboo_imp"
+    ],
+    "activeTick": 23,
+    "events": 24
+  },
+  "fu-awaken": {
+    "hp": [
+      452,
+      92,
+      101
+    ],
+    "participants": [
+      "fu",
+      "ch2_bamboo_imp",
+      "ch2_bamboo_imp"
+    ],
+    "activeTick": 31,
+    "events": 33
+  },
+  "sheng-skill1": {
+    "hp": [
+      552,
+      143,
+      175
+    ],
+    "participants": [
+      "sheng",
+      "ch2_mudskipper",
+      "ch2_mudskipper"
+    ],
+    "activeTick": 20,
+    "events": 24
+  },
+  "sheng-skill2": {
+    "hp": [
+      566,
+      175,
+      175
+    ],
+    "participants": [
+      "sheng",
+      "ch2_mudskipper",
+      "ch2_mudskipper"
+    ],
+    "activeTick": 13,
+    "events": 24
+  },
+  "sheng-awaken": {
+    "hp": [
+      573,
+      134,
+      175
+    ],
+    "participants": [
+      "sheng",
+      "ch2_mudskipper",
+      "ch2_mudskipper"
+    ],
+    "activeTick": 39,
+    "events": 29
+  },
+  "xiang-skill1": {
+    "hp": [
+      435,
+      168,
+      195,
+      175
+    ],
+    "participants": [
+      "xiang",
+      "ch2_meatball_mimic",
+      "ch2_meatball_mimic",
+      "ch2_noodle_yokai"
+    ],
+    "activeTick": 15,
+    "events": 29
+  },
+  "xiang-skill2": {
+    "hp": [
+      435,
+      173,
+      175,
+      158
+    ],
+    "participants": [
+      "xiang",
+      "ch2_meatball_mimic",
+      "ch2_meatball_mimic",
+      "ch2_noodle_yokai"
+    ],
+    "activeTick": 28,
+    "events": 40
+  },
+  "xiang-awaken": {
+    "hp": [
+      435,
+      165,
+      168,
+      150
+    ],
+    "participants": [
+      "xiang",
+      "ch2_meatball_mimic",
+      "ch2_meatball_mimic",
+      "ch2_noodle_yokai"
+    ],
+    "activeTick": 66,
+    "events": 44
+  },
+  "qi-skill1": {
+    "hp": [
+      388,
+      162,
+      185
+    ],
+    "participants": [
+      "qi",
+      "ch2_leopard_cat_assassin",
+      "ch2_leopard_cat_assassin"
+    ],
+    "activeTick": 22,
+    "events": 26
+  },
+  "qi-skill2": {
+    "hp": [
+      409,
+      158,
+      185
+    ],
+    "participants": [
+      "qi",
+      "ch2_leopard_cat_assassin",
+      "ch2_leopard_cat_assassin"
+    ],
+    "activeTick": 35,
+    "events": 28
+  },
+  "qi-awaken": {
+    "hp": [
+      398,
+      151,
+      185
+    ],
+    "participants": [
+      "qi",
+      "ch2_leopard_cat_assassin",
+      "ch2_leopard_cat_assassin"
+    ],
+    "activeTick": 28,
+    "events": 25
+  },
+  "xuan-skill1": {
+    "hp": [
+      453,
+      215,
+      215,
+      190
+    ],
+    "participants": [
+      "xuan",
+      "ch2_wafer_sentinel",
+      "ch2_wafer_sentinel",
+      "ch2_patrol_drone"
+    ],
+    "activeTick": 22,
+    "events": 36
+  },
+  "xuan-skill2": {
+    "hp": [
+      421,
+      199,
+      215,
+      176
+    ],
+    "participants": [
+      "xuan",
+      "ch2_wafer_sentinel",
+      "ch2_wafer_sentinel",
+      "ch2_patrol_drone"
+    ],
+    "activeTick": 19,
+    "events": 40
+  },
+  "xuan-awaken": {
+    "hp": [
+      420,
+      175,
+      215,
+      190
+    ],
+    "participants": [
+      "xuan",
+      "ch2_wafer_sentinel",
+      "ch2_wafer_sentinel",
+      "ch2_patrol_drone"
+    ],
+    "activeTick": 29,
+    "events": 40
+  },
+  "chi-skill1": {
+    "hp": [
+      430,
+      123,
+      145
+    ],
+    "participants": [
+      "chi",
+      "ch2_bamboo_imp",
+      "ch2_bamboo_imp"
+    ],
+    "activeTick": 27,
+    "events": 31
+  },
+  "chi-skill2": {
+    "hp": [
+      430,
+      130,
+      145
+    ],
+    "participants": [
+      "chi",
+      "ch2_bamboo_imp",
+      "ch2_bamboo_imp"
+    ],
+    "activeTick": 16,
+    "events": 36
+  },
+  "chi-awaken": {
+    "hp": [
+      430,
+      105,
+      145
+    ],
+    "participants": [
+      "chi",
+      "ch2_bamboo_imp",
+      "ch2_bamboo_imp"
+    ],
+    "activeTick": 38,
+    "events": 30
+  },
+  "min-skill1": {
+    "hp": [
+      406,
+      143,
+      175
+    ],
+    "participants": [
+      "min",
+      "ch2_mudskipper",
+      "ch2_mudskipper"
+    ],
+    "activeTick": 28,
+    "events": 27
+  },
+  "min-skill2": {
+    "hp": [
+      406,
+      175,
+      175
+    ],
+    "participants": [
+      "min",
+      "ch2_mudskipper",
+      "ch2_mudskipper"
+    ],
+    "activeTick": 61,
+    "events": 38
+  },
+  "min-awaken": {
+    "hp": [
+      406,
+      124,
+      175
+    ],
+    "participants": [
+      "min",
+      "ch2_mudskipper",
+      "ch2_mudskipper"
+    ],
+    "activeTick": 32,
+    "events": 30
+  },
+  "wei-skill1": {
+    "hp": [
+      385,
+      170,
+      195,
+      175
+    ],
+    "participants": [
+      "wei",
+      "ch2_meatball_mimic",
+      "ch2_meatball_mimic",
+      "ch2_noodle_yokai"
+    ],
+    "activeTick": 13,
+    "events": 29
+  },
+  "wei-skill2": {
+    "hp": [
+      385,
+      172,
+      195,
+      175
+    ],
+    "participants": [
+      "wei",
+      "ch2_meatball_mimic",
+      "ch2_meatball_mimic",
+      "ch2_noodle_yokai"
+    ],
+    "activeTick": 23,
+    "events": 43
+  },
+  "wei-awaken": {
+    "hp": [
+      410,
+      157,
+      179,
+      175
+    ],
+    "participants": [
+      "wei",
+      "ch2_meatball_mimic",
+      "ch2_meatball_mimic",
+      "ch2_noodle_yokai"
+    ],
+    "activeTick": 33,
+    "events": 39
+  },
+  "yun-skill1": {
+    "hp": [
+      459,
+      162,
+      185
+    ],
+    "participants": [
+      "yun",
+      "ch2_leopard_cat_assassin",
+      "ch2_leopard_cat_assassin"
+    ],
+    "activeTick": 27,
+    "events": 27
+  },
+  "yun-skill2": {
+    "hp": [
+      438,
+      169,
+      185
+    ],
+    "participants": [
+      "yun",
+      "ch2_leopard_cat_assassin",
+      "ch2_leopard_cat_assassin"
+    ],
+    "activeTick": 22,
+    "events": 31
+  },
+  "yun-awaken": {
+    "hp": [
+      459,
+      143,
+      168
+    ],
+    "participants": [
+      "yun",
+      "ch2_leopard_cat_assassin",
+      "ch2_leopard_cat_assassin"
+    ],
+    "activeTick": 26,
+    "events": 31
+  }
+}

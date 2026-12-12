@@ -1,3 +1,4 @@
+import {authoredMotion,motion41Ready} from "./visual-motion41.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -68,9 +69,9 @@ export function r06Bind(ctx,facing,age,remain,quiet,behind){
   ctx.translate(4,-57+slam*24);
   ctx.globalAlpha*=dissolve*(quiet?.76:1);
   if(behind){
-    sprite(ctx,"palm",0,7,125,112);
+    if(!authoredMotion(ctx,"fingers",quiet?.38:close,0,7,140,130))sprite(ctx,"palm",0,7,125,112);
   }else{
-    digits(ctx,close);
+    if(!motion41Ready())digits(ctx,close);
     if(!quiet && slam>0)sprite(ctx,"fragments",0,41,88+37*slam,50);
   }
   ctx.restore();

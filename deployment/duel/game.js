@@ -1,3 +1,4 @@
+import {faceTile} from "./training/portrait.mjs";
 import {wardrobePreferenceKey} from "./rig-review/skins.mjs";
 import {configureTouchLayout} from "./training/control-layout.mjs";
 import {createImpactHaptics} from "./training/impact.mjs";
@@ -119,6 +120,19 @@ for (const id of rosterIds) {
 }
 $("fighter").value = "xiang";
 
+const identity=document.createElement("aside");
+identity.className="lobby-identity";
+$("lobby").prepend(identity);
+function previewResearcher(){
+  const id=$("fighter").value, profile=kitProfiles[id];
+  identity.style.setProperty("--tone",profile.color);
+  const tag=document.createElement("strong");
+  tag.textContent=visuals[id].number+"  /  "+profile.name;
+  identity.replaceChildren(faceTile(id,profile.color),tag);
+}
+$("fighter").addEventListener("change",previewResearcher);
+previewResearcher();
+
 const actionButtons = [...document.querySelectorAll("#touch [data-action]")];
 const updateTouchSkills = createTouchSkillDisplay($("touch"));
 const input = new InputManager($("stick"), actionButtons);
@@ -213,11 +227,31 @@ async function startSoloCampaign(overrideStageIndex = null) {
     : (soloGame.isBossStage ? "⚠ 第一章最終首領「HY」登場！" : "");
   setTimeout(() => { if (soloActive && soloGame === campaign && soloGame?.result === null) $("status").textContent = ""; }, 2600);
   camera.resize();
-  await camera.preloadLineup(campaign.players, campaign.map);
+  await Promise.all([
+    camera.preloadLineup(campaign.players, campaign.map),
+    camera.harmony41 ? preparePreviewOutfit(campaign.players[0]) : Promise.resolve()
+  ]);
   if (soloGame !== campaign) return;
   snapCoords(campaign.players, soloPrev);
   soloActive = true;
   window.__cemEngine3 = {game: soloGame, camera, effects, input};
+}
+
+let previewPainter;
+async function preparePreviewOutfit(fighter) {
+  try {
+    const {wardrobePreferenceKey}=await import("./rig-review/skins.mjs");
+    const key=wardrobePreferenceKey(fighter.id);
+    if(!key)return;
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem(key));}catch{}
+    fighter.cosmetics=saved && typeof saved==="object" ? saved : {};
+    previewPainter ??= import("./rig-review/duel-skins.mjs").then(({setupDuelSkins})=>setupDuelSkins(camera));
+    const update=await previewPainter;
+    await update([fighter]);
+  } catch {
+    // The original atlas continues to render if cosmetic assets cannot load.
+  }
 }
 
 function leaveSoloCampaign() {
