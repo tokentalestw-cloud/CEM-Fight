@@ -6,6 +6,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
   try{
     const a=await browser.newPage(),b=await browser.newPage();
     const errors=[];
+    const lowSurface=process.env.CEM_RIG_SURFACE==="low";
     const mixed=process.env.CEM_TEST_MIXED==="1";
     const expansion=process.env.CEM_TEST_R02_R04==="1";
     const campus=process.env.CEM_TEST_CAMPUS==="1";
@@ -27,7 +28,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
           }
         };
       },{value:selection,character});
-      await page.goto(base+"/duel/?cosmetics=1&pilotMotion="+(process.env.CEM_PILOT_MOTION==="0"?0:1));
+      await page.goto(base+"/duel/?cosmetics=1&pilotMotion="+(process.env.CEM_PILOT_MOTION==="0"?0:1)+(lowSurface?"&rigSurface=low":""));
       await page.selectOption("#fighter",character);
     }
     await a.click("#create");
@@ -64,6 +65,11 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3159";
       }
       const cosmetics=await page.evaluate(()=>window.__cemEngine3.game.players.map(player=>player.cosmetics));
       assert.deepEqual(cosmetics,expected);
+      if(lowSurface){
+        const resources=await page.evaluate(()=>window.__cemEngine3.camera.reviewRigResources());
+        assert.equal(resources.length,2);
+        assert.ok(resources.every(r=>r.workingBytes>0&&r.workingBytes<2_000_000));
+      }
     }
     await b.evaluate(()=>{
       window.disconnectedSocket=window.testSocket;

@@ -1,3 +1,4 @@
+import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
 import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs";
@@ -13,7 +14,7 @@ import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
 import {observeControlVisibility} from "./control-visibility.mjs";
 // Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
-import {StageLight} from "./stage-light.mjs";
+import {StageLight,sampleActorLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
@@ -107,6 +108,7 @@ export class CameraController {
 
     const params=new URLSearchParams(location.search);
     this.stagePresentation=params.get("stagePresentation")!=="off";
+    this.visualHarmony=params.get("visualHarmony")==="1";
     const renderer=params.get("renderer");
     if(params.get("staticBackground")==="1"){
       this.staticBackground=document.createElement("canvas");
@@ -160,6 +162,15 @@ export class CameraController {
     return (this.animations[key] ??= new AnimationController(id, enemyArt));
   }
 
+  fighterAnimation(fighter) {
+    const path = this.harmony?.enemies[fighter.enemyArt];
+    if (path && fighter.enemyArt) {
+      const painted = this.animation(fighter.id, path);
+      if (painted.enemyImage.complete && painted.enemyImage.naturalWidth) return painted;
+    }
+    return this.animation(fighter.id, fighter.enemyArt);
+  }
+
   prepare(players) {
     for(const fighter of players)preloadCinematic(fighter.id);
     const keys = players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)).sort().join(",");
@@ -199,7 +210,15 @@ export class CameraController {
     if(finalCaster)usesFinalArt(finalCaster.id);
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
+    const harmony = stageHarmony(stage, this.visualHarmony);
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
+    if (harmony?.backdrop) {
+      lineup.push((this.maps[harmony.backdrop] ??= sprite(harmony.backdrop)).decode().catch(()=>{}));
+    }
+    for (const fighter of players) {
+      const path = harmony?.enemies[fighter.enemyArt];
+      if (path) lineup.push(this.animation(fighter.id, path).preload());
+    }
     return Promise.all(lineup);
   }
 
@@ -306,9 +325,53 @@ export class CameraController {
 
     // Stage background
     const back = this.background(game.map);
+    const harmony = stageHarmony(game.map, this.visualHarmony);
+    const replacement = harmony?.backdrop && (this.maps[harmony.backdrop] ??= sprite(harmony.backdrop));
+    const harmonyImage = replacement?.complete && replacement.naturalWidth ? replacement : back;
+    const painted = Boolean(harmony && harmonyImage?.complete && harmonyImage.naturalWidth);
+    if (this.harmony !== (painted ? harmony : null)) {
+      this.harmony = painted ? harmony : null;
+      const arena = this.canvas.parentElement;
+      arena?.classList.toggle("visual-harmony", painted);
+      if (painted) {
+        arena?.style.setProperty("--stage-panel", harmony.panel);
+        arena?.style.setProperty("--stage-trim", harmony.trim);
+      } else {
+        arena?.style.removeProperty("--stage-panel");
+        arena?.style.removeProperty("--stage-trim");
+      }
+    }
+    effects.stageMaterials = this.harmony;
+    // Restrained sprite-only ambient grading; never tint HUD or attack telegraphs.
+    const ambientRGB = painted ? [1,3,5].map(i => parseInt(harmony.light.slice(i,i+2),16)/255) : null;
+    const ambientTint = ambientRGB?.map(v => .91 + .09*v);
+    const ambientFilter = ambientRGB ? `sepia(${ambientRGB[0]>ambientRGB[2] ? .10 : .04}) saturate(.96) brightness(.98)` : null;
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
-    if (!drawChapter2StageBack(ctx, game.map, back, w, h, this.x, ambientTick, this.quality, game)) {
+    const legacyGrade = painted && !replacement ? legacyBackdropGrade(game.map) : null;
+    if (!legacyGrade && this.legacyHarmonyLayer) {
+      this.legacyHarmonyLayer.width=1; this.legacyHarmonyLayer.height=1;
+      this.legacyHarmonyImage=null; this.legacyHarmonyGrade=null;
+    }
+    if (legacyGrade && back?.complete && back.naturalWidth) {
+      const layer = this.legacyHarmonyLayer ??= document.createElement("canvas");
+      if(layer.width!==w || layer.height!==h || this.legacyHarmonyImage!==back || this.legacyHarmonyGrade!==legacyGrade){
+        layer.width=w; layer.height=h;
+        const paint=layer.getContext("2d");
+        const cover=Math.max(w/back.naturalWidth,h/back.naturalHeight);
+        paint.save();
+        if("filter" in paint) paint.filter=legacyGrade;
+        paint.drawImage(back,(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,back.naturalWidth*cover,back.naturalHeight*cover);
+        paint.restore();
+        this.legacyHarmonyImage=back; this.legacyHarmonyGrade=legacyGrade;
+      }
+      ctx.save();ctx.resetTransform();ctx.drawImage(layer,0,0);ctx.restore();
+      this.staticBackgroundImage=null;
+    } else if (painted && replacement === harmonyImage) {
+      const backdropCamera = reduceStage ? 480 : this.x;
+      drawHarmonyBackdrop(ctx, harmonyImage, w, h, backdropCamera);
+      this.staticBackgroundImage = null;
+    } else if (!drawChapter2StageBack(ctx, game.map, back, w, h, this.x, ambientTick, this.quality, game)) {
       if (back?.complete && back.naturalWidth) {
         const cover = Math.max(w / back.naturalWidth, h / back.naturalHeight);
         const fitted=[(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,
@@ -330,16 +393,17 @@ export class CameraController {
       }else this.staticBackgroundImage=null;
     }else this.staticBackgroundImage=null;
 
-    const decorated = this.stagePresentation && this.environment.back(ctx, game.map, w, h, this.x, ambientTick, effects.quality, reduceStage);
+    const decorated = this.stagePresentation && (painted || this.environment.back(ctx, game.map, w, h, this.x, ambientTick, effects.quality, reduceStage));
     const matrix = ctx.getTransform();
     effects.drawCinematicBackdrop(ctx,w,h,matrix);
-    this.stageLight.ambient(ctx, ambientTick, decorated ? 1 : this.quality);
-    if (decorated) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, effects.quality, game);
+    if (!painted) this.stageLight.ambient(ctx, ambientTick, decorated ? 1 : this.quality);
+    if (decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, effects.quality, game);
     const chapterEncounter = decorated && game.chapter===2 && game.mode==="solo";
     if (chapterEncounter) {
       this.encounter.follow(game);
-      this.environment.floor(ctx,game.map,bounds);
+      if (!painted) this.environment.floor(ctx,game.map,bounds);
     }
+    if (painted) this.stageLight.skillLight(ctx, effects);
     effects.drawFloor(ctx);
     for(const p of game.projectiles)if(awaitingR03Blade(p))effects.projectile(ctx,p);
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
@@ -393,8 +457,12 @@ export class CameraController {
       const f = order[i];
       if (f.slot === undefined) {
         if (f.hp > 0) {
-          if(f.decoy){this.stageLight.contact(ctx,f.x,f.y,0);drawPlantDecoy(ctx,f,game.tick);}
-          else this.stageLight.prop(ctx,f);
+          if(f.decoy){
+            if (painted) this.stageLight.paintedContact(ctx,f.x,f.y,0,.65,harmony,false);
+            else this.stageLight.contact(ctx,f.x,f.y,0);
+            drawPlantDecoy(ctx,f,game.tick);
+          }
+          else this.stageLight.prop(ctx,f,painted ? harmony : null);
         }
         continue;
       }
@@ -408,10 +476,11 @@ export class CameraController {
         const spriteHeight=166*charScale*scale;
         this.updateControlVisibility((ix*scale+matrix.e)/w,((iy-iz)*scale+matrix.f)/h,spriteHeight*.38/w,spriteHeight/h);
       }
-      this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
+      if (painted) this.stageLight.paintedContact(ctx, ix, iy, iz, charScale * (f.visualScale ?? 1), harmony, f.slot === 0);
+      else this.stageLight.contact(ctx, ix, iy, iz, f.slot === 0);
       if (chapterEncounter) this.encounter.arrival(ctx,game,f,ix,iy,reduceStage);
 
-      const anim = this.animation(f.id, f.enemyArt);
+      const anim = this.fighterAnimation(f);
       const hitFlash = this.hitFlashEnabled && f.freeze > 0 && hitFlashStates.has(f.state);
       const flash = !f.bindKind && f.immobilizedUntil > game.tick ? .39 : hitFlash ? .42 : 0;
       const opacity = f.hp === 0 && f.enemyArt ? 0.35 : 1;
@@ -461,6 +530,17 @@ export class CameraController {
         commands.length=beforeLen;
         reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
+      }
+      if (ambientTint && effects.quality > 1) {
+        const local = !effects.reducedMotion && f.hp>0
+          ? sampleActorLight(effects.pools.shockwaves.active,ix,iy,iz) : null;
+        const tint = local ? ambientTint.map((v,i)=>Math.min(1.12,v+local.rgb[i]*local.strength)) : ambientTint;
+        const filter = local ? ambientFilter + ` brightness(${(1+local.strength*.6).toFixed(3)})` : ambientFilter;
+        for (let j=beforeLen;j<commands.length;j++) {
+          const command=commands[j];
+          command.tint=command.tint ? command.tint.map((v,i)=>v*tint[i]) : tint;
+          command.ambientFilter=filter;
+        }
       }
       // Apply characterHeight viewport normalizer around screen foot anchor
       if (Math.abs(charScale - 1) > 0.001 && commands.length > beforeLen) {
@@ -532,6 +612,9 @@ export class CameraController {
         if (flashBudget > 0 && c.flash >= .42 && "filter" in ctx) {
           ctx.filter = "brightness(1.26)";
           flashBudget--;
+        }
+        else if (effects.quality > 1 && c.ambientFilter && "filter" in ctx) {
+          ctx.filter = c.ambientFilter;
         }
         // Affine transform mapping (0,0)->(q0,q1), (sw,0)->(q2,q3), (0,sh)->(q4,q5)
         ctx.setTransform(
@@ -698,8 +781,8 @@ export class CameraController {
     effects.draw(ctx,delta,game.players);
     ctx.restore();
 
-    if (!decorated) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
-    if (decorated) this.environment.foreground(ctx, game.map, w, h);
+    if (!decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
+    if (decorated && !painted) this.environment.foreground(ctx, game.map, w, h);
     effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay
@@ -718,20 +801,22 @@ export class CameraController {
 
     if (game.mode === "solo") {
       const aliveEnemies = game.players.slice(1).filter(e => e.hp > 0);
-      this._drawFighterCard(ctx, a, 24, 248, delta, `${profiles[a.id].name} · 你`);
+      const portraitWidth = this.harmony ? 174 : 248;
+      this._drawFighterCard(ctx, a, 24, portraitWidth, delta, `${profiles[a.id].name} · 你`);
       const leadEnemy = game.isBossStage ? game.players[1] : aliveEnemies[0] ?? game.players[1];
 
       // Chapter 2 Wave Counter (Stages 2-1 to 2-5) — positioned cleanly below top room bar
       if (game.chapter === 2 && !game.isBossStage && game.soloWaveCount > 1) {
-        ctx.fillStyle = "rgba(6, 18, 34, 0.86)";
-        ctx.fillRect(352, 44, 256, 26);
-        ctx.strokeStyle = "rgba(116, 224, 255, 0.55)";
+        ctx.fillStyle = this.harmony?.panel ?? "rgba(6, 18, 34, 0.86)";
+        const waveY = this.harmony ? 70 : 44;
+        ctx.fillRect(352, waveY, 256, 26);
+        ctx.strokeStyle = this.harmony?.trim ?? "rgba(116, 224, 255, 0.55)";
         ctx.lineWidth = 1.2;
-        ctx.strokeRect(352, 44, 256, 26);
-        ctx.fillStyle = "#c8f2ff";
+        ctx.strokeRect(352, waveY, 256, 26);
+        ctx.fillStyle = this.harmony ? "#f5ecda" : "#c8f2ff";
         ctx.textAlign = "center";
         ctx.font = "800 12px system-ui";
-        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, 61);
+        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, waveY + 17, 236);
         ctx.textAlign = "start";
       }
 
@@ -740,7 +825,7 @@ export class CameraController {
         const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
         const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
         const bx = 180, by = 74, bw = 600, bh = 48;
-        ctx.fillStyle = "rgba(12, 8, 24, 0.88)";
+        ctx.fillStyle = this.harmony?.panel ?? "rgba(12, 8, 24, 0.88)";
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = game.bossPhase === 3 ? "#ff5c93" : game.bossPhase === 2 ? "#66f2ff" : "#e6c367";
         ctx.lineWidth = 2;
@@ -751,7 +836,7 @@ export class CameraController {
         ctx.fillStyle = game.bossPhase === 3 ? "#ff8cb8" : game.bossPhase === 2 ? "#7ef4ff" : "#ffd980";
         ctx.font = "700 12px system-ui";
         ctx.textAlign = "right";
-        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17);
+        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17, bw * .52);
         ctx.textAlign = "start";
         const pct = (leadEnemy.hp / Math.max(1, leadEnemy.maxHp)) * 100;
         const barColor = game.bossPhase === 3 ? "#ff4d7d" : game.bossPhase === 2 ? "#47e3ff" : "#f5ba42";
@@ -793,7 +878,7 @@ export class CameraController {
           const cardTitle = game.isBossStage
             ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`
             : `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`;
-          this._drawFighterCard(ctx, leadEnemy, 646, 248, delta, cardTitle);
+          this._drawFighterCard(ctx, leadEnemy, this.harmony ? 729 : 646, portraitWidth, delta, cardTitle);
         }
       }
 
@@ -864,12 +949,12 @@ export class CameraController {
   }
 
   _drawFighterCard(ctx, f, x, wide, delta, label, compact = false, local = f.slot === 0) {
-    ctx.fillStyle = "#071321dc";
+    ctx.fillStyle = this.harmony?.panel ?? "#071321dc";
     ctx.fillRect(x - 4, 9, wide + 49, 59);
-    ctx.fillStyle = f.slot === 0 ? "#73d5fd" : f.team === 0 ? "#8ce9c1" : "#ff9b73";
+    ctx.fillStyle = f.slot === 0 ? (this.harmony?.trim ?? "#73d5fd") : f.team === 0 ? "#8ce9c1" : "#ff9b73";
     ctx.fillRect(x - 4, 9, 2.5, 59);
     const portrait = f.enemyArt
-      ? this.animation(f.id, f.enemyArt).enemyImage
+      ? this.fighterAnimation(f).enemyImage
       : (profiles[f.id] && !profiles[f.id].encounterOnly
         ? (this.portraits[f.id] ??= sprite(f.id + "_portrait.png")) : null);
     if (portrait?.complete && portrait.naturalWidth) {

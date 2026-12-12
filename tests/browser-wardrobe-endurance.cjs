@@ -7,6 +7,9 @@ const skillFinal=process.env.CEM_BENCH_FINAL==="1";
 const variant=process.env.CEM_INTEGRATION_VARIANT||"baseline";
 const flags=(["crop","combined"].includes(variant)?"&rigCrop=1":"")+
   (["background","combined"].includes(variant)?"&staticBackground=1":"");
+const surface=process.env.CEM_RIG_SURFACE==="low"?"&rigSurface=low":"";
+const harmony=process.env.CEM_BENCH_HARMONY;
+const stageFlag=harmony===undefined?"":"&visualHarmony="+Number(harmony==="1");
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-precise-memory-info"]});
@@ -16,7 +19,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,isMobile:true,hasTouch:true});
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(base+"/alpha/?renderer=canvas2d"+flags);
+      await page.goto(base+"/alpha/?renderer=canvas2d"+flags+surface+stageFlag);
       await page.locator('[data-mode="'+mode+'"]').click();
       await page.locator('[data-id="xiang"]').click();
       await page.locator("#select-map").click();
@@ -77,7 +80,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
         },{count,skillFinal});
         await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
-      await page.evaluate(()=>{
+      await page.evaluate(fixed=>{
         const env=window.__cemEngine3;
         const result=window.benchmark={frames:[],initialTick:env.game.tick,initialHeap:performance.memory.usedJSHeapSize};
         const step=env.game.step;
@@ -93,6 +96,13 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           // Keep this controlled load scenario active through the full sampling interval.
           for(const fighter of this.players)fighter.hp=fighter.maxHp;
           const previous=rig?this.players.map(f=>f.moveKey):null;
+          if(fixed){
+            const index=this.tick-result.initialTick;
+            const pulse=index%120;
+            const move=["attack","skill1","dash","skill2"][Math.floor(index/120)%4];
+            args[0]={x:pulse<45?1:pulse<65?-1:0,y:pulse>=65&&pulse<80?.65:0,
+              held:{},pressed:new Set(pulse===84?[move]:[])};
+          }
           const events=step.apply(this,args);
           if(rig)rig.casts+=this.players.filter((f,i)=>f.moveKey==="awaken"&&previous[i]!=="awaken").length;
           return events;
@@ -103,16 +113,16 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           last=now;
           requestAnimationFrame(sample);
         });
-      });
+      },harmony!==undefined);
       const began=Date.now();
       let i=0;
       const keys=["d","j","u","a","Space","i","k","j"];
       while(Date.now()-began<duration){
         if(rig&&i%32===0)await page.evaluate(variant=>window.applyOutfit(variant),Boolean((i/32)%2));
         const key=keys[i++%keys.length];
-        await page.keyboard.down(key);
+        if(harmony===undefined)await page.keyboard.down(key);
         await page.waitForTimeout(150);
-        await page.keyboard.up(key);
+        if(harmony===undefined)await page.keyboard.up(key);
       }
       const result=await page.evaluate(()=>{
         const {camera,game}=window.__cemEngine3;
@@ -126,7 +136,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
           loadedAtlasBytes:textures.reduce((sum,image)=>sum+image.naturalWidth*image.naturalHeight*4,0),
           ticks:game.tick-initialTick,rig:window.rigMetrics,rigResources:camera.reviewRigResources?.()};
       });
-      console.log(JSON.stringify({variant,count,skillFinal,seconds:(Date.now()-began)/1000,...result}));
+      console.log(JSON.stringify({variant,count,skillFinal,harmony,surface:surface?"low":"native",seconds:(Date.now()-began)/1000,...result}));
       assert.deepEqual(errors,[]);
       assert.equal(result.renderer,"canvas2d");
       assert.ok(result.ticks>duration*.045,JSON.stringify(result));

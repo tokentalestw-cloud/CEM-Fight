@@ -1,0 +1,43 @@
+{
+  "checked": 19,
+  "states": 629,
+  "skins": {
+    "fu": [
+      "fu-field",
+      "fu-rescue"
+    ],
+    "sheng": [
+      "sheng-field",
+      "sheng-alt"
+    ],
+    "xiang": [
+      "original",
+      "campus",
+      "adventure"
+    ],
+    "qi": [
+      "qi-field",
+      "qi-alt"
+    ],
+    "xuan": [
+      "xuan-field",
+      "xuan-alt"
+    ],
+    "chi": [
+      "chi-field",
+      "chi-alt"
+    ],
+    "min": [
+      "min-field",
+      "min-alt"
+    ],
+    "wei": [
+      "wei-field",
+      "wei-alt"
+    ],
+    "yun": [
+      "yun-field",
+      "yun-alt"
+    ]
+  }
+}

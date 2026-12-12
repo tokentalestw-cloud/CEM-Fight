@@ -39,30 +39,32 @@ function wake(ctx,w,h,x,y,dir,color,opacity){
   ctx.restore();
 }
 
-export function drawCinematicBackdrop(ctx,w,h,scene,quality,matrix){
+export function drawCinematicBackdrop(ctx,w,h,scene,quality,matrix,stageMaterials){
   if(!scene)return;
   const motif=cinematics[scene.id], img=images.get(scene.id);
   const {x,y,t,dir}=cinematicTravel(scene,w,h,matrix);
   const fade=ease(clamp(t/.11))*ease(clamp((1-t)/.41))*(scene.strength??1);
   if (fade<=0) return;
   ctx.save();ctx.resetTransform();
-  ctx.globalAlpha=fade*.70;ctx.fillStyle="#080e20";ctx.fillRect(0,0,w,h);
+  if (!stageMaterials) {
+    ctx.globalAlpha=fade*.70;ctx.fillStyle="#080e20";ctx.fillRect(0,0,w,h);
+  }
   ctx.globalCompositeOperation="screen";
-  wake(ctx,w,h,x,y,dir,motif.color,fade);
+  wake(ctx,w,h,x,y,dir,motif.color,fade*(stageMaterials ? .63 : 1));
   if(img?.complete&&img.naturalWidth){
     const {layout}=motif;
     const rise=layout==="rise"?h*(.1-t*.21):layout==="bloom"?-h*t*.055:0;
     const middleY=Math.max(h*.31,y-h*.13)+rise;
     const scale=layout==="bloom"?.79+t*.19:1+t*.12;
     const mainW=Math.min(w*.91,h*1.78)*scale, mainH=h*1.08*scale;
-    if(quality>1){
+    if(quality>1 && !stageMaterials){
       ctx.globalAlpha=fade*.41;
       ctx.drawImage(img,x-dir*w*.17-w*.56,middleY-h*.51,w*1.12,h*1.02);
     }
     ctx.translate(x,middleY);
     ctx.scale(scene.id==="fu"?-dir:dir,1);
     ctx.rotate(motif.angle+(layout==="spin"?t*.68:layout==="orbit"?t*.28:0));
-    ctx.globalAlpha=fade*.96;
+    ctx.globalAlpha=fade*(stageMaterials ? .81 : .96);
     ctx.drawImage(img,-mainW*.5,-mainH*.5,mainW,mainH);
   }
   ctx.restore();

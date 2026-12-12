@@ -582,8 +582,8 @@ export class EffectManager {
             endSize: 13,
             gravity: 95,
             life: 0.26 + r * 0.12,
-            color: "#cfdce8",
-            core: "#eef6fc",
+            color: this.stageMaterials?.dust ?? "#cfdce8",
+            core: this.stageMaterials?.dustCore ?? "#eef6fc",
             shape: "dust",
             additive: false
           });
@@ -1148,7 +1148,7 @@ export class EffectManager {
     ctx.restore();
   }
 
-  drawCinematicBackdrop(ctx,w,h,matrix) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix);}
+  drawCinematicBackdrop(ctx,w,h,matrix) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicBackdrop(ctx,w,h,this.cinematic,this.quality,matrix,this.stageMaterials);}
   drawCinematicTitle(ctx,w,h) {if(this.flashEnabled&&!this.reducedMotion)drawCinematicTitle(ctx,w,h,this.cinematic);}
 
   draw(ctx,delta,players=null) {
