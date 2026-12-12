@@ -1,4 +1,5 @@
 import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
+import {drawFabFloor,drawFabMeetingWorld,drawFabHud} from "./fab-boss-art.mjs";
 import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
@@ -424,6 +425,7 @@ export class CameraController {
     }
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
+    drawFabFloor(ctx,game);
 
     const order = this._renderOrder;
     const commands = this._commands;
@@ -799,12 +801,14 @@ export class CameraController {
 
     if (!decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
     if (decorated && !painted) this.environment.foreground(ctx, game.map, w, h);
+    drawFabMeetingWorld(ctx,game);
     effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay
     ctx.save();
     ctx.scale(w / 960, w / 960);
     this._drawHud(ctx, game, delta, reduceStage);
+    drawFabHud(ctx,game);
     if (debug) {
       this._drawDebugOverlay(ctx, game, details[0]?.clipInfo, effects, accelerated);
     }
