@@ -672,3 +672,14 @@ body[class] #touch[data-control-theme] .actions button[data-skill-state="energy"
 body[class] #touch[data-control-theme] .actions button[data-skill-state="locked"] small{color:#ffe2e2;background:#482b35}
 body[class] #touch[data-control-theme] .actions.fighter-behind-controls button:not(.held):not(:focus-visible){opacity:.85}
 body[class] #touch[data-control-theme] .actions button.held{transform:scale(.93);filter:brightness(1.15)}
+
+/* Override the older unavailable opacity rule without dimming the command itself. */
+body[class] #touch[data-control-theme] .actions button.unavailable:not(.cooling){
+ opacity:1;filter:none;
+}
+body[class] #touch[data-control-theme] .actions button[data-skill-state="cooldown"] small::after{
+ content:"s";font-size:.68em;margin-left:1px;
+}
+body[class] #touch[data-control-theme] .actions.fighter-behind-controls button[data-skill-state]:not(.held):not(:focus-visible){
+ opacity:.9;
+}
