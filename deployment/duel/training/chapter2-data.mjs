@@ -576,7 +576,7 @@ export const CH2_BOSS_ZEPHYR_X = {
   id: "ch2_boss_zephyr_x",
   name: "天晶風皇 Zephyr-X",
   nameEn: "Zephyr-X, Sovereign of the Crystal Storm",
-  role: "第二章最終 Boss · 失控晶核風暴主宰",
+  role: "第二章最終 Boss · 晶圓廠生產危機",
   stage: "ch2_stage06",
   aiType: CH2_AI_TYPES.BOSS,
   isBoss: true,
@@ -594,33 +594,33 @@ export const CH2_BOSS_ZEPHYR_X = {
     {
       phase: 1,
       id: "ancient_guardian",
-      nameZh: "第一階段：古城守護者",
+      nameZh: "第一階段：Wafer 晶圓攻擊",
       nameEn: "Ancient Guardian",
       hpThreshold: 1.0,
       recoveryTicks: 64,
       cadence: 28,
-      attacks: ["heavy_slash", "cyclone_slash", "ground_shockwave", "telegraphed_dash"]
+      attacks: ["heavy_slash", "wafer", "mo"]
     },
     {
       phase: 2,
       id: "crystal_awakening",
-      nameZh: "第二階段：晶核覺醒",
+      nameZh: "第二階段：機台 MO 異常",
       nameEn: "Crystal Awakening",
       hpThreshold: 0.7,
       recoveryTicks: 54,
       cadence: 24,
       shieldDuration: 180,
-      attacks: ["wafer_blades", "tracking_laser", "blink_strike", "energy_shield", "core_blast"]
+      attacks: ["wafer", "mo", "blink_strike"]
     },
     {
       phase: 3,
       id: "storm_cataclysm",
-      nameZh: "第三階段：風暴災厄",
+      nameZh: "第三階段：生產會議究責",
       nameEn: "Storm Cataclysm",
       hpThreshold: 0.3,
       recoveryTicks: 46,
       cadence: 20,
-      attacks: ["giant_cyclone", "multi_laser", "crystal_burst", "berserk_combo", "cataclysm_storm"]
+      attacks: ["wafer", "mo", "meeting"]
     }
   ]
 };
