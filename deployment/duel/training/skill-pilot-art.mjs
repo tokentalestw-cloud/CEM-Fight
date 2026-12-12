@@ -20,7 +20,7 @@ if (atlas) {
 
 export function pilotSprite(ctx, name, x, y, width, height, anchorX=.5, anchorY=.5) {
   if (!atlas?.naturalWidth) return false;
-  drawSceneArt(ctx,atlas,"effect",...atlasFrames[name],x-width*anchorX,y-height*anchorY,width,height);
+  drawSceneArt(ctx,atlas,["decoy","vine"].includes(name)?"plant":"effect",...atlasFrames[name],x-width*anchorX,y-height*anchorY,width,height);
   return true;
 }
 

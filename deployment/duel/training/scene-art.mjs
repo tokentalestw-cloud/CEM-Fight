@@ -57,8 +57,11 @@ export function cleanArtPixels(data,w,h,{plant=false,materials=null,enemy=false}
    }
    if(materials){
      const lum=(r*.2126+g*.7152+b*.0722)/255;
-     const strength=enemy?.23:.16;
-     const grade=(v,k)=>clamp(v*(1-strength)+v*(.79+.21*light[k]/255)*strength+(shade[k]-65)*(1-lum)*strength*.32);
+     // Shadows inherit the environment; highlights retain their local hue.
+     // Material art is reflective, not an emissive white sticker.
+     const strength=enemy?.26:plant?.52:.36;
+     const grade=(v,k)=>clamp(v*(1-strength)+
+       (v*(.64+.36*light[k]/255)*(1-.12*(1-lum))+shade[k]*(1-lum)*.13)*strength);
      r=grade(r,0);g=grade(g,1);b=grade(b,2);
    }
    data[i]=r;data[i+1]=g;data[i+2]=b;
@@ -69,7 +72,7 @@ export function sceneArt(ctx,image,kind="effect"){
  if(!image?.complete||!image.naturalWidth||!image.naturalHeight||typeof document==="undefined")return image;
  const materials=contexts.get(ctx);
  const key=kind+"|"+(materials?.light??"")+"|"+(materials?.shade??"");
- const old=cache.get(image);if(old?.key===key)return old.canvas;
+ let entries=cache.get(image);if(entries?.has(key))return entries.get(key);
  const w=image.naturalWidth,h=image.naturalHeight;
  // Keep memory and readback bounded; original image is the safe fallback.
  if(w*h>4194304)return image;
@@ -82,8 +85,18 @@ export function sceneArt(ctx,image,kind="effect"){
    paint.putImageData(pixels,0,0);
    // The existing WebGL and Canvas sprite paths share an image-like source contract.
    Object.defineProperties(canvas,{complete:{value:true},naturalWidth:{value:w},naturalHeight:{value:h}});
-   cache.set(image,{key,canvas});
+   if(!entries){entries=new Map();cache.set(image,entries);}
+   if(entries.size>=2)entries.delete(entries.keys().next().value);
+   entries.set(key,canvas);
    return canvas;
  }catch{return image;}
 }
 export function drawSceneArt(ctx,image,kind,...args){ctx.drawImage(sceneArt(ctx,image,kind),...args);}
+
+export function projectileBehindActor(p,players){
+ if(!Number.isFinite(p?.x)||!Number.isFinite(p?.y)||!Number.isFinite(p?.z))return false;
+ return players.some(f=>f.hp>0&&f.slot!==p.owner?.slot&&p.y<f.y-5&&
+   Math.abs(p.x-f.x)<(f.bodyHeight??120)*.40+(p.radius??12)&&
+   p.y-p.z>f.y-f.z-(f.bodyHeight??120)*1.12&&p.y-p.z<f.y-f.z+12);
+}
+export function sceneDepthOpacity(y){return .82+.18*clamp((y-250)/235,0,1);}

@@ -14,7 +14,7 @@ export function hudStatuses(f,tick){
  if(f.shieldUntil>tick||f.shieldTicks>0)tags.push(["護盾","#a7eaff"]);
  if(f.defenseWeakUntil>tick)tags.push(["易傷","#ffb0ad"]);
  if(/^Guard(Start|Loop|Hit)$/.test(f.state))tags.push(["防禦","#a8e6df"]);
- if(f.move?.armor&&f.age<f.move.activeEnd)tags.push(["霸體","#f8d492"]);
+ if(f.move&&f.age<f.move.activeEnd&&(f.move.armor||(f.moveKey==="awaken"&&f.state==="Skill3"&&f.hp>0)))tags.unshift(["霸體","#f8d492"]);
  return tags.slice(0,3);
 }
 const gradients=new WeakMap();

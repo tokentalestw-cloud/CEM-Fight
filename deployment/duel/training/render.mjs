@@ -1,4 +1,4 @@
-import {setSceneMaterial,sceneArt} from "./scene-art.mjs";
+import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
 import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
@@ -7,7 +7,7 @@ import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs
 import {preloadR01Art,r01DashTrail} from "./r01-production-art.mjs";
 import {awaitingR03Blade,preloadR03Art} from "./r03-production-art.mjs";
 import {preloadR04Art,r04Wall} from "./r04-production-art.mjs";
-import {preloadR05Art} from "./r05-production-art.mjs";
+import {preloadR05Art,emitR05Decoy} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotCast,drawPilotTelegraph} from "./skill-pilot-art.mjs";
 import {drawPlantDecoy,drawSkillBind} from "./slice-art.mjs";
@@ -20,7 +20,7 @@ import {StageLight,sampleActorLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
-import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds} from "./engine.mjs";
+import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds, ultimateProtection} from "./engine.mjs";
 import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
 import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
 import {drawChapter2StageBack, drawChapter2StageForeground, drawChapter2Telegraphs, drawChapter2EnemyVisual} from "./chapter2-stage.mjs";
@@ -413,7 +413,15 @@ export class CameraController {
     }
     if (painted) this.stageLight.skillLight(ctx, effects);
     effects.drawFloor(ctx);
-    for(const p of game.projectiles)if(awaitingR03Blade(p))effects.projectile(ctx,p);
+    if(painted)this.stageLight.skillGrounding(ctx,game,effects,harmony);
+    const behindProjectiles=new Set();
+    for(const p of game.projectiles){
+      if(awaitingR03Blade(p)||projectileBehindActor(p,game.players)){
+        behindProjectiles.add(p);
+        ctx.save();ctx.globalAlpha*=painted?sceneDepthOpacity(p.y):1;
+        effects.projectile(ctx,p);ctx.restore();
+      }
+    }
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
 
@@ -468,7 +476,9 @@ export class CameraController {
           if(f.decoy){
             if (painted) this.stageLight.paintedContact(ctx,f.x,f.y,0,.65,harmony,false);
             else this.stageLight.contact(ctx,f.x,f.y,0);
-            drawPlantDecoy(ctx,f,game.tick);
+            if(emitR05Decoy(ctx,f,game.tick,scale,matrix,commands)){
+              details.push({prop:f});
+            }else drawPlantDecoy(ctx,f,game.tick);
           }
           else this.stageLight.prop(ctx,f,painted ? harmony : null);
         }
@@ -645,6 +655,7 @@ export class CameraController {
     ctx.setTransform(matrix);
 
     for (let i = 0; i < details.length; i++) {
+      if(details[i].prop){const p=details[i].prop;ctx.fillStyle="#152615";ctx.fillRect(p.x-15,p.y-9,30,4);ctx.fillStyle="#a8df77";ctx.fillRect(p.x-15,p.y-9,30*Math.max(0,Math.min(1,p.hp/p.maxHp)),4);continue;}
       const {f, x, y, z, clipInfo, bindJoints, castAnchor, drewSprite} = details[i];
 
       // Zero-latency silhouette fallback if neither atlas nor PNG fallback has decoded yet on frame 0
@@ -674,6 +685,11 @@ export class CameraController {
         ctx.restore();
       }
 
+      if(ultimateProtection(f,null,null,game)){
+        ctx.save();ctx.strokeStyle=harmony?.light??"#eac889";ctx.globalAlpha=.62;ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.ellipse(x,y-z+2,37*charScale,9*charScale,0,0,Math.PI*2);ctx.stroke();
+        ctx.font="700 10px system-ui";ctx.textAlign="center";ctx.fillStyle=harmony?.light??"#eac889";ctx.fillText("霸體",x,y-z-175*charScale);ctx.restore();
+      }
       // R07 Min psychic tome glyph barrier on Guard (explicitly NO physical shield or round bubble!)
       if (f.id === "min" && (f.state === "GuardStart" || f.state === "GuardLoop" || f.state === "GuardHit")) {
         ctx.save();
@@ -774,7 +790,7 @@ export class CameraController {
 
     for (let i = 0; i < game.projectiles.length; i++) {
       const p = game.projectiles[i];
-      if(!awaitingR03Blade(p))effects.projectile(ctx,p);
+      if(!behindProjectiles.has(p)){ctx.save();ctx.globalAlpha*=painted?sceneDepthOpacity(p.y):1;effects.projectile(ctx,p);ctx.restore();}
       if (debug?.projectile) drawDebugVolume(ctx, projectileHitbox(p), "#e597ff");
     }
 

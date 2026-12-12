@@ -1,3 +1,4 @@
+import {sceneColor} from "./scene-art.mjs";
 // Visual-only light sampling: at most eight recent effects, no gameplay mutation.
 export function sampleActorLight(waves,x,y,z=0) {
   let best=null, strength=0;
@@ -84,6 +85,34 @@ export class StageLight {
     ctx.drawImage(this.shadow,x-30*foot,y-7*foot,60*foot,14*foot);
     ctx.globalAlpha = (local ? .32 : .22)*(1-rise);
     ctx.drawImage(this.bounce,x-25*foot+materials.key*12*foot,y+3,50*foot,12*foot);
+    ctx.restore();
+  }
+  // Separate contact AO and reflected light. Cached stamps; never cover attack telegraphs.
+  skillGrounding(ctx,game,effects,materials){
+    if(!materials)return;
+    this.prepareMaterials(materials);
+    const actors=game.players.filter(f=>f.hp>0&&f.moveKey&&["skill1","skill2","awaken"].includes(f.moveKey));
+    const objects=[...game.props.filter(p=>p.hp>0&&p.decoy),...game.projectiles.filter(p=>!(p.delay>0))].slice(0,16);
+    ctx.save();
+    for(const p of objects){
+      if(![p.x,p.y].every(Number.isFinite))continue;
+      const altitude=Math.max(0,p.z??0),fade=Math.max(0,1-altitude/240);
+      const radius=p.decoy?68:Math.max(20,Math.min(90,(p.radius??16)*2.8));
+      ctx.globalAlpha=.45*fade;
+      ctx.drawImage(this.shadow,p.x-radius*.5,p.y-radius*.09,radius,radius*.22);
+      if(effects.quality>1){
+        ctx.globalAlpha=.18*fade;
+        ctx.drawImage(this.bounce,p.x-radius*.6,p.y-radius*.12,radius*1.2,radius*.27);
+      }
+    }
+    for(const f of actors.slice(0,6)){
+      const t=f.age/Math.max(1,f.move?.activeEnd??1);
+      if(t>1)continue;
+      const base=sceneColor(f.move?.color??materials.light,materials,.65);
+      const width=f.moveKey==="awaken"?126:76;
+      ctx.globalAlpha=(f.moveKey==="awaken"?.32:.19)*(1-Math.min(1,(f.z??0)/180));
+      ctx.drawImage(this.skillStamp(base),f.x-width/2,f.y-width*.12,width,width*.24);
+    }
     ctx.restore();
   }
   skillLight(ctx, effects) {

@@ -5,8 +5,9 @@ const preset = (light, shade, dust, panel, key, backdrop = null, enemies = {}) =
     key, backdrop, enemies: Object.freeze(enemies)
   });
 
+const redrawn = new Set(["leopard_cat_assassin","ancient_tree_spirit","rainbow_barbet","tung_fairy","wafer_sentinel","cleanroom_android","glass_chimera","patrol_drone"]);
 const chapter2Enemies = (...names) => Object.fromEntries(names.map(name =>
-  ["chapter2/enemies/" + name + ".webp", "chapter2/enemies/harmony-" + name.replaceAll("_","-") + ".webp"]
+  ["chapter2/enemies/" + name + ".webp", "chapter2/enemies/" + (redrawn.has(name)?"redraw-":"harmony-") + name.replaceAll("_","-") + ".webp"]
 ));
 const campus = Object.freeze({
   "enemy-campus-dog.webp":"harmony-campus-dog.webp",
@@ -31,7 +32,7 @@ export const harmonyStages = Object.freeze({
   ch2_stage05: preset("#abd5d9","#293c42","#82979c","#222f3a",1,
     "chapter2/backgrounds/stage05/harmony.webp",chapter2Enemies("wafer_sentinel","patrol_drone","cleanroom_android","glass_chimera")),
   ch2_stage06: preset("#cabcdf","#3b344c","#a29ab2","#292536",-1,
-    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/harmony-zephyr.webp"})
+    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/redraw-zephyr.webp"})
 });
 
 export function stageHarmony(stage, enabled) {

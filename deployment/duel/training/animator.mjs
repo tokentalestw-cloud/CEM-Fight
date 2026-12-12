@@ -103,6 +103,7 @@ export class AnimationController {
     this.descriptor = animationManifest[id] ?? animationManifest.xiang;
     this.atlasImage = makeImage("/duel/art/" + this.atlas.image);
     this.idle = this.atlasImage; // Backward-compat handle for readiness check
+    this.redrawFacingLeft=Boolean(enemyArtUrl?.includes("/redraw-"));
     this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
     this.enemyStrike = enemyArtUrl && id === "strange_person" ? makeImage("/duel/art/enemy-strange-punch.webp") : null;
     this.fallbackIdle = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_idle.png");
@@ -334,15 +335,16 @@ export class AnimationController {
         f.moveKey === "Attack1" && f.move && f.age >= f.move.start && f.age < f.move.activeEnd + 4;
       const art = striking ? this.enemyStrike : this.enemyImage;
       const worldW = (art.naturalWidth / Math.max(1, art.naturalHeight)) * worldH;
-      const left = x - f.face * worldW * (striking ? 0.42 : 0.48);
-      const right = left + f.face * worldW;
+      const artFace=this.redrawFacingLeft?-f.face:f.face;
+      const left = x - artFace * worldW * (striking ? 0.42 : 0.48);
+      const right = left + artFace * worldW;
       const top = y - z - stepBob - worldH;
       const bottom = y - z - stepBob;
       // Give single-image enemies readable anticipation, recovery and impact poses,
       // using the same foot-anchored quad path in both chapters. Authored strike art wins.
       const motion=enemyPose(f,state,tick,striking);
-      const sx0 = (left+(worldW*(1-motion.width)*.5)*f.face) * scale + matrix.e;
-      const sx1 = sx0+f.face*worldW*motion.width*scale;
+      const sx0 = (left+(worldW*(1-motion.width)*.5)*artFace) * scale + matrix.e;
+      const sx1 = sx0+artFace*worldW*motion.width*scale;
       const sy1 = bottom * scale + matrix.f;
       const sy0 = sy1-worldH*motion.height*scale;
       const lean=f.face*motion.lean*stature*scale;
