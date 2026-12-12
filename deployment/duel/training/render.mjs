@@ -336,6 +336,9 @@ export class CameraController {
       if (painted) {
         arena?.style.setProperty("--stage-panel", harmony.panel);
         arena?.style.setProperty("--stage-trim", harmony.trim);
+      } else {
+        arena?.style.removeProperty("--stage-panel");
+        arena?.style.removeProperty("--stage-trim");
       }
     }
     effects.stageMaterials = this.harmony;
@@ -813,7 +816,7 @@ export class CameraController {
         ctx.fillStyle = this.harmony ? "#f5ecda" : "#c8f2ff";
         ctx.textAlign = "center";
         ctx.font = "800 12px system-ui";
-        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, waveY + 17);
+        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, waveY + 17, 236);
         ctx.textAlign = "start";
       }
 
@@ -833,7 +836,7 @@ export class CameraController {
         ctx.fillStyle = game.bossPhase === 3 ? "#ff8cb8" : game.bossPhase === 2 ? "#7ef4ff" : "#ffd980";
         ctx.font = "700 12px system-ui";
         ctx.textAlign = "right";
-        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17);
+        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17, bw * .52);
         ctx.textAlign = "start";
         const pct = (leadEnemy.hp / Math.max(1, leadEnemy.maxHp)) * 100;
         const barColor = game.bossPhase === 3 ? "#ff4d7d" : game.bossPhase === 2 ? "#47e3ff" : "#f5ba42";
