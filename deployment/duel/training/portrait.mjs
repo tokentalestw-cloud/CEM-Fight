@@ -1,3 +1,4 @@
+import {highPortrait,drawPortrait,pilotFor} from "./depth.mjs";
 // Authored square crops in original atlas pixels. Keep glasses, hair and signature accessories.
 const crops = {
   fu:[24,0,151,218], sheng:[30,0,155,218], xiang:[29,0,158,218],
@@ -12,9 +13,29 @@ export function faceTile(id, color) {
   frame.className="researcher-face";
   frame.style.setProperty("--tone",color);
   image.alt="";
+  const hd=highPortrait(id);
+  if(hd){
+    const upgrade=()=>{
+      if(frame.dataset.hd)return;
+      const surface=document.createElement("canvas");
+      surface.width=surface.height=504;
+      if(document.body.classList.contains("solo-campaign")){
+        surface.width=408;surface.height=534;
+        if(hd.naturalWidth!==2172)return;
+        surface.getContext("2d").drawImage(hd,pilotFor(id).x+48,0,408,534,0,0,408,534);
+      }else if(!drawPortrait(surface.getContext("2d"),id,0,0,504))return;
+      surface.style.cssText="width:100%;height:auto;left:0;top:0";
+      frame.dataset.hd=id;
+      frame.replaceChildren(surface);
+    };
+    if(hd.complete)upgrade();
+    else hd.addEventListener("load",upgrade,{once:true});
+    if(frame.dataset.hd)return frame;
+  }
   image.src="/duel/art/"+id+"_portrait.png";
   image.style.cssText=`width:${100*width/size}%;height:auto;left:${-100*x/size}%;top:${-100*y/size}%`;
   image.addEventListener("load",()=>{
+    if(frame.dataset.hd)return;
     const canvas=edgeCleanPortrait(image);
     canvas.style.cssText=image.style.cssText;
     frame.append(canvas);

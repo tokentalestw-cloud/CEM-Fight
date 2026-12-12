@@ -1,3 +1,4 @@
+import {headFactor,depthPreview} from "../training/depth.mjs";
 import {attachmentTransforms,originalOrder,drawSeamPatches} from "./rig.mjs";
 
 export const defaults=Object.freeze({skin:"original",weapon:"energy",accessory:"default"});
@@ -55,6 +56,51 @@ export function wardrobePreferenceKey(character){
   return Object.hasOwn(pilotCodes,character)?"cem."+pilotCodes[character]+".wardrobe.v1":null;
 }
 
+// Native coordinates in yun_action.png. Keep the full hair silhouette and exclude the baked molecule.
+const yunDetail={
+ "head": {
+  "crop": [0,0,169,245],
+  "pivot": [142,142],
+  "mask": [
+   [0,0],
+   [169,0],
+   [169,121],
+   [153,141],
+   [128,142],
+   [102,132],
+   [69,140],
+   [58,194],
+   [89,241],
+   [0,245]
+  ]
+ },
+ "hand": {
+  "crop": [156,101,61,72],
+  "pivot": [59,62],
+  "mask": [
+   [0,50],
+   [33,1],
+   [59,1],
+   [61,40],
+   [28,51],
+   [15,69]
+  ]
+ },
+ "blade": {
+  "crop": [186,118,126,102],
+  "pivot": [29,45],
+  "mask": [
+   [0,84],
+   [51,8],
+   [123,0],
+   [125,11],
+   [64,84],
+   [40,100],
+   [25,87]
+  ]
+ }
+};
+
 export class SkinManager {
   constructor({approved,character="xiang", budget=6*1024*1024}={}){
     this.approved=approved;
@@ -67,7 +113,11 @@ export class SkinManager {
   }
   async definition(id){
     if(!safeId.test(id??""))fail("Invalid definition ID");
-    return validateDefinition(await readJSON(new URL("./skins/"+id+".json",import.meta.url)));
+    const def=await readJSON(new URL("./skins/"+id+".json",import.meta.url));
+    if(depthPreview && this.character==="yun" && ["yun-field","yun-alt","yun-equipment"].includes(id)){
+      for(const layer of def.layers)if(Object.hasOwn(yunDetail,layer.id))Object.assign(layer,yunDetail[layer.id]);
+    }
+    return validateDefinition(def);
   }
   async image(path){
     if(path===this.character+"_action.png"&&this.approved)return this.approved;
@@ -128,6 +178,11 @@ export class SkinManager {
       const {point,rotation}=transforms[layer.slot];
       const [x,y,w,h]=layer.crop;
       ctx.save();ctx.translate(...point);ctx.rotate(rotation+(layer.rotation??0)*Math.PI/180);
+      // Hair and face share the same neck-space pivot, including on mirrored poses.
+      if(layer.slot==="head"){
+        const factor=headFactor(this.character);
+        if(factor!==1)ctx.scale(factor,factor);
+      }
       ctx.translate(...(layer.offset??[0,0]));ctx.scale(...(layer.scale??[1,1]));
       ctx.translate(-layer.pivot[0],-layer.pivot[1]);
       if(layer.mask){

@@ -64,7 +64,7 @@ function renderCampaignSelector() {
   const ch1Cleared=campaignProgress.ch1Cleared?6:campaignProgress.ch1ClearedStages.length;
   $("ch1-progress-badge").textContent="進度 "+ch1Cleared+"/6";
   $("ch2-progress-badge").textContent="進度 "+campaignProgress.ch2ClearedStages.length+"/6";
-  const stages=ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5,thumb:(urlParams.get("visualHarmony")==="41"?harmony41Stages:harmonyStages)[st.stage]?.backdrop??"nthu-"+st.stage+".jpg"})):CH2_STAGES.map(st=>({...st,thumb:CH2_ASSET_MANIFEST.backgrounds[st.id]?.thumb}));
+  const stages=ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5,thumb:(["41","60"].includes(urlParams.get("visualHarmony"))?harmony41Stages:harmonyStages)[st.stage]?.backdrop??"nthu-"+st.stage+".jpg"})):CH2_STAGES.map(st=>({...st,thumb:CH2_ASSET_MANIFEST.backgrounds[st.id]?.thumb}));
   const grid=$(ch1?"ch1-stage-grid":"ch2-stage-grid");
   grid.replaceChildren();
   function selectStage(index){

@@ -1,3 +1,4 @@
+import {depthPreview,preloadCanopy,canopyPass,castPose} from "./depth.mjs";
 import {preloadHarmonyMotion} from "./visual-motion41.mjs";
 import {StageRim} from "./stage-rim.mjs";
 import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
@@ -78,7 +79,7 @@ const hitFlashStates = new Set(["HitLight", "HitHeavy", "Launch", "AirHit", "Gua
 export class CameraController {
   constructor(canvas) {
     this.canvas = canvas;
-    this.updateControlVisibility=observeControlVisibility(canvas);
+    this.updateControlVisibility=observeControlVisibility(canvas,depthPreview);
     this.ctx = canvas.getContext("2d");
     this.maps = {};
     this.portraits = {};
@@ -113,7 +114,7 @@ export class CameraController {
 
     const params=new URLSearchParams(location.search);
     this.stagePresentation=params.get("stagePresentation")!=="off";
-    this.harmony41=params.get("visualHarmony")==="41";
+    this.harmony41=params.get("visualHarmony")==="41" || depthPreview;
     // Public solo routes get the finished Chapter 2 treatment. Preserve a QA rollback.
     this.visualHarmony=params.get("visualHarmony");
     const renderer=params.get("renderer");
@@ -224,6 +225,7 @@ export class CameraController {
     if(finalCaster)usesFinalArt(finalCaster.id);
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
+    if(depthPreview && stage==="lawn")lineup.push(preloadCanopy());
     if (harmonyMotion) lineup.push(harmonyMotion);
     const harmony = this.sceneMaterial(stage);
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
@@ -447,6 +449,8 @@ export class CameraController {
 
     const decorated = this.stagePresentation && (painted || this.environment.back(ctx, game.map, w, h, this.x, ambientTick, effects.quality, reduceStage));
     const matrix = ctx.getTransform();
+    const leaves=depthPreview && painted && game.map==="lawn" && effects.quality>1;
+    if(leaves)canopyPass(ctx,w,h,reduceStage?480:this.x,ambientTick,true);
     effects.drawCinematicBackdrop(ctx,w,h,matrix);
     if (!painted) this.stageLight.ambient(ctx, ambientTick, decorated ? 1 : this.quality);
     if (decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, effects.quality, game);
@@ -535,7 +539,7 @@ export class CameraController {
       const iy = Number.isFinite(old?.y) ? old.y + (f.y - old.y) * safeAlpha : f.y;
       const iz = Number.isFinite(old?.z) ? old.z + (f.z - old.z) * safeAlpha : f.z;
 
-      if (f===focusFighter) {
+      if (f===focusFighter || (depthPreview && f.hp>0)) {
         const spriteHeight=166*charScale*scale;
         this.updateControlVisibility((ix*scale+matrix.e)/w,((iy-iz)*scale+matrix.f)/h,spriteHeight*.38/w,spriteHeight/h);
       }
@@ -622,6 +626,9 @@ export class CameraController {
 
       if (painted && harmony.polish && effects.quality>=2 && !effects.reducedMotion &&
           !f.enemyArt && f.id!=="hy" && f.hp>0 && commands.length>beforeLen) {
+        if(depthPreview && commands[beforeLen].transient){
+          commands[beforeLen].foot={y:iy*matrix.d+matrix.f,z:iz};
+        }
         commands[beforeLen].rimPriority=f===focusFighter ? 2 : 1;
       }
       const authored = clipInfo?.authored;
@@ -654,6 +661,11 @@ export class CameraController {
       details.push({f, x: ix, y: iy, z: iz, clipInfo, bindJoints, castAnchor:reviewCommand?.castAnchor, drewSprite: commands.length > beforeLen});
     }
     ctx.restore();
+
+    if(depthPreview){
+      this.updateControlVisibility();
+      for(const c of commands)if(c.foot)castPose(ctx,c);
+    }
 
     // A mutable review canvas cannot go through the static WebGL texture cache.
     const transientReview=this.reviewSprite && commands.some(command=>command.transient);
@@ -865,6 +877,7 @@ export class CameraController {
       const canopy=this.maps[harmony.foreground] ??= sprite(harmony.foreground);
       if (canopy.complete && canopy.naturalWidth) drawHarmonyCanopy(ctx,canopy,w,h,reduceStage?480:this.x);
     }
+    if(leaves)canopyPass(ctx,w,h,reduceStage?480:this.x,ambientTick,false);
     effects.drawCinematicTitle(ctx,w,h);
 
     // Screen-space HUD & Debug Telemetry Overlay

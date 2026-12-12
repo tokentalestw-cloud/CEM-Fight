@@ -42,7 +42,7 @@ export function createRigPainter(source,wardrobe,{network=false,character="xiang
   const width=Math.ceil(1024*density),height=Math.ceil(logicalHeight*density);
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
-  const bounds=params.get("rigCrop")==="1"?trackRigBounds(frameCtx,width,height):null;
+  const bounds=(params.get("rigCrop")==="1" || params.get("visualHarmony")==="60")?trackRigBounds(frameCtx,width,height):null;
   let srcRect=null;
   const base=atlasManifest[character].frames.action_main;
   const pilot=pilotRigs[character];

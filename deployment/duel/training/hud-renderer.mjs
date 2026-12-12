@@ -1,3 +1,4 @@
+import {drawPortrait} from "./depth.mjs";
 import {portraitCrop,edgeCleanPortrait} from "./portrait.mjs";
 import {controlTheme} from "./control-themes.mjs";
 import {skillResource,skillHardLock} from "./skill-resource.mjs";
@@ -68,7 +69,7 @@ export function drawPlayerHUD(ctx,f,profile,portrait,x,wide,delta,label,compact,
    ctx.save();ctx.beginPath();ctx.arc(cx,40,radius,0,Math.PI*2);ctx.clip();
    const size=Math.min(portrait.naturalWidth,portrait.naturalHeight);
    const [sx,sy,side]=crop || [(portrait.naturalWidth-size)/2,0,size];
-   ctx.drawImage(crop?edgeCleanPortrait(portrait):portrait,sx,sy,side,side,cx-radius,40-radius,radius*2,radius*2);
+   if(!crop || !drawPortrait(ctx,f.id,cx-radius,40-radius,radius*2))ctx.drawImage(crop?edgeCleanPortrait(portrait):portrait,sx,sy,side,side,cx-radius,40-radius,radius*2,radius*2);
    ctx.restore();
  }else emblem(ctx,theme.icons[0],cx-14,26,28,theme.light);
  if(!crop) emblem(ctx,theme.shape,cx-20,20,40,theme.light);

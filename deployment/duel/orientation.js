@@ -34,11 +34,12 @@ if (matchMedia("(display-mode: standalone)").matches) {
 }
 
 // Keep the optional art pass active through menu navigation without persisting it.
-if (new URLSearchParams(location.search).get("visualHarmony")==="41") {
+const artMode=new URLSearchParams(location.search).get("visualHarmony");
+if (["41","60"].includes(artMode)) {
   for (const link of document.querySelectorAll('a[href^="/"]')) {
     const url=new URL(link.href);
     if (url.origin===location.origin && ["/","/solo/","/alpha/","/training/","/duel/","/characters/"].includes(url.pathname)) {
-      url.searchParams.set("visualHarmony","41");
+      url.searchParams.set("visualHarmony",artMode);
       link.href=url.href;
     }
   }

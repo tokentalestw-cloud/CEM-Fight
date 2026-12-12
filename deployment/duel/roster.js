@@ -19,6 +19,11 @@ try {
     button.title = profile.number + " " + profile.role;
     button.onclick = () => {
       selected = profile;
+      const profilePanel=document.querySelector(".profile");
+      profilePanel.querySelector(".researcher-face")?.remove();
+      if(new URLSearchParams(location.search).get("visualHarmony")==="60"){
+        profilePanel.prepend(faceTile(profile.id,profile.color));
+      }
       $("number").textContent = profile.number;
       $("name").textContent = profile.name;
       $("role").textContent = profile.role;

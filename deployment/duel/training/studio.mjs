@@ -87,6 +87,17 @@ function syncImpactPreferences() {
 
 document.addEventListener("visibilitychange",()=>{if(document.hidden)audio.music(false);});
 
+let previewPainter,previewLoaded;
+async function previewWardrobe(lineup){
+  const {pilotFor}=await import("./depth.mjs");
+  if(game.players!==lineup)return;
+  const fighters=lineup.filter(f=>pilotFor(f.id));
+  for(const f of fighters)f.cosmetics??={};
+  previewPainter??=import("../rig-review/duel-skins.mjs").then(m=>m.setupDuelSkins(camera));
+  const paint=await previewPainter;
+  if(game.players===lineup)await paint(fighters);
+}
+
 function reset() {
   input.clear();
   const chosen = $("character").value;
@@ -96,7 +107,10 @@ function reset() {
   game = new GameLoop(chosen, baseCfg);
   game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? "lawn");
   camera.resize();
-  camera.preloadLineup(game.players, game.map);
+  previewLoaded=camera.preloadLineup(game.players, game.map);
+  if(urlParams.get("visualHarmony")==="60" && !rigSandbox && !mastery){
+    previewLoaded=Promise.all([previewLoaded,previewWardrobe(game.players).catch(()=>{})]);
+  }
   game.opponent = oppMode;
   camera.damageBars.clear();
   effects = new EffectManager();
@@ -263,7 +277,7 @@ function begin() {
   reset();
   panel("正在預載戰鬥素材…");
   const ticket = ++stamp;
-  camera.preloadLineup(game.players, game.map).then(() => {
+  previewLoaded.then(() => {
     if (ticket !== stamp) return;
     loading = false;
     panel("");

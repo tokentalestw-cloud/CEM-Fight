@@ -1,0 +1,20 @@
+# 6.0 角色辨識與場景深度試作
+
+以 251eada 為基準。從 /?visualHarmony=60 進入。對照組為 /?visualHarmony=41，移除參數即可回到預設。正式站未切換。
+
+[戰鬥骨架同姿勢擷取](evidence/depth-6/poses.jpg) · [選角前](evidence/depth-6/select-41.jpg) · [選角後](evidence/depth-6/select-60.jpg) · [草坪前](evidence/depth-6/combat-41.jpg) · [草坪後](evidence/depth-6/combat-60.jpg) · [四人混戰](evidence/depth-6/inspectalpha.jpg)
+
+- 阿祥、福哥與小雲原戰鬥頭部相對頸部支點分別放大 12%、10%、11%。修正小雲原圖切片的頭髮、手指、平板及孤立分子。沿用動作、判定與角色身高設定。只作用於支援骨架的動作，回退 Atlas 時比例仍可能切換。
+- 以原肖像為參照的 AI 重繪草稿用於頭肩取景，沒有替換戰鬥臉部。袖章字樣有誤，截取範圍避開袖章，待人工核准。三人共用 WebP，下載失敗退回舊圖。取景與本體分開。其餘六人保留既有圖。
+- 草坪加入獨立樹枝、風動、落葉和投影。中高品質的繪製場景為骨架角色投射隨動陰影。右鍵區按角色遮擋逐鍵調暗，保留點按。
+- 尚缺原生高解析全身、表情分件、獨立髮束動畫及其他地圖的前景。未驗證實機或所有造型穿模。連線沿用既有換裝開關。
+
+## 回歸
+
+使用 localhost 3000、Chromium 手機模擬。執行 node --test tests/*.test.mjs、python3 -m unittest discover -s tests，另以 CHROMIUM_PATH=/usr/bin/chromium 執行 tests 下的 browser-character-depth.cjs、browser-alpha.cjs、browser-portrait.cjs 及 browser-r03-duel-skins.cjs。144 項 JS、6 項 Python 通過。三位各以同樣指令比對前後 150 步的位置、狀態、雙方 HP 與事件摘要，並檢查選角、技能觸控與按鍵遮擋復原。另檢視 667×375 訓練與四人模式，原版雙端換裝及斷線重連測試通過。
+
+[效能原始紀錄](evidence/depth-6/runs.ndjson) 於逐鍵遮擋修正前測得。雙人阿祥與福哥，Canvas 1688×780，畫質 2，每輪約 15 秒。第一輪與其他測試重疊，舊 40.33、新 55.00 FPS。獨立反序重測新 57.75、舊 57.23 FPS，兩者 P95 皆 16.8ms。施放次數不同，短測不能推論提升或手機穩幀。未實測 iPhone。
+
+```sh
+CHROMIUM_PATH=/usr/bin/chromium CEM_DEPTH_CAST=1 CEM_BENCH_ACTORS=2 CEM_INTEGRATION_VARIANT=combined CEM_BENCH_QUALITY=2 CEM_BENCH_SECONDS=15 CEM_TEST_RIG=1 CEM_BENCH_HARMONY=60 node tests/browser-wardrobe-endurance.cjs
+```

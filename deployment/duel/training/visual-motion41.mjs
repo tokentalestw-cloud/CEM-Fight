@@ -1,8 +1,9 @@
+import {depthPreview} from "./depth.mjs";
 const rows = Object.freeze({
   roots:[0,4],crystal:[1,3],fingers:[2,3],blade:[3,3],dragon:[4,3]
 });
 const enabled = typeof Image!=="undefined" &&
-  new URLSearchParams(globalThis.location?.search).get("visualHarmony")==="41";
+  (new URLSearchParams(globalThis.location?.search).get("visualHarmony")==="41" || depthPreview);
 let atlas, decoded;
 
 export function preloadHarmonyMotion() {

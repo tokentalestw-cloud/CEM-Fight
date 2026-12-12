@@ -9,7 +9,7 @@ const flags=(["crop","combined"].includes(variant)?"&rigCrop=1":"")+
   (["background","combined"].includes(variant)?"&staticBackground=1":"");
 const surface=process.env.CEM_RIG_SURFACE==="low"?"&rigSurface=low":"";
 const harmony=process.env.CEM_BENCH_HARMONY;
-const stageFlag=harmony===undefined?"":"&visualHarmony="+(harmony==="41"?41:Number(harmony==="1"));
+const stageFlag=harmony===undefined?"":"&visualHarmony="+(["41","60"].includes(harmony)?harmony:Number(harmony==="1"));
 const quality=Number(process.env.CEM_BENCH_QUALITY||0);
 const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
 (async()=>{
@@ -27,12 +27,12 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
       await page.locator('[data-map="lawn"]').click();
       await page.waitForFunction(expected=>window.__cemEngine3?.game.players.length===expected,count);
       if(rig){
-        await page.evaluate(async ({count,skillFinal})=>{
+        await page.evaluate(async ({count,skillFinal,depthCast})=>{
           const {camera,game}=window.__cemEngine3;
           const [{GameLoop},{setupDuelSkins},{readSkinCatalog}]=await Promise.all([
             import("/duel/ui/training/engine.mjs"),import("/duel/ui/rig-review/duel-skins.mjs"),import("/duel/ui/rig-review/skins.mjs")
           ]);
-          const lineup=skillFinal ? (count===2?["xuan","chi"]:["xuan","chi","min","wei"]) : (count===2?["min","wei"]:["fu","xiang","min","wei"]);
+          const lineup=depthCast ? (count===2?["xiang","fu"]:["xiang","fu","yun","min"]) : skillFinal ? (count===2?["xuan","chi"]:["xuan","chi","min","wei"]) : (count===2?["min","wei"]:["fu","xiang","min","wei"]);
           const catalogs=await Promise.all(lineup.map(id=>readSkinCatalog(id)));
           game.players=new GameLoop("xiang",{lineup,mode:count===2?"versus":"free"}).players;
           const update=await setupDuelSkins(camera);
@@ -78,7 +78,7 @@ const duration=Number(process.env.CEM_BENCH_SECONDS||300)*1000;
             switchOutfits(variant);
             window.rigMetrics.switches++;
           };
-        },{count,skillFinal});
+        },{count,skillFinal,depthCast:process.env.CEM_DEPTH_CAST==="1"});
         await page.waitForFunction(count=>window.rigMetrics.actors===count,count);
       }
       await page.evaluate(({fixed,quality})=>{

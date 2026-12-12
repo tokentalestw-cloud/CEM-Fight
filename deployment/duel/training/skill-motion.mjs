@@ -1,3 +1,4 @@
+import {depthPreview} from "./depth.mjs";
 // These curves are presentation only. They sample the authoritative move clock.
 export const skillPolish = new URLSearchParams(globalThis.location?.search).get("pilotPolish") !== "0";
 export const skillMotion = new URLSearchParams(globalThis.location?.search).get("pilotMotion") !== "0";
@@ -33,7 +34,7 @@ const gestures={
       awaken:[[-9,8,-11,18,-8,11,-4],[9,-6,8,-14,12,-9,18]]}
 };
 
-const harmony41=new URLSearchParams(globalThis.location?.search).get("visualHarmony")==="41";
+const harmony41=new URLSearchParams(globalThis.location?.search).get("visualHarmony")==="41" || depthPreview;
 const gestures41={
   chi:{skill1:[[-4,4,-14,13,-11,9,5],[7,-3,14,-14,17,-8,10]],
        skill2:[[7,3,9,-11,10,-8,-5],[-8,5,-17,17,-12,15,-6]],
