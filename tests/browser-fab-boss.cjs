@@ -24,7 +24,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
    await page.evaluate(async kind=>{
      const {buildFabAttack}=await import("/duel/ui/training/fab-boss.mjs");
      const g=window.__cemEngine3.game,h=g.players[0],b=g.players[1];
-     g.skipBossIntro();g.fabEncounter.meeting=null;g.fabEncounter.phase=3;h.invul=0;h.z=0;h.hp=h.maxHp;h.fabControlImmuneUntil=0;h.immobilizedUntil=0;h.knock=false;
+     g.skipBossIntro();g.fabEncounter.meeting=null;g.fabEncounter.phase=3;h.invul=0;h.z=0;h.hp=h.maxHp;h.fabControlImmuneUntil=0;h.immobilizedUntil=0;h.fabLockKind=null;h.fabLockUntil=0;h.knock=false;
      h.x=450;h.y=376;h.vx=h.vy=0;b.fabBusy=true;b.queued.clear();
      g.fabEncounter.attack=buildFabAttack(kind,h,b,g.tick);
      window.fabText.clear();
@@ -39,7 +39,11 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   await page.keyboard.down("ArrowRight");await page.waitForTimeout(500);await page.keyboard.up("ArrowRight");
   assert.equal(await page.evaluate(()=>window.__cemEngine3.game.players[0].x),x);
   await page.waitForFunction(()=>!window.__cemEngine3.game.fabEncounter.meeting);
+  await trigger("stand");await waitText("強制原地罰站");await capture("fab-stand-warning");
+  await page.waitForFunction(()=>window.__cemEngine3.game.players[0].fabLockKind==="stand");
+  await capture("fab-stand-hold");
+  await page.waitForFunction(()=>window.__cemEngine3.game.players[0].fabLockKind===null);
   assert.deepEqual(errors,[]);
-  console.log("PASS: actual wafer and MO warnings, illustrated executive meeting, timed movement lock and release");
+  console.log("PASS: actual wafer, MO and standalone stand warnings, illustrated executive meeting, timed movement lock and release");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
