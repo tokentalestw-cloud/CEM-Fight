@@ -1,5 +1,7 @@
 import {crisisPatterns} from "./production-crisis.mjs";
 const tau=Math.PI*2;
+let supervisors;
+function supervisorTexture(){if(!supervisors&&typeof Image!=="undefined"){supervisors=new Image();supervisors.src="/duel/art/chapter2/boss/production-supervisors.webp";}return supervisors;}
 const palette={wafer:"#bde8ff",mo:"#ffb75b",stand:"#f9d07b",meeting:"#ff8e91"};
 function text(ctx,s,x,y,size=15,color="#fff",align="center"){
  ctx.font="800 "+size+"px system-ui,sans-serif";ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(s,x,y);
@@ -77,7 +79,15 @@ export function drawCrisisMeeting(ctx,game){
  ctx.save();
  const t=game.tick, x=f.x,y=f.y, positions=[[-112,-10,1],[112,-10,-1],[-66,33,1],[66,33,-1]];
  for(const [i,[dx,dy,flip]] of positions.entries()){
-   executive(ctx,x+dx,y+dy,.86,flip,t,i);
+   const art=supervisorTexture(),px=x+dx,py=y+dy;
+   if(art?.complete&&art.naturalWidth){
+     const size=90,sy=py-119;
+     ctx.save();ctx.fillStyle="#151c2bea";ctx.strokeStyle=i===1?"#ffae88":"#bb747b";ctx.lineWidth=2;
+     ctx.beginPath();ctx.roundRect(px-size/2,sy,size,size+20,5);ctx.fill();ctx.stroke();
+     ctx.drawImage(art,i*144,0,144,144,px-size/2+3,sy+3,size-6,size-6);
+     text(ctx,i===1?"大老闆":"主管 "+(i+1),px,sy+size+11,11,"#ffddd0");
+     ctx.restore();
+   }else executive(ctx,px,py,.86,flip,t,i);
  }
  ctx.restore();
 }
@@ -90,7 +100,7 @@ export function drawCrisisNotice(ctx,game,w,h){
  ctx.save();ctx.scale(w/960,w/960);
  const y=Math.min(156,h*960/w*.39);
  if(locked&&kind==="meeting"){
-  ctx.fillStyle="#06101b77";ctx.fillRect(0,0,960,h*960/w);
+  ctx.fillStyle="#06101b33";ctx.fillRect(0,0,960,h*960/w);
   const i=Math.floor((game.tick-(s.meetingUntil-p.lock))/34);
   plate(ctx,278,y,404,50,color);
   text(ctx,"生產會議 · 大老闆緊急檢討",480,y+17,13,color);
@@ -98,7 +108,7 @@ export function drawCrisisNotice(ctx,game,w,h){
  }else{
   plate(ctx,315,y,330,43,color);
   text(ctx,p.name,480,y+17,15,color);
-  const message=locked?"罰站中 · "+Math.ceil((f.immobilizedUntil-game.tick)/60)+" 秒":s.active?"離開警戒區！ "+Math.max(0,(a.at-game.tick)/60).toFixed(1)+"s":"異常衝擊";
+  const message=locked?"罰站中 · "+(Math.ceil((f.immobilizedUntil-game.tick)/6)/10).toFixed(1)+" 秒":s.active?"離開警戒區！ "+Math.max(0,(a.at-game.tick)/60).toFixed(1)+"s":"異常衝擊";
   text(ctx,message,480,y+34,12,"#f1e9dd");
  }
  ctx.restore();
