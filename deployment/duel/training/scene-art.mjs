@@ -15,16 +15,16 @@ export function cleanArtPixels(data,w,h,{plant=false,materials=null,enemy=false}
  const source=new Uint8ClampedArray(data);
  const light=rgb(materials?.light), shade=rgb(materials?.shade);
  let cleaned=0;
- const maxRadius=plant?5:3;
+ const maxRadius=plant?7:3, edgeRadius=plant?3:2;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=(y*w+x)*4,a=source[i+3];if(!a)continue;
    let r=source[i],g=source[i+1],b=source[i+2];
    const hi=Math.max(r,g,b),lo=Math.min(r,g,b);
-   if(lo>=(plant?184:209)&&hi-lo<(plant?62:32)){
+   if(lo>=(plant?164:209)&&hi-lo<(plant?78:32)){
      let edge=false,best=-1,bestDist=Infinity;
      // Check the local silhouette first; do not scan white interior highlights.
-     for(let dy=-2;dy<=2&&!edge;dy++)for(let dx=-2;dx<=2;dx++){
-       if(dx*dx+dy*dy>4)continue;
+     for(let dy=-edgeRadius;dy<=edgeRadius&&!edge;dy++)for(let dx=-edgeRadius;dx<=edgeRadius;dx++){
+       if(dx*dx+dy*dy>edgeRadius*edgeRadius)continue;
        const xx=x+dx,yy=y+dy;
        if(xx<0||xx>=w||yy<0||yy>=h||source[(yy*w+xx)*4+3]<45){edge=true;break;}
      }
@@ -39,7 +39,7 @@ export function cleanArtPixels(data,w,h,{plant=false,materials=null,enemy=false}
          best=j;bestDist=dist;
        }
      }
-     if(edge&&best>=0){
+     if(edge&&best>=0&&lo>Math.min(source[best],source[best+1],source[best+2])+32){
        const t=plant?.88:.72;
        r=r*(1-t)+source[best]*t;g=g*(1-t)+source[best+1]*t;b=b*(1-t)+source[best+2]*t;
        data[i+3]=Math.round(a*(plant?.78:.90));cleaned++;
