@@ -1,3 +1,4 @@
+import {sceneColor} from "./scene-art.mjs";
 import {drawFinalEvent,finalEvent,finalEventArt} from "./r07-r09-production-art.mjs";
 import {r06Impact,usesR06Art} from "./r06-production-art.mjs";
 import {r02Event,usesR02Art} from "./r02-production-art.mjs";
@@ -37,8 +38,10 @@ export const CHAR_VFX_THEMES = {
 
 export const feedbackWeight = power => (power >= 6 ? 3 : power >= 4 ? 2 : 1);
 
-function themeOf(id) {
-  return CHAR_VFX_THEMES[id] ?? CHAR_VFX_THEMES.xiang;
+function themeOf(id,materials=null) {
+  const theme=CHAR_VFX_THEMES[id]??CHAR_VFX_THEMES.xiang;
+  if(!materials)return theme;
+  return {...theme,hot:sceneColor(theme.hot,materials,.65),main:sceneColor(theme.main,materials,.48),deep:sceneColor(theme.deep,materials,.38)};
 }
 
 const bakedCache = new Map();
@@ -53,9 +56,10 @@ function makeCanvas(size, painter) {
   return c;
 }
 
-function getBakedArt(id) {
-  if (bakedCache.has(id)) return bakedCache.get(id);
-  const t = themeOf(id);
+function getBakedArt(id,materials=null) {
+  const key=id+"|"+(materials?.light??"")+"|"+(materials?.shade??"");
+  if (bakedCache.has(key)) return bakedCache.get(key);
+  const t = themeOf(id,materials);
 
   // Bespoke per-researcher slash / release texture (160x160)
   const slashTex = makeCanvas(160, (ctx) => {
@@ -405,7 +409,8 @@ function getBakedArt(id) {
   });
 
   const entry = {slashTex, sparkTex, theme: t};
-  bakedCache.set(id, entry);
+  if(bakedCache.size>=24)bakedCache.delete(bakedCache.keys().next().value);
+  bakedCache.set(key, entry);
   return entry;
 }
 
@@ -445,7 +450,7 @@ export class EffectManager {
   }
 
   attachTrail(id, y, face, from, to) {
-    const color = themeOf(id);
+    const color = themeOf(id,this.stageMaterials);
     const ribbon = this.pools.ribbons.acquire();
     Object.assign(ribbon,{id,y,face,style:"authoredTrail",life:.11,color:color.main,core:color.hot,
       prep:false,sockets:{from:{x:from.x,z:y-from.y},to:{x:to.x,z:y-to.y}},signature:null,ultimate:false});
@@ -454,7 +459,7 @@ export class EffectManager {
   spawnAfterimage(f) {
     if (this.reducedMotion) return;
     if (this.quality <= 1 && this.pools.afterimages.count >= 6) return;
-    const t = themeOf(f.id);
+    const t = themeOf(f.id,this.stageMaterials);
     const a = this.pools.afterimages.acquire();
     a.id = f.id;
     a.authored = productionManifest[f.id] ? (choosePose(f).authored ?? null) : null;
@@ -473,7 +478,7 @@ export class EffectManager {
       const ev = events[idx];
       if (!Number.isFinite(ev.x) || !Number.isFinite(ev.y)) continue;
       const id = ev.id ?? ev.source ?? "xiang";
-      const t = themeOf(id);
+      const t = themeOf(id,this.stageMaterials);
       const weight = feedbackWeight(ev.power ?? 3);
       const face = ev.face ?? 1;
       const z = ev.z ?? 0;
@@ -1029,7 +1034,7 @@ export class EffectManager {
     // 4. Traveling CV / Charge-Discharge Waveform Projectile
     if (p.kind === "cvcurve") {
       ctx.scale(dir, 1);
-      ctx.globalCompositeOperation = "lighter";
+      ctx.globalCompositeOperation = this.stageMaterials ? "screen" : "lighter";
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#3df2ff";
       ctx.beginPath();
@@ -1047,8 +1052,8 @@ export class EffectManager {
     }
 
     const ownerId = p.id ?? p.owner?.id ?? "xiang";
-    const art = getBakedArt(ownerId);
-    ctx.globalCompositeOperation = "lighter";
+    const art = getBakedArt(ownerId,this.stageMaterials);
+    ctx.globalCompositeOperation = this.stageMaterials ? "screen" : "lighter";
     ctx.scale(dir, 1);
     ctx.globalAlpha = 0.90;
     if (art.slashTex) {
@@ -1112,7 +1117,7 @@ export class EffectManager {
     const maxIdx = Math.max(2, Math.floor(cvPts.length * progress));
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = this.stageMaterials ? "screen" : "lighter";
     ctx.strokeStyle = "#3df2ff";
     ctx.lineWidth = 3.6;
     ctx.beginPath();
@@ -1155,9 +1160,9 @@ export class EffectManager {
     this.step(delta);
     this.rosterEffects.draw(ctx,this.quality,this.reducedMotion||!this.flashEnabled);
 
-    // 1. Additive Slash Ribbons, Live CV Plots & Bespoke Hit Sparks
+    // Use bounded screen blending on painted stages: additive stacking clips colors to white.
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = this.stageMaterials ? "screen" : "lighter";
 
     const ribbons = this.pools.ribbons.active;
     for (let i = 0; i < ribbons.length; i++) {
@@ -1275,7 +1280,7 @@ export class EffectManager {
       }
       if (r.style === "authoredTrail") continue;
       if (r.signature) drawSignature(ctx, r, t, r.signature, {low});
-      const art = getBakedArt(r.id);
+      const art = getBakedArt(r.id,this.stageMaterials);
       if (!art.slashTex) continue;
       const w = (r.radius * 2.1) * (0.92 + t * 0.24);
       ctx.save();
@@ -1297,7 +1302,7 @@ export class EffectManager {
       for (const [cid, th] of Object.entries(CHAR_VFX_THEMES)) {
         if (th.form === s.kind) { sparkOwner = cid; break; }
       }
-      const art = getBakedArt(sparkOwner);
+      const art = getBakedArt(sparkOwner,this.stageMaterials);
       const size = (s.r0 + (s.r1 - s.r0) * t) * 1.85;
       if (s.kind === "guard") {
         ctx.save();
@@ -1329,7 +1334,7 @@ export class EffectManager {
       const sz = p.size + (p.endSize - p.size) * t;
       const py = p.y - p.z;
       ctx.save();
-      ctx.globalCompositeOperation = p.additive ? "lighter" : "source-over";
+      ctx.globalCompositeOperation = p.additive ? (this.stageMaterials?"screen":"lighter") : "source-over";
       ctx.globalAlpha = fade * (p.shape === "dust" ? 0.36 : 0.92);
       ctx.translate(p.x, py);
       if (p.shape === "dust") {
