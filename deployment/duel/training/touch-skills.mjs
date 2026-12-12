@@ -1,3 +1,4 @@
+import {skillResource} from "./skill-resource.mjs";
 import {applyControlTheme} from "./control-themes.mjs";
 export function createTouchSkillDisplay(root) {
   const parts = ["skill1","skill2","awaken"].map(key=>{
@@ -10,12 +11,13 @@ export function createTouchSkillDisplay(root) {
     for (let i=0;i<parts.length;i++) {
       const {key,element,label,icon,time} = parts[i], ultimate = key==="awaken";
       const index = i;
-      const move = profile.moves[key], seconds = Math.max(0,cooldown[key] || 0)/ticksPerSecond;
+      const move = profile.moves[key];
+      const resource=skillResource(move,cooldown[key]??0,energy,ticksPerSecond);
+      const {seconds,ready}=resource;
       element.hidden=!move;
       if(!move)continue;
-      const ready = seconds===0 && energy >= move.cost;
       element.classList.toggle("skill-ready",ready);
-      const text = seconds > 0 ? seconds.toFixed(1) : !ready ? "能量不足" : ultimate ? "就緒" : "";
+      const text = seconds > 0 ? resource.countdown : !ready ? "缺 "+Math.ceil(resource.deficit)+" 氣" : ultimate ? "就緒" : resource.cost+" 氣";
       const disabled=String(!ready);
       if(element.getAttribute("aria-disabled")!==disabled)element.setAttribute("aria-disabled",disabled);
       element.classList.toggle("cooling",seconds > 0);
@@ -28,7 +30,7 @@ export function createTouchSkillDisplay(root) {
         time.textContent=text;
 
       }
-      const fill=Math.min(100,seconds*6000/(move.cooldown || 180)).toFixed(1)+"%";
+      const fill=(resource.fraction*100).toFixed(1)+"%";
       if(element.style.getPropertyValue("--cooldown")!==fill)element.style.setProperty("--cooldown",fill);
       const name = ultimate ? `大絕 · ${profile.labels[index]}` : profile.labels[index];
       const accessible = text ? `${name}，${seconds > 0 ? text+" 秒冷卻" : text}` : name;
