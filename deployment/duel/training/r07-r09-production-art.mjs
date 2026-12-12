@@ -1,3 +1,4 @@
+import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -24,7 +25,7 @@ export function usesFinalArt(id){
 }
 
 function sprite(ctx,key,x,y,w,h,px=.5,py=.5){
-  ctx.drawImage(atlas,...frames[key],x-w*px,y-h*py,w,h);
+  drawSceneArt(ctx,atlas,"effect",...frames[key],x-w*px,y-h*py,w,h);
 }
 
 const shots={
