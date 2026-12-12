@@ -440,7 +440,7 @@ export class CameraController {
             else this.stageLight.contact(ctx,f.x,f.y,0);
             drawPlantDecoy(ctx,f,game.tick);
           }
-          else this.stageLight.prop(ctx,f);
+          else this.stageLight.prop(ctx,f,painted ? harmony : null);
         }
         continue;
       }
