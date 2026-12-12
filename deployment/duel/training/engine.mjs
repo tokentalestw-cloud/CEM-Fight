@@ -8,6 +8,7 @@ import {impactImpulse} from "./impact.mjs";
 
 import {attackAnchor,swingSockets} from "./clips.mjs";
 import {profiles, soloWaveRoster, hyReinforcements, hyBalance} from "./moves.mjs";
+import {resetFabEncounter,stepFabEncounter} from "./fab-boss.mjs";
 import {CH2_STAGES, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X} from "./chapter2-data.mjs";
 import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
@@ -1086,6 +1087,7 @@ export class GameLoop {
     this.soloStageIndex = index;
     this.soloWaveIndex = waveIndex;
     this._pendingNextWave = false;
+    this.fabEncounter=null;
     this.telegraphs.length = 0;
     this.activeSafeZone = null;
     this.pending.length = 0;
@@ -1150,6 +1152,7 @@ export class GameLoop {
         }
         bossFighter.bossPhase = this.bossPhase;
         this.players.push(bossFighter);
+        resetFabEncounter(this);
       } else {
         const spawnCoords = [[620, 340], [725, 405], [820, 355], [865, 425]];
         let slotIdx = 0;
@@ -1331,6 +1334,7 @@ export class GameLoop {
       if(prop.decoy && (prop.hp<=0 || prop.until<=this.tick))this.props.splice(i,1);
     }
     const hero = this.players[0];
+    stepFabEncounter(this,applyHit,enter);
     if (this.mode === "training" && this.freeHealth) {
       if (this.result !== null) this.result = null;
       for (let i = 0; i < this.players.length; i++) {
@@ -1725,6 +1729,7 @@ export class GameLoop {
               });
             } else if (this.soloStageIndex >= CH2_STAGES.length - 1) {
               this.bossDefeated = true;
+              this.fabEncounter=null;
               this.telegraphs.length = 0;
               this.activeSafeZone = null;
               this.projectiles.length = 0;
