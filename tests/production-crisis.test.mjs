@@ -56,3 +56,12 @@ test("actual chapter-two final boss schedules a production attack",()=>{
  assert.ok(game.productionCrisis.active,"crisis never scheduled");
  assert.ok(Object.hasOwn(crisisPatterns,game.productionCrisis.active.kind));
 });
+
+test("guard prevents standing even when the warning attack contacts",()=>{
+ const d=setup();d.hero.state="GuardLoop";d.hero.face=1;d.boss.x=650;
+ d.step();d.g.tick=d.g.productionCrisis.active.at;d.step();
+ assert.deepEqual(d.counts(),[1,0]);
+});
+test("portrait strip exists for illustrated meeting managers",()=>{
+ assert.ok(existsSync(new URL("../assets/chapter2/boss/production-supervisors.webp",import.meta.url)));
+});
