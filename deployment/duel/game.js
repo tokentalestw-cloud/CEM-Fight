@@ -220,12 +220,26 @@ function showSettlement(outcome,hero,context,{next=false,duel=false}={}){
   $("result-title").textContent=outcome==="win"?"作戰勝利":outcome==="draw"?"平手":"作戰失敗";
   $("result-subtitle").textContent=kitProfiles[hero?.id]?.name??"研究員";
   const stats=battleStats;
-  const values=[["戰鬥時間",battleTime(stats.ticks)],["剩餘生命",Math.ceil(hero?.hp??0)+" / "+(hero?.maxHp??0)],["輸出判定傷害",Math.round(stats.damageDealt)],["承受判定傷害",Math.round(stats.damageTaken)],["命中次數",stats.hits],["受到命中",stats.received],["成功格擋",stats.guards],["最高連擊",stats.maxCombo],["技能施放",stats.skills],["大絕施放",stats.ultimate],["普攻施放",stats.attacks],duel?["攻擊遭格擋",stats.blocked]:["擊倒敵人",stats.defeated]];
-  $("result-stats").replaceChildren(...values.map(([label,value])=>{
+  const values=[
+    ["clock","戰鬥時間",battleTime(stats.ticks)],
+    ["heart","剩餘生命",Math.max(0,Math.round(100*(hero?.hp??0)/Math.max(1,hero?.maxHp??1)))+"%"],
+    ["combo","最高連擊",stats.maxCombo],
+    duel?["shield","成功格擋",stats.guards]:["target","擊倒敵人",stats.defeated]
+  ];
+  const iconPaths={
+    clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+    heart:'<path d="M12 20 4.8 13a4.8 4.8 0 0 1 7.2-6.3A4.8 4.8 0 0 1 19.2 13Z"/>',
+    combo:'<path d="m14 2-9 12h6l-1 8 9-12h-6z"/>',
+    shield:'<path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6z"/><path d="m8 12 3 3 5-6"/>',
+    target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'
+  };
+  $("result-stats").replaceChildren(...values.map(([icon,label,value])=>{
     const cell=document.createElement("div");cell.className="result-stat";
+    const glyph=document.createElement("span");glyph.className="result-stat-icon";glyph.setAttribute("aria-hidden","true");
+    glyph.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+iconPaths[icon]+'</svg>';
     const caption=document.createElement("small");caption.textContent=label;
     const number=document.createElement("strong");number.textContent=String(value);
-    cell.append(caption,number);return cell;
+    cell.append(glyph,number,caption);return cell;
   }));
   $("result-continue").hidden=!next;
   $("result-retry").hidden=duel;

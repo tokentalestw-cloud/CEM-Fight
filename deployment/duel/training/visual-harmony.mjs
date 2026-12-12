@@ -32,9 +32,15 @@ export const harmonyStages = Object.freeze({
   ch2_stage05: preset("#abd5d9","#293c42","#82979c","#222f3a",1,
     "chapter2/backgrounds/stage05/harmony.webp",chapter2Enemies("wafer_sentinel","patrol_drone","cleanroom_android","glass_chimera")),
   ch2_stage06: preset("#cabcdf","#3b344c","#a29ab2","#292536",-1,
-    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/redraw-zephyr.webp"})
+    "chapter2/backgrounds/stage06/harmony.webp",{"chapter2/boss/zephyr_x.webp":"chapter2/boss/redraw-executive.svg"})
 });
 
+// Character art is mandatory for chapter two, not an optional scene grading feature.
+export const chapter2PaintedArt = Object.freeze(Object.assign({}, ...Object.entries(harmonyStages)
+  .filter(([stage])=>stage.startsWith("ch2_")).map(([,p])=>p.enemies)));
+export function chapter2EnemyArt(path) {
+  return typeof path==="string"&&Object.hasOwn(chapter2PaintedArt,path)?chapter2PaintedArt[path]:null;
+}
 export function stageHarmony(stage, enabled) {
   return enabled && Object.hasOwn(harmonyStages, stage) ? harmonyStages[stage] : null;
 }

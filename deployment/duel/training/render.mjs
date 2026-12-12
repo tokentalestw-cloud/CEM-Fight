@@ -1,7 +1,7 @@
 import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
 import {drawFabFloor,drawFabMeetingWorld,drawFabHud} from "./fab-boss-art.mjs";
 import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
-import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
+import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade,chapter2EnemyArt} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
 import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs";
@@ -166,6 +166,8 @@ export class CameraController {
   }
 
   fighterAnimation(fighter) {
+    const required = chapter2EnemyArt(fighter.enemyArt);
+    if(required) return this.animation(fighter.id,required);
     const path = this.harmony?.enemies[fighter.enemyArt];
     if (path && fighter.enemyArt) {
       const painted = this.animation(fighter.id, path);
@@ -183,13 +185,18 @@ export class CameraController {
       const animKeys = Object.keys(this.animations);
       if (animKeys.length > 18) {
         const keep = new Set(players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)));
-        for(const fighter of players){const path=this.harmony?.enemies[fighter.enemyArt];if(path)keep.add(`${fighter.id}:${path}`);}
+        for(const fighter of players){const path=chapter2EnemyArt(fighter.enemyArt)??this.harmony?.enemies[fighter.enemyArt];if(path)keep.add(`${fighter.id}:${path}`);}
+        // Retain the decoded chapter-two roster across wave changes and stage transitions.
+        if(players.some(f=>chapter2EnemyArt(f.enemyArt)))for(const [id,spec] of Object.entries(CH2_ENEMIES)){
+          const path=chapter2EnemyArt(spec.assetRef+".webp");if(path)keep.add(`${id}:${path}`);
+        }
+        if(players.some(f=>chapter2EnemyArt(f.enemyArt)))keep.add(`${CH2_BOSS_ZEPHYR_X.id}:${chapter2EnemyArt(CH2_BOSS_ZEPHYR_X.art)}`);
         for (const k of animKeys) {
           if (!keep.has(k)) delete this.animations[k];
         }
       }
     }
-    return players.map(f => this.animation(f.id, f.enemyArt).atlasImage);
+    return players.map(f => this.fighterAnimation(f).atlasImage);
   }
 
   background(stage) {
@@ -213,8 +220,12 @@ export class CameraController {
     const finalCaster=players.find(f=>f.id==="min"||f.id==="wei"||f.id==="yun");
     if(finalCaster)usesFinalArt(finalCaster.id);
     this.prepare(players);
-    const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
-    const harmony = stageHarmony(stage, this.visualHarmony);
+    const lineup = players.map(f => this.fighterAnimation(f).preload());
+    if(isChapter2Stage(stage)){
+      for(const [id,spec] of Object.entries(CH2_ENEMIES))lineup.push(this.animation(id,chapter2EnemyArt(spec.assetRef+".webp")).preload());
+      lineup.push(this.animation(CH2_BOSS_ZEPHYR_X.id,chapter2EnemyArt(CH2_BOSS_ZEPHYR_X.art)).preload());
+    }
+    const harmony = stageHarmony(stage, this.visualHarmony || isChapter2Stage(stage));
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
     if (harmony?.backdrop) {
       lineup.push((this.maps[harmony.backdrop] ??= sprite(harmony.backdrop)).decode().catch(()=>{}));
@@ -332,7 +343,7 @@ export class CameraController {
 
     // Stage background
     const back = this.background(game.map);
-    const harmony = stageHarmony(game.map, this.visualHarmony);
+    const harmony = stageHarmony(game.map, this.visualHarmony || isChapter2Stage(game.map));
     const replacement = harmony?.backdrop && (this.maps[harmony.backdrop] ??= sprite(harmony.backdrop));
     const harmonyImage = replacement?.complete && replacement.naturalWidth ? replacement : back;
     const painted = Boolean(harmony && harmonyImage?.complete && harmonyImage.naturalWidth);
@@ -523,7 +534,7 @@ export class CameraController {
       }
 
       // Chapter 2 regular enemies use their 18 distinct visual designs (hot-swappable to external sprites)
-      if (CH2_ENEMIES[f.id] && !f.enemyArt) {
+      if (CH2_ENEMIES[f.id] && !chapter2EnemyArt(f.enemyArt) && !f.enemyArt) {
         drawChapter2EnemyVisual(ctx, f, ix, iy, iz, charScale, game.tick);
         details.push({f, x: ix, y: iy, z: iz, clipInfo: null, drewSprite: true});
         continue;
@@ -661,7 +672,12 @@ export class CameraController {
       const {f, x, y, z, clipInfo, bindJoints, castAnchor, drewSprite} = details[i];
 
       // Zero-latency silhouette fallback if neither atlas nor PNG fallback has decoded yet on frame 0
-      if (!drewSprite) {
+      if(!drewSprite&&chapter2EnemyArt(f.enemyArt)){
+        // Never flash the generic stick-figure placeholder for a chapter-two enemy.
+        ctx.save();ctx.font="700 12px system-ui";ctx.textAlign="center";
+        ctx.fillStyle="#e1d6c3";ctx.fillText(f.displayName??"敵人",x,y-z-44);
+        ctx.font="10px system-ui";ctx.fillText("素材載入中",x,y-z-28);ctx.restore();
+      }else if (!drewSprite) {
         const accent = profiles[f.id]?.color ?? "#6abaff";
         const sh = 148 * charScale;
         ctx.save();

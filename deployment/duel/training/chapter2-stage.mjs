@@ -1,3 +1,4 @@
+import {drawHazardFootprint} from "./hazard-footprint.mjs";
 // CEM Fight — Chapter 2 Multi-Layer Parallax, Environmental FX, Telegraph Zones & 18 Distinct Enemy Visuals
 
 import {CH2_ENEMIES, isChapter2Stage} from "./chapter2-data.mjs";
@@ -364,47 +365,14 @@ export function drawChapter2StageForeground(ctx, stageId, w, h, tick, quality, g
 export function drawChapter2Telegraphs(ctx, game, tick, {steady=false,cues=false}={}) {
   const zones = game?.telegraphs;
   if (!zones || zones.length === 0) return;
-  const pulse = steady ? .55 : .55 + .35 * Math.sin(tick * .45);
   ctx.save();
   for (let i = 0; i < zones.length; i++) {
     const z = zones[i];
     const progress = clamp(1 - z.remaining / Math.max(1, z.duration), 0, 1);
-    if (z.kind === "safe") {
-      // Bright emerald-cyan safe zone during Boss Phase 3 Storm Cataclysm
-      ctx.fillStyle = `rgba(64, 255, 196, ${0.18 + 0.14 * pulse})`;
-      ctx.strokeStyle = `rgba(124, 255, 224, ${0.85})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#e6fff8";
-      ctx.font = "800 13px system-ui";
-      ctx.textAlign = "center";
-      ctx.fillText("安全區域 SAFE", z.x, z.y + 4);
-      ctx.textAlign = "start";
-    } else if (z.kind === "laser") {
-      // Laser warning lane
-      const h = z.ry * 2;
-      ctx.fillStyle = `rgba(255, 62, 118, ${0.16 + 0.22 * progress})`;
-      ctx.fillRect(z.x - z.rx, z.y - z.ry, z.rx * 2, h);
-      ctx.strokeStyle = `rgba(255, 196, 224, ${0.6 + 0.35 * pulse})`;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(z.x - z.rx, z.y - z.ry, z.rx * 2, h);
-    } else {
-      // Circular/elliptical ground strike warning
-      ctx.fillStyle = `rgba(255, 76, 62, ${0.14 + 0.24 * progress})`;
-      ctx.strokeStyle = `rgba(255, 208, 128, ${0.75})`;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Filling inner charge ring
-      ctx.fillStyle = `rgba(255, 108, 72, ${0.28})`;
-      ctx.beginPath();
-      ctx.ellipse(z.x, z.y, z.rx * progress, z.ry * progress, 0, 0, Math.PI * 2);
-      ctx.fill();
+    drawHazardFootprint(ctx,z,progress,z.kind==="safe"?"safe":z.kind==="laser"?"laser":"strike",tick,steady);
+    if(z.kind==="safe"){
+      ctx.fillStyle="#e6fff8";ctx.font="800 13px system-ui";ctx.textAlign="center";
+      ctx.fillText("安全區域 SAFE",z.x,z.y+4);ctx.textAlign="start";
     }
     if (cues && z.kind !== "safe") {
       // Mark the real danger footprint and its remaining warning time.

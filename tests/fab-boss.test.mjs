@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
-import {FAB_ATTACKS,MEETING_LINES,buildFabAttack,stepFabEncounter,resetFabEncounter,inFabZone} from "../deployment/duel/training/fab-boss.mjs";
+import {FAB_ATTACKS,MEETING_LINES,MEETING_TICKS,buildFabAttack,stepFabEncounter,resetFabEncounter,inFabZone} from "../deployment/duel/training/fab-boss.mjs";
 import {harmonyStages} from "../deployment/duel/training/visual-harmony.mjs";
 import {CH2_ENEMIES} from "../deployment/duel/training/chapter2-data.mjs";
 import {GameLoop} from "../deployment/duel/training/engine.mjs";
@@ -37,12 +37,12 @@ test("MO can be evaded and control is bounded by immunity",()=>{
  a=buildFabAttack("mo",hero,boss,g.tick+1);g.fabEncounter.attack=a;g.tick=a.hitAt;stepFabEncounter(g,damage,enter);
  assert.ok(hero.immobilizedUntil<g.tick);
 });
-test("production meeting locks for exactly three seconds, has four executives and pauses boss",()=>{
+test("production meeting locks for five seconds, has four executives and pauses boss",()=>{
  const {g,hero,boss}=match();const a=buildFabAttack("meeting",hero,boss,10);
  g.fabEncounter.attack=a;g.tick=a.hitAt;stepFabEncounter(g,damage,enter);
- assert.equal(MEETING_LINES.length,4);assert.equal(hero.immobilizedUntil,g.tick+180);assert.equal(hero.hp,460);
+ assert.equal(MEETING_LINES.length,4);assert.equal(MEETING_TICKS,300);assert.equal(hero.immobilizedUntil,g.tick+MEETING_TICKS);assert.equal(hero.hp,460);
  assert.ok(boss.fabBusy&&g.fabEncounter.meeting);
- g.tick+=179;stepFabEncounter(g,damage,enter);assert.ok(boss.fabBusy);
+ g.tick+=MEETING_TICKS-1;stepFabEncounter(g,damage,enter);assert.ok(boss.fabBusy);
  g.tick++;stepFabEncounter(g,damage,enter);assert.equal(g.fabEncounter.meeting,null);assert.equal(boss.fabBusy,false);assert.equal(hero.hp,460);
 });
 test("actual GameLoop triggers fab meeting at phase three and movement resumes",()=>{
@@ -52,7 +52,7 @@ test("actual GameLoop triggers fab meeting at phase three and movement resumes",
  const a=buildFabAttack("meeting",hero,boss,g.tick-100);g.fabEncounter.attack=a;g.fabEncounter.phase=3;
  boss.fabBusy=true;g.step(idle);assert.ok(g.fabEncounter.meeting);
  const x=hero.x;for(let i=0;i<120;i++)g.step({...idle,x:1});assert.equal(hero.x,x);
- for(let i=0;i<70;i++)g.step({...idle,x:1});assert.ok(hero.x>x);assert.equal(g.fabEncounter.meeting,null);
+ for(let i=0;i<MEETING_TICKS-120+15;i++)g.step({...idle,x:1});assert.ok(hero.x>x);assert.equal(g.fabEncounter.meeting,null);
 });
 
 test("separate stand skill: 2.2 seconds; guard, dodge and committed ultimate prevent control",()=>{

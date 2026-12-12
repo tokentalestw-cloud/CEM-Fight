@@ -8,6 +8,7 @@ export const FAB_ATTACKS=Object.freeze({
  meeting:{name:"緊急生產會議・原地罰站",warning:100,damage:0,recovery:200}
 });
 const sequences={1:["wafer","wafer","mo"],2:["wafer","mo","stand"],3:["wafer","mo","meeting","stand"]};
+export const MEETING_TICKS=300;
 export const MEETING_LINES=[
  {role:"製造處長",line:"這個 MO 怎麼還沒處理？！"},
  {role:"廠長",line:"今天的產出呢？誰來負責！"},
@@ -69,8 +70,8 @@ export function stepFabEncounter(game,applyDamage,enter){
        if(canLock){
          enter(hero,"Idle");hero.vx=hero.vy=hero.vz=0;hero.z=0;
          hero.queued.clear();hero.freeze=0;
-         hero.immobilizedUntil=t+180;hero.fabControlImmuneUntil=t+360;hero.fabLockKind="meeting";hero.fabLockUntil=t+180;
-         f.meeting={start:t,until:t+180,x:hero.x,y:hero.y};
+         hero.immobilizedUntil=t+MEETING_TICKS;hero.fabControlImmuneUntil=t+MEETING_TICKS+240;hero.fabLockKind="meeting";hero.fabLockUntil=t+MEETING_TICKS;
+         f.meeting={start:t,until:t+MEETING_TICKS,x:hero.x,y:hero.y};
          game.events.push({kind:"fab-meeting",sourceSlot:boss.slot,targetSlot:hero.slot,x:hero.x,y:hero.y,z:0});
        }
      }else{

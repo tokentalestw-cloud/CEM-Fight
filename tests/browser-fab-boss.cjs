@@ -20,6 +20,14 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   assert.ok(await page.evaluate(async()=>{
     const i=new Image();i.src="/duel/art/chapter2/boss/fab-supervisors.webp";await i.decode();return i.naturalWidth===576&&i.naturalHeight===144;
   }));
+  assert.ok(await page.evaluate(async()=>{
+    const {game,camera}=window.__cemEngine3;
+    const {chapter2PaintedArt}=await import("/duel/ui/training/visual-harmony.mjs");
+    const actual=camera.fighterAnimation(game.players[1]);
+    if(!actual.enemyImage.src.endsWith("redraw-executive.svg"))return false;
+    const imgs=await Promise.all(Object.values(chapter2PaintedArt).map(async path=>{const i=new Image();i.src="/duel/art/"+path;await i.decode();return i.naturalWidth>0;}));
+    return imgs.length===19&&imgs.every(Boolean);
+  }));
   async function trigger(kind){
    await page.evaluate(async kind=>{
      const {buildFabAttack}=await import("/duel/ui/training/fab-boss.mjs");
