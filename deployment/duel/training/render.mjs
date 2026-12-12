@@ -1,4 +1,4 @@
-import {stageHarmony,drawHarmonyBackdrop} from "./visual-harmony.mjs";
+import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
 import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs";
@@ -345,7 +345,22 @@ export class CameraController {
     const ambientFilter = ambientRGB ? `sepia(${ambientRGB[0]>ambientRGB[2] ? .10 : .04}) saturate(.96) brightness(.98)` : null;
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
-    if (painted && replacement === harmonyImage) {
+    const legacyGrade = painted && !replacement ? legacyBackdropGrade(game.map) : null;
+    if (legacyGrade && back?.complete && back.naturalWidth) {
+      const layer = this.legacyHarmonyLayer ??= document.createElement("canvas");
+      if(layer.width!==w || layer.height!==h || this.legacyHarmonyImage!==back || this.legacyHarmonyGrade!==legacyGrade){
+        layer.width=w; layer.height=h;
+        const paint=layer.getContext("2d");
+        const cover=Math.max(w/back.naturalWidth,h/back.naturalHeight);
+        paint.save();
+        if("filter" in paint) paint.filter=legacyGrade;
+        paint.drawImage(back,(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,back.naturalWidth*cover,back.naturalHeight*cover);
+        paint.restore();
+        this.legacyHarmonyImage=back; this.legacyHarmonyGrade=legacyGrade;
+      }
+      ctx.save();ctx.resetTransform();ctx.drawImage(layer,0,0);ctx.restore();
+      this.staticBackgroundImage=null;
+    } else if (painted && replacement === harmonyImage) {
       const backdropCamera = reduceStage ? 480 : this.x;
       drawHarmonyBackdrop(ctx, harmonyImage, w, h, backdropCamera);
       this.staticBackgroundImage = null;
