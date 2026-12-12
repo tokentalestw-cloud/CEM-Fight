@@ -1,3 +1,18 @@
+import {sceneColor} from "./scene-art.mjs";
+// Visual-only light sampling: at most eight recent effects, no gameplay mutation.
+export function sampleActorLight(waves,x,y,z=0) {
+  let best=null, strength=0;
+  for(let i=waves.length-1;i>=Math.max(0,waves.length-8);i--){
+    const w=waves[i];
+    if(!w || !/^#[a-f0-9]{6}$/i.test(w.color) || ![w.x,w.y,w.r1,w.age,w.life].every(Number.isFinite) || w.life<=0 || w.r1<=0 || w.age<0 || w.age>=w.life)continue;
+    const radius=Math.max(36,Math.min(150,w.r1*1.6));
+    const distance=Math.hypot(x-w.x,(y-w.y)*1.8,(z-(w.z??0))*.8);
+    const amount=Math.max(0,1-distance/radius)*Math.max(0,1-w.age/w.life);
+    if(amount>strength){strength=amount;best=w.color;}
+  }
+  return best ? {rgb:[1,3,5].map(i=>parseInt(best.slice(i,i+2),16)/255),strength:Math.min(.18,strength*.18)} : null;
+}
+
 const glow=(ctx,x,y,rx,ry,color)=>{
   ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
   const fill=ctx.createRadialGradient(0,0,0,0,0,1);
@@ -24,8 +39,9 @@ export class StageLight {
     this.shadow.width=128;this.shadow.height=40;
     glow(this.shadow.getContext("2d"),64,20,63,19,"#02060cda");
   }
-  prop(ctx,prop){
-    this.contact(ctx,prop.x,prop.y,0);
+  prop(ctx,prop,materials=null){
+    if(materials) this.paintedContact(ctx,prop.x,prop.y,0,.65,materials,false);
+    else this.contact(ctx,prop.x,prop.y,0);
     ctx.save();if(prop.hp<28)ctx.filter="saturate(.7) brightness(.8)";
     ctx.drawImage(this.crate,prop.x-26,prop.y-47,52,49);ctx.restore();
   }
@@ -58,8 +74,8 @@ export class StageLight {
   }
   paintedContact(ctx,x,y,height,scale,materials,local) {
     this.prepareMaterials(materials);
-    const rise = Math.min(1, Math.max(0,height)/145);
-    const foot = Math.max(.46, scale);
+    const rise = Math.min(1, Math.max(0,Number.isFinite(height)?height:0)/145);
+    const foot = Math.max(.46, Number.isFinite(scale)?scale:1);
     const span = (88+42*rise)*foot;
     ctx.save();
     ctx.globalAlpha = .77-.46*rise;
@@ -67,8 +83,36 @@ export class StageLight {
     ctx.drawImage(this.castShadow,x-span*.5+shadowShift,y-10*foot+7*rise,span,28*foot);
     ctx.globalAlpha = .61*(1-rise);
     ctx.drawImage(this.shadow,x-30*foot,y-7*foot,60*foot,14*foot);
-    ctx.globalAlpha = (local ? .42 : .27)*(1-rise*.75);
+    ctx.globalAlpha = (local ? .32 : .22)*(1-rise);
     ctx.drawImage(this.bounce,x-25*foot+materials.key*12*foot,y+3,50*foot,12*foot);
+    ctx.restore();
+  }
+  // Separate contact AO and reflected light. Cached stamps; never cover attack telegraphs.
+  skillGrounding(ctx,game,effects,materials){
+    if(!materials)return;
+    this.prepareMaterials(materials);
+    const actors=game.players.filter(f=>f.hp>0&&f.moveKey&&["skill1","skill2","awaken"].includes(f.moveKey));
+    const objects=[...game.props.filter(p=>p.hp>0&&p.decoy),...game.projectiles.filter(p=>!(p.delay>0))].slice(0,16);
+    ctx.save();
+    for(const p of objects){
+      if(![p.x,p.y].every(Number.isFinite))continue;
+      const altitude=Math.max(0,p.z??0),fade=Math.max(0,1-altitude/240);
+      const radius=p.decoy?68:Math.max(20,Math.min(90,(p.radius??16)*2.8));
+      ctx.globalAlpha=.45*fade;
+      ctx.drawImage(this.shadow,p.x-radius*.5,p.y-radius*.09,radius,radius*.22);
+      if(effects.quality>1){
+        ctx.globalAlpha=.18*fade;
+        ctx.drawImage(this.bounce,p.x-radius*.6,p.y-radius*.12,radius*1.2,radius*.27);
+      }
+    }
+    for(const f of actors.slice(0,6)){
+      const t=f.age/Math.max(1,f.move?.activeEnd??1);
+      if(t>1)continue;
+      const base=sceneColor(f.move?.color??materials.light,materials,.65);
+      const width=f.moveKey==="awaken"?126:76;
+      ctx.globalAlpha=(f.moveKey==="awaken"?.32:.19)*(1-Math.min(1,(f.z??0)/180));
+      ctx.drawImage(this.skillStamp(base),f.x-width/2,f.y-width*.12,width,width*.24);
+    }
     ctx.restore();
   }
   skillLight(ctx, effects) {
@@ -79,8 +123,9 @@ export class StageLight {
     ctx.save();
     ctx.globalCompositeOperation="screen";
     let count=0;
-    for(let i=waves.length-1;i>=0 && count<2;i--){
+    for(let i=waves.length-1;i>=Math.max(0,waves.length-8) && count<2;i--){
       const wave=waves[i];
+      if(!wave || ![wave.x,wave.y,wave.r1,wave.age,wave.life].every(Number.isFinite) || wave.life<=0 || wave.r1<=0 || wave.age<0 || wave.age>=wave.life)continue;
       const reach = wave.ground ? 1 : Math.max(0, 1-(wave.z ?? 0)/72)*.55;
       if (!reach) continue;
       const fade = Math.max(0,1-wave.age/wave.life);

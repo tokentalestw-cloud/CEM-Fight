@@ -1,0 +1,72 @@
+name: Visual Harmony validation
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45, feature/readability-46, feature/campaign-flow-47, feature/stage-art-48, feature/ultimate-scene-49, feature/fab-crisis-50, feature/fab-crisis-fourth-skill-501]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check deployment/duel/training/render.mjs
+          node --check deployment/duel/training/stage-light.mjs
+          node --check deployment/duel/training/visual-harmony.mjs
+      - name: Visual harmony regression
+        run: node --test tests/visual-harmony.test.mjs
+      - name: JavaScript unit regression
+        run: node --test tests/*.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Duel transport syntax
+        run: |
+          node --input-type=module --check < deployment/duel/game.js
+          python -m py_compile deployment/server.py tests/duel_latency.py
+      - name: Shared-core two-client WebSocket smoke
+        run: |
+          pip install -r requirements.txt
+          python -m unittest discover -s tests -p 'test_snapshot_sender.py' -v
+          CEM_DUEL_CORE=shared PORT=3000 python deployment/server.py > /tmp/cem-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/cem-server.log' EXIT
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://localhost:3000/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://localhost:3000/health
+          python tests/duel_latency.py
+      - name: Browser campaign results
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          CEM_DUEL_CORE=shared PORT=3000 python deployment/server.py > /tmp/cem-results.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/cem-results.log' EXIT
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://localhost:3000/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://localhost:3000/health
+          node tests/browser-campaign-results.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-chapter2-enemy-art.cjs
+          node tests/browser-premium-controls.cjs
+          CEM_TEST_URL=http://localhost:3000 node tests/browser-split-skills.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-premium-hud.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-stage-art.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-fab-boss.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: premium-hud-screenshots
+          path: /tmp/cem-hud
+          if-no-files-found: ignore

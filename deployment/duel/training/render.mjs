@@ -1,14 +1,16 @@
-import {portraitCrop, edgeCleanPortrait} from "./portrait.mjs";
 import {preloadHarmonyMotion} from "./visual-motion41.mjs";
 import {StageRim} from "./stage-rim.mjs";
-import {stageHarmony,drawHarmonyBackdrop,drawHarmonyCanopy} from "./visual-harmony.mjs";
+import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
+import {drawFabFloor,drawFabMeetingWorld,drawFabHud} from "./fab-boss-art.mjs";
+import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
+import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade,drawHarmonyCanopy} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
 import {preloadR02Art,r02Charge,r02Floor,r02Wall} from "./r02-production-art.mjs";
 import {preloadR01Art,r01DashTrail} from "./r01-production-art.mjs";
 import {awaitingR03Blade,preloadR03Art} from "./r03-production-art.mjs";
 import {preloadR04Art,r04Wall} from "./r04-production-art.mjs";
-import {preloadR05Art} from "./r05-production-art.mjs";
+import {preloadR05Art,emitR05Decoy} from "./r05-production-art.mjs";
 import {skillMotion,skillPolish} from "./skill-motion.mjs";
 import {drawPilotCast,drawPilotTelegraph} from "./skill-pilot-art.mjs";
 import {drawPlantDecoy,drawSkillBind} from "./slice-art.mjs";
@@ -17,13 +19,13 @@ import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
 import {observeControlVisibility} from "./control-visibility.mjs";
 // Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
-import {StageLight} from "./stage-light.mjs";
+import {StageLight,sampleActorLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
-import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds} from "./engine.mjs";
+import {hitbox, hurtbox, pushbox, projectileHitbox, phase, bounds, ultimateProtection} from "./engine.mjs";
 import {EffectManager, CHAR_VFX_THEMES} from "./vfx.mjs";
-import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
+import {CH2_ASSET_MANIFEST, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X, CH2_STAGE_MAP, isChapter2Stage, Chapter2AssetManager} from "./chapter2-data.mjs";
 import {drawChapter2StageBack, drawChapter2StageForeground, drawChapter2Telegraphs, drawChapter2EnemyVisual} from "./chapter2-stage.mjs";
 
 export {AnimationController, EffectManager};
@@ -112,7 +114,8 @@ export class CameraController {
     const params=new URLSearchParams(location.search);
     this.stagePresentation=params.get("stagePresentation")!=="off";
     this.harmony41=params.get("visualHarmony")==="41";
-    this.visualHarmony=this.harmony41 || params.get("visualHarmony")==="1";
+    // Public solo routes get the finished Chapter 2 treatment. Preserve a QA rollback.
+    this.visualHarmony=params.get("visualHarmony");
     const renderer=params.get("renderer");
     if(params.get("staticBackground")==="1"){
       this.staticBackground=document.createElement("canvas");
@@ -185,6 +188,7 @@ export class CameraController {
       const animKeys = Object.keys(this.animations);
       if (animKeys.length > 18) {
         const keep = new Set(players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)));
+        for(const fighter of players){const path=this.harmony?.enemies[fighter.enemyArt];if(path)keep.add(`${fighter.id}:${path}`);}
         for (const k of animKeys) {
           if (!keep.has(k)) delete this.animations[k];
         }
@@ -204,6 +208,10 @@ export class CameraController {
     return (this.maps[map] ??= sprite(`nthu-${map}.jpg`));
   }
 
+  sceneMaterial(stage) {
+    return stageHarmony(stage, this.harmony41 || this.visualHarmony === "1" || (this.visualHarmony !== "0" && isChapter2Stage(stage)),this.harmony41);
+  }
+
   preloadLineup(players, stage) {
     const harmonyMotion = this.harmony41 ? preloadHarmonyMotion() : null;
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
@@ -217,7 +225,7 @@ export class CameraController {
     this.prepare(players);
     const lineup = players.map(f => this.animation(f.id, f.enemyArt).preload());
     if (harmonyMotion) lineup.push(harmonyMotion);
-    const harmony = stageHarmony(stage, this.visualHarmony, this.harmony41);
+    const harmony = this.sceneMaterial(stage);
     if (stage) lineup.push(this.background(stage).decode().catch(()=>{}));
     if (harmony?.backdrop) {
       lineup.push((this.maps[harmony.backdrop] ??= sprite(harmony.backdrop)).decode().catch(()=>{}));
@@ -225,9 +233,25 @@ export class CameraController {
     if (harmony?.foreground) {
       lineup.push((this.maps[harmony.foreground] ??= sprite(harmony.foreground)).decode().catch(()=>{}));
     }
+    const queued = new Set();
+    const preloadEnemy = (id, path) => {
+      if (!path || queued.has(id + ":" + path)) return;
+      queued.add(id + ":" + path);
+      const animation = this.animation(id, path);
+      if (this.harmony41) {lineup.push(animation.preload()); return;}
+      const image = animation.enemyImage;
+      if (image?.decode) lineup.push(image.decode().catch(() => {}));
+    };
     for (const fighter of players) {
-      const path = harmony?.enemies[fighter.enemyArt ?? (fighter.id==="hy"?"@hy":null)];
-      if (path) lineup.push(this.animation(fighter.id, path).preload());
+      preloadEnemy(fighter.id, harmony?.enemies[fighter.enemyArt ?? (fighter.id==="hy"?"@hy":null)]);
+    }
+    // Decode later-wave sprites before the fight, not on the first frame of their entrance.
+    const chapter = isChapter2Stage(stage) ? CH2_STAGE_MAP[stage] : null;
+    for (const wave of chapter?.waves ?? []) for (const [id] of wave.enemies) {
+      const art = CH2_ENEMIES[id]?.assetRef;
+      if (!art) continue;
+      const source = art + ".webp";
+      preloadEnemy(id, harmony?.enemies[source] ?? source);
     }
     return Promise.all(lineup);
   }
@@ -279,6 +303,9 @@ export class CameraController {
     ctx.save();
     ctx.clearRect(0, 0, w, h);
     const [a] = game.players;
+    const hudScope=game.mode+"|"+game.map+"|"+(game.soloWaveIndex??0);
+    if(this.hudScope!==hudScope||game.tick<(this.hudTick??0))this.damageBars.clear();
+    this.hudScope=hudScope;this.hudTick=game.tick;
     const focusFighter = game.players[game.focusSlot ?? 0] ?? a;
     const base = Math.max(w / 960, h / 500);
 
@@ -335,7 +362,7 @@ export class CameraController {
 
     // Stage background
     const back = this.background(game.map);
-    const harmony = stageHarmony(game.map, this.visualHarmony, this.harmony41);
+    const harmony = this.sceneMaterial(game.map);
     const replacement = harmony?.backdrop && (this.maps[harmony.backdrop] ??= sprite(harmony.backdrop));
     const harmonyImage = replacement?.complete && replacement.naturalWidth ? replacement : back;
     const painted = Boolean(harmony && harmonyImage?.complete && harmonyImage.naturalWidth);
@@ -346,12 +373,40 @@ export class CameraController {
       if (painted) {
         arena?.style.setProperty("--stage-panel", harmony.panel);
         arena?.style.setProperty("--stage-trim", harmony.trim);
+      } else {
+        arena?.style.removeProperty("--stage-panel");
+        arena?.style.removeProperty("--stage-trim");
       }
     }
     effects.stageMaterials = this.harmony;
+    setSceneMaterial(ctx,this.harmony);
+    setSceneMaterial(this.foreground,this.harmony);
+    // Restrained sprite-only ambient grading; never tint HUD or attack telegraphs.
+    const ambientRGB = painted ? [1,3,5].map(i => parseInt(harmony.light.slice(i,i+2),16)/255) : null;
+    const ambientTint = ambientRGB?.map(v => .91 + .09*v);
+    const ambientFilter = ambientRGB ? `sepia(${ambientRGB[0]>ambientRGB[2] ? .10 : .04}) saturate(.96) brightness(.98)` : null;
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
-    if (painted && replacement === harmonyImage) {
+    const legacyGrade = painted && !replacement ? legacyBackdropGrade(game.map) : null;
+    if (!legacyGrade && this.legacyHarmonyImage && this.legacyHarmonyLayer) {
+      this.legacyHarmonyLayer.width=1; this.legacyHarmonyLayer.height=1;
+      this.legacyHarmonyImage=null; this.legacyHarmonyGrade=null;
+    }
+    if (legacyGrade && back?.complete && back.naturalWidth) {
+      const layer = this.legacyHarmonyLayer ??= document.createElement("canvas");
+      if(layer.width!==w || layer.height!==h || this.legacyHarmonyImage!==back || this.legacyHarmonyGrade!==legacyGrade){
+        layer.width=w; layer.height=h;
+        const paint=layer.getContext("2d");
+        const cover=Math.max(w/back.naturalWidth,h/back.naturalHeight);
+        paint.save();
+        if("filter" in paint) paint.filter=legacyGrade;
+        paint.drawImage(back,(w-back.naturalWidth*cover)/2,(h-back.naturalHeight*cover)/2,back.naturalWidth*cover,back.naturalHeight*cover);
+        paint.restore();
+        this.legacyHarmonyImage=back; this.legacyHarmonyGrade=legacyGrade;
+      }
+      ctx.save();ctx.resetTransform();ctx.drawImage(layer,0,0);ctx.restore();
+      this.staticBackgroundImage=null;
+    } else if (painted && replacement === harmonyImage) {
       const backdropCamera = reduceStage ? 480 : this.x;
       const layer=this.staticBackground;
       if (layer) {
@@ -402,9 +457,18 @@ export class CameraController {
     }
     if (painted) this.stageLight.skillLight(ctx, effects);
     effects.drawFloor(ctx);
-    for(const p of game.projectiles)if(awaitingR03Blade(p))effects.projectile(ctx,p);
+    if(painted)this.stageLight.skillGrounding(ctx,game,effects,harmony);
+    const behindProjectiles=new Set();
+    for(const p of game.projectiles){
+      if(awaitingR03Blade(p)||projectileBehindActor(p,game.players)){
+        behindProjectiles.add(p);
+        ctx.save();ctx.globalAlpha*=painted?sceneDepthOpacity(p.y):1;
+        effects.projectile(ctx,p);ctx.restore();
+      }
+    }
     for (const f of game.players)drawPilotTelegraph(ctx,f,effects.reducedMotion || effects.quality<=1,"behind");
     drawChapter2Telegraphs(ctx, game, game.tick, {steady:reduceStage, cues:chapterEncounter});
+    drawFabFloor(ctx,game);
 
     const order = this._renderOrder;
     const commands = this._commands;
@@ -457,9 +521,11 @@ export class CameraController {
           if(f.decoy){
             if (painted) this.stageLight.paintedContact(ctx,f.x,f.y,0,.65,harmony,false);
             else this.stageLight.contact(ctx,f.x,f.y,0);
-            drawPlantDecoy(ctx,f,game.tick);
+            if(emitR05Decoy(ctx,f,game.tick,scale,matrix,commands)){
+              details.push({prop:f});
+            }else drawPlantDecoy(ctx,f,game.tick);
           }
-          else this.stageLight.prop(ctx,f);
+          else this.stageLight.prop(ctx,f,painted ? harmony : null);
         }
         continue;
       }
@@ -527,6 +593,19 @@ export class CameraController {
         commands.length=beforeLen;
         reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
+      }
+      // Both chapters use the same alpha-safe painted enemy source, independent of quality.
+      if(f.enemyArt)for(let j=beforeLen;j<commands.length;j++)commands[j].image=sceneArt(ctx,commands[j].image,"enemy");
+      if (ambientTint && effects.quality > 1) {
+        const local = !effects.reducedMotion && f.hp>0
+          ? sampleActorLight(effects.pools.shockwaves.active,ix,iy,iz) : null;
+        const tint = local ? ambientTint.map((v,i)=>Math.min(1.12,v+local.rgb[i]*local.strength)) : ambientTint;
+        const filter = local ? ambientFilter + ` brightness(${(1+local.strength*.6).toFixed(3)})` : ambientFilter;
+        for (let j=beforeLen;j<commands.length;j++) {
+          const command=commands[j];
+          command.tint=command.tint ? command.tint.map((v,i)=>v*tint[i]) : tint;
+          command.ambientFilter=filter;
+        }
       }
       // Apply characterHeight viewport normalizer around screen foot anchor
       if (Math.abs(charScale - 1) > 0.001 && commands.length > beforeLen) {
@@ -603,6 +682,9 @@ export class CameraController {
           ctx.filter = "brightness(1.26)";
           flashBudget--;
         }
+        else if (effects.quality > 1 && !c.transient && game.mode !== "versus" && c.ambientFilter && "filter" in ctx) {
+          ctx.filter = c.ambientFilter;
+        }
         // Affine transform mapping (0,0)->(q0,q1), (sw,0)->(q2,q3), (0,sh)->(q4,q5)
         ctx.setTransform(
           (q[2] - q[0]) / Math.max(1, sr.w),
@@ -634,6 +716,7 @@ export class CameraController {
     ctx.setTransform(matrix);
 
     for (let i = 0; i < details.length; i++) {
+      if(details[i].prop){const p=details[i].prop;ctx.fillStyle="#152615";ctx.fillRect(p.x-15,p.y-9,30,4);ctx.fillStyle="#a8df77";ctx.fillRect(p.x-15,p.y-9,30*Math.max(0,Math.min(1,p.hp/p.maxHp)),4);continue;}
       const {f, x, y, z, clipInfo, bindJoints, castAnchor, drewSprite} = details[i];
 
       // Zero-latency silhouette fallback if neither atlas nor PNG fallback has decoded yet on frame 0
@@ -663,6 +746,11 @@ export class CameraController {
         ctx.restore();
       }
 
+      if(ultimateProtection(f,null,null,game)){
+        ctx.save();ctx.strokeStyle=harmony?.light??"#eac889";ctx.globalAlpha=.62;ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.ellipse(x,y-z+2,37*charScale,9*charScale,0,0,Math.PI*2);ctx.stroke();
+        ctx.font="700 10px system-ui";ctx.textAlign="center";ctx.fillStyle=harmony?.light??"#eac889";ctx.fillText("霸體",x,y-z-175*charScale);ctx.restore();
+      }
       // R07 Min psychic tome glyph barrier on Guard (explicitly NO physical shield or round bubble!)
       if (f.id === "min" && (f.state === "GuardStart" || f.state === "GuardLoop" || f.state === "GuardHit")) {
         ctx.save();
@@ -736,20 +824,10 @@ export class CameraController {
         ctx.textAlign = "start";
       }
 
-      // Floating HP bar for Solo Campaign enemies
+      // Compact enemy plates track real health and use stable identities.
       if (game.mode === "solo" && f.slot > 0 && f.hp > 0) {
-        const bw = 64;
-        const bx = x - bw * 0.5;
         const by = y - z - (f.enemyArt ? Math.max(45, 148 * f.visualScale * charScale + 11) : 166 * charScale + 12);
-        ctx.fillStyle = "#081422cc";
-        ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
-        ctx.fillStyle = "#4be3d4";
-        ctx.fillRect(bx, by, (bw * f.hp) / f.maxHp, 5);
-        ctx.font = "700 11px system-ui, sans-serif";
-        ctx.fillStyle = "#eef7ff";
-        ctx.textAlign = "center";
-        ctx.fillText(f.displayName ?? profiles[f.id].name, x, by - 4);
-        ctx.textAlign = "start";
+        drawEnemyHUD(ctx,f,x,by,delta,this.damageBars,"enemy:"+f.slot+":"+f.id);
       }
 
       if (debug) {
@@ -773,11 +851,12 @@ export class CameraController {
 
     for (let i = 0; i < game.projectiles.length; i++) {
       const p = game.projectiles[i];
-      if(!awaitingR03Blade(p))effects.projectile(ctx,p);
+      if(!behindProjectiles.has(p)){ctx.save();ctx.globalAlpha*=painted?sceneDepthOpacity(p.y):1;effects.projectile(ctx,p);ctx.restore();}
       if (debug?.projectile) drawDebugVolume(ctx, projectileHitbox(p), "#e597ff");
     }
 
     effects.draw(ctx,delta,game.players);
+    drawFabMeetingWorld(ctx,game);
     ctx.restore();
 
     if (!decorated && !painted) drawChapter2StageForeground(ctx, game.map, w, h, ambientTick, this.quality, game);
@@ -792,6 +871,7 @@ export class CameraController {
     ctx.save();
     ctx.scale(w / 960, w / 960);
     this._drawHud(ctx, game, delta, reduceStage);
+    drawFabHud(ctx,game);
     if (debug) {
       this._drawDebugOverlay(ctx, game, details[0]?.clipInfo, effects, accelerated);
     }
@@ -801,6 +881,7 @@ export class CameraController {
   _drawHud(ctx, game, delta, reduceStage) {
     const [a] = game.players;
     const time = (game.tick / 60) | 0;
+    this.hudUnit=game.mode==="versus"?1:60;
 
     if (game.mode === "solo") {
       const aliveEnemies = game.players.slice(1).filter(e => e.hp > 0);
@@ -819,7 +900,7 @@ export class CameraController {
         ctx.fillStyle = this.harmony ? "#f5ecda" : "#c8f2ff";
         ctx.textAlign = "center";
         ctx.font = "800 12px system-ui";
-        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, waveY + 17);
+        ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, waveY + 17, 236);
         ctx.textAlign = "start";
       }
 
@@ -827,27 +908,7 @@ export class CameraController {
       if (game.chapter === 2 && game.isBossStage && leadEnemy) {
         const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
         const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
-        const bx = 180, by = 74, bw = 600, bh = 48;
-        ctx.fillStyle = this.harmony?.panel ?? "rgba(12, 8, 24, 0.88)";
-        ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = game.bossPhase === 3 ? "#ff5c93" : game.bossPhase === 2 ? "#66f2ff" : "#e6c367";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx, by, bw, bh);
-        ctx.fillStyle = "#fff4d1";
-        ctx.font = "800 13px system-ui";
-        ctx.fillText(`★ ${CH2_BOSS_ZEPHYR_X.name}`, bx + 12, by + 17);
-        ctx.fillStyle = game.bossPhase === 3 ? "#ff8cb8" : game.bossPhase === 2 ? "#7ef4ff" : "#ffd980";
-        ctx.font = "700 12px system-ui";
-        ctx.textAlign = "right";
-        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17);
-        ctx.textAlign = "start";
-        const pct = (leadEnemy.hp / Math.max(1, leadEnemy.maxHp)) * 100;
-        const barColor = game.bossPhase === 3 ? "#ff4d7d" : game.bossPhase === 2 ? "#47e3ff" : "#f5ba42";
-        drawBevelBar(ctx, bx + 12, by + 25, pct, barColor, bw - 30, 14);
-        // 70% and 30% Phase threshold ticks
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 23, 2, 18);
-        ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 23, 2, 18);
+        drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,pInfo.nameZh);
 
         if (this.stagePresentation && game.bossIntroTicks===0) this.encounter.banner(ctx,game,reduceStage);
         if (this.stagePresentation && game.bossIntroTicks > 0) {
@@ -861,10 +922,10 @@ export class CameraController {
           ctx.textAlign = "center";
           ctx.fillStyle = "#ffe28a";
           ctx.font = "900 26px system-ui";
-          ctx.fillText("⚠ 天晶風皇 Zephyr-X 降臨", 480, 188);
+          ctx.fillText(CH2_BOSS_ZEPHYR_X.name + " 親自督線", 480, 188);
           ctx.fillStyle = "#bceeff";
           ctx.font = "700 14px system-ui";
-          ctx.fillText("Sovereign of the Crystal Storm · 按空白鍵或點擊「跳過演出」立即開戰", 480, 218);
+          ctx.fillText("末班生產會議 · 按空白鍵或點擊「跳過演出」立即開戰", 480, 218);
           ctx.textAlign = "start";
         }
       } else {
@@ -877,7 +938,9 @@ export class CameraController {
           ctx.fillStyle = "#d9edff";
           ctx.fillText(game.players.slice(2).map(p => `${p.displayName} ${p.hp > 0 ? Math.ceil(p.hp) + " HP" : "已擊退"}`).join("　·　"), 659, 98);
         }
-        if (leadEnemy) {
+        if(game.isBossStage && leadEnemy){
+          drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,game.hyAlliesCalled?"增援階段":"首領戰");
+        } else if (leadEnemy) {
           const cardTitle = game.isBossStage
             ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`
             : `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`;
@@ -952,50 +1015,11 @@ export class CameraController {
   }
 
   _drawFighterCard(ctx, f, x, wide, delta, label, compact = false, local = f.slot === 0) {
-    ctx.fillStyle = this.harmony?.panel ?? "#071321dc";
-    ctx.fillRect(x - 4, 9, wide + 49, 59);
-    ctx.fillStyle = f.slot === 0 ? (this.harmony?.trim ?? "#73d5fd") : f.team === 0 ? "#8ce9c1" : "#ff9b73";
-    ctx.fillRect(x - 4, 9, 2.5, 59);
     const portrait = f.enemyArt || (f.id==="hy" && this.harmony41)
       ? this.fighterAnimation(f,true).enemyImage ?? (this.portraits[f.id] ??= sprite(f.id + "_portrait.png"))
       : (profiles[f.id] && !profiles[f.id].encounterOnly
         ? (this.portraits[f.id] ??= sprite(f.id + "_portrait.png")) : null);
-    const crop = !f.enemyArt && portraitCrop(f.id);
-    const size = compact ? 44 : 53;
-    if (portrait?.complete && portrait.naturalWidth) {
-      if (crop) {
-        const [sx,sy,side] = crop, top = (77-size)/2;
-        const tone = profiles[f.id].color;
-        const light = ctx.createLinearGradient(x,top,x+size,top+size);
-        light.addColorStop(0,tone+"77");
-        light.addColorStop(1,"#101b2c");
-        ctx.fillStyle = light;
-        ctx.fillRect(x,top,size,size);
-        ctx.drawImage(edgeCleanPortrait(portrait),sx,sy,side,side,x,top,size,size);
-        ctx.fillStyle=tone;
-        ctx.fillRect(x,top+size-1,size,1);
-      } else {
-        const scale=Math.min(35/portrait.naturalWidth,51/portrait.naturalHeight);
-        const w=portrait.naturalWidth*scale, h=portrait.naturalHeight*scale;
-        ctx.drawImage(portrait,x+(35-w)/2,38-h/2,w,h);
-      }
-    }
-    const offset = crop ? size+6 : 38;
-    const pos = x + offset;
-    wide -= offset-38;
-    ctx.fillStyle = "#eaf3ff";
-    ctx.font = compact ? "bold 14px system-ui" : "bold 17px system-ui";
-    ctx.fillText(label, pos, 26, wide+4);
-
-    const hp = (100 * f.hp) / Math.max(1, f.maxHp);
-    const prevHp = this.damageBars.get(f) ?? hp;
-    const trail = Math.max(hp, prevHp - delta * 42);
-    this.damageBars.set(f, trail);
-    drawBevelBar(ctx, pos, 34, trail, "#ffb55d", wide);
-    drawBevelBar(ctx, pos, 34, hp, hp < 28 ? "#ff706d" : profiles[f.id].color, wide);
-    ctx.fillStyle = "#dbeeff";
-    ctx.font = compact ? "bold 10px monospace" : "bold 12px monospace";
-    ctx.fillText(local ? `HP ${Math.ceil(f.hp)}  ·  技能能量 ${Math.floor(f.energy)}` : `HP ${Math.ceil(f.hp)}`, pos, 59, wide+4);
+    drawPlayerHUD(ctx,f,profiles[f.id],portrait,x,wide,delta,label,compact,local,x>480,this.hudTick??0,this.hudUnit??60,this.damageBars,"card:"+f.slot+":"+f.id);
   }
 
   _drawDebugOverlay(ctx, game, p1Clip, effects, accelerated) {

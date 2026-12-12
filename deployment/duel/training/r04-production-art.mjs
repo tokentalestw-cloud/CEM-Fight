@@ -1,4 +1,5 @@
 import {authoredMotion} from "./visual-motion41.mjs";
+import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -20,7 +21,7 @@ function ready(){
 export function preloadR04Art(){ready();}
 export function usesR04Art(){return ready();}
 function sprite(ctx,key,x,y,w,h,pivot=.5){
-  ctx.drawImage(atlas,...frames[key],x-w*.5,y-h*pivot,w,h);
+  drawSceneArt(ctx,atlas,"effect",...frames[key],x-w*.5,y-h*pivot,w,h);
 }
 function rise(ctx,key,x,y,w,h,amount){
   ctx.save();

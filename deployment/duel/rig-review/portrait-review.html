@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CEM FIGHT｜研究員肖像對照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1800px;font:16px system-ui;background:#09111c;color:#eef5ff;padding:clamp(12px,3vw,48px) max(12px,env(safe-area-inset-right)) 32px max(12px,env(safe-area-inset-left))}
+header,section{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #273a4a;padding-bottom:16px}
+a{color:#8fdfef;text-underline-offset:.3em}
+small{color:#ffc281;font-weight:800;letter-spacing:.12em}
+h1{font-size:clamp(22px,3vw,32px);margin:0}
+h2{font-size:18px;margin:30px 0 10px}
+figure{flex:1 1 320px;margin:0;min-width:0}
+img{display:block;width:100%;border:1px solid #345069;border-radius:6px}
+figcaption{margin-bottom:6px;color:#abc0d3;font-size:14px}
+</style>
+<header><small>CEM / LAB</small><h1>研究員肖像與實戰對照</h1>
+<a href="/?visualHarmony=41">進入遊戲</a><a href="visual-check.html?clip=harmony-41-stage-tour">十二關影片</a></header>
+<p>844 × 390 橫向畫面。點圖可查看原尺寸。戰鬥截圖取自兩次獨立開局，敵人位置會隨時間變化。</p>
+<main></main>
+<script>
+for (const [key,label] of Object.entries({solo:"單人闖關",combat:"實戰血條與接地光影",alpha:"自由對戰",characters:"角色介紹",duel:"連線大廳"})) {
+  const heading=document.createElement("h2"),row=document.createElement("section");
+  heading.textContent=label;
+  for(const [version,title] of [["before","5.1 原版"],["after","美術預覽"]]){
+    const file="evidence/harmony-41/"+key+"-"+version+".png";
+    const figure=document.createElement("figure");
+    figure.innerHTML='<figcaption>'+title+'</figcaption><a href="'+file+'"><img width="844" alt="'+label+title+'" src="'+file+'"></a>';
+    row.append(figure);
+  }
+  document.querySelector("main").append(heading,row);
+}
+</script>
+</html>

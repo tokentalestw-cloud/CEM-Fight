@@ -117,7 +117,7 @@
   },
   "xiang-awaken": {
     "hp": [
-      435,
+      443,
       165,
       168,
       150
@@ -129,7 +129,7 @@
       "ch2_noodle_yokai"
     ],
     "activeTick": 66,
-    "events": 44
+    "events": 40
   },
   "qi-skill1": {
     "hp": [

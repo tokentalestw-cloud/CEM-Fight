@@ -1,4 +1,5 @@
 import {authoredMotion} from "./visual-motion41.mjs";
+import {drawSceneArt,sceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -26,7 +27,7 @@ export function preloadR05Art(){
 }
 
 function sprite(ctx,key,x,y,width,height,pivotY=.5){
-  ctx.drawImage(atlas,...frames[key],x-width*.5,y-height*pivotY,width,height);
+  drawSceneArt(ctx,atlas,"plant",...frames[key],x-width*.5,y-height*pivotY,width,height);
 }
 
 function growFromGround(ctx,key,x,y,w,h,growth){
@@ -34,7 +35,7 @@ function growFromGround(ctx,key,x,y,w,h,growth){
     // Clip at ground using the atlas source rectangle, with no Canvas path.
     if(growth<=0)return;
     const [sx,sy,sw,sh]=frames[key];
-    ctx.drawImage(atlas,sx,sy,sw,sh*growth,x-w*.5,y-h*growth,w,h*growth);
+    drawSceneArt(ctx,atlas,"plant",sx,sy,sw,sh*growth,x-w*.5,y-h*growth,w,h*growth);
     return;
   }
   ctx.save();
@@ -54,6 +55,24 @@ export function r05Decoy(ctx,remaining){
   growFromGround(ctx,"decoy",0,0,81,139,growth);
   ctx.restore();
   return true;
+}
+
+// A plant is a world object: put the body in the same sorted sprite batch as fighters.
+export function emitR05Decoy(ctx,p,tick,scale,matrix,out){
+ if(!ready())return false;
+ const remaining=(p.until??tick+270)-tick;
+ const growth=ease((270-remaining)/19),opacity=ease(remaining/13);
+ ctx.save();ctx.globalAlpha*=opacity;
+ sprite(ctx,"rupture",p.x,p.y+4,89,48,.9);
+ ctx.restore();
+ if(growth>0){
+   const [sx,sy,sw,sh]=frames.decoy;
+   const x0=(p.x-40.5)*scale+matrix.e,x1=(p.x+40.5)*scale+matrix.e;
+   const y1=p.y*scale+matrix.f,y0=y1-139*growth*scale;
+   out.push({image:sceneArt(ctx,atlas,"plant"),srcRect:{x:sx,y:sy,w:sw,h:sh*growth},
+     quad:[x0,y0,x1,y0,x0,y1,x1,y1],opacity,flash:0,tint:[1,1,1]});
+ }
+ return true;
 }
 
 export function r05Field(ctx,p,quiet){

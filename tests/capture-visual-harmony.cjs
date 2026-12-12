@@ -18,7 +18,8 @@ async function mobilePilot(browser) {
       const errors=[];
       page.on("pageerror",error=>errors.push(error.message));
       await page.goto(base+`/solo/?chapter=${chapter}&stage=${stage}&betaDebug=1&visualHarmony=${polish?41:1}&renderer=canvas2d`);
-      await page.selectOption("#fighter","xiang");
+      await page.tap('[data-fighter="xiang"]');
+      await page.tap("#campaign-confirm");
       await page.tap("#create");
       await page.waitForFunction(()=>window.__cemEngine3?.camera.harmony && document.querySelector(".visual-harmony #touch"));
       if (polish) {

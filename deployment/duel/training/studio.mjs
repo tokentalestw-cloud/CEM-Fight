@@ -389,7 +389,7 @@ function render(now) {
   }else alpha=clock.advance(now,step);
 
   const f = game.players[0];
-  updateTouchSkills(profiles[f.id], f.cooldown, f.energy, 60);
+  updateTouchSkills(profiles[f.id], f.cooldown, f.energy, 60,f,game.tick);
 
   const debug = $("debug").checked;
   const options = debug ? {

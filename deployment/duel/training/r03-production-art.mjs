@@ -1,4 +1,5 @@
 import {authoredMotion} from "./visual-motion41.mjs";
+import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -19,7 +20,7 @@ export function usesR03Art(){
   return Boolean(atlas?.complete && atlas.naturalWidth===1024);
 }
 function sprite(ctx,key,x,y,w,h,pivotX=.5,pivotY=.5){
-  ctx.drawImage(atlas,...frames[key],x-w*pivotX,y-h*pivotY,w,h);
+  drawSceneArt(ctx,atlas,"effect",...frames[key],x-w*pivotX,y-h*pivotY,w,h);
 }
 export function awaitingR03Blade(p){
   return p.delay>0 && (p.kind==="skyblade" || p.kind==="skyblade_final") && usesR03Art();

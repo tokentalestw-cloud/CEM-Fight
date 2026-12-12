@@ -23,6 +23,23 @@ const STYLE_POSTURE = {
   hy:    {lean: 1.5,  bobAmp: 1.4, breathRate: 0.08, strideAmp: 20, runLean: 13}
 };
 
+export function enemyPose(f,state,tick,striking=false){
+ if(striking||state==="Knockdown"||state==="Defeat")return {width:1,height:1,lean:0};
+ if(/^Hit|^GuardHit|^AirHit/.test(state))return {width:1.025,height:.97,lean:-8};
+ if(f.move){
+   const start=Math.max(1,f.move.start??1),end=Math.max(start+1,f.move.activeEnd??start+1);
+   if(f.age<start){const t=Math.max(0,Math.min(1,f.age/start));return {width:1+.035*t,height:1-.05*t,lean:-8*t};}
+   if(f.age<end)return {width:.98,height:1.03,lean:10};
+   const t=Math.max(0,Math.min(1,(f.age-end)/Math.max(1,(f.move.end??end+12)-end)));
+   return {width:1,height:1+.025*(1-t),lean:7*(1-t)};
+ }
+ if(state==="Walk"||state==="RunLoop"){
+   const wave=Math.sin((f.walkPhase??0)*1.4);
+   return {width:1-.015*Math.abs(wave),height:1+.025*Math.abs(wave),lean:state==="RunLoop"?8:4};
+ }
+ return {width:1,height:1+.012*Math.sin(tick*.085+(f.slot??0)*.8),lean:0};
+}
+
 function makeImage(src) {
   if (typeof Image === "undefined") {
     return {src, complete: true, naturalWidth: 1024, naturalHeight: 1024, decode: () => Promise.resolve()};
@@ -88,6 +105,7 @@ export class AnimationController {
     this.descriptor = animationManifest[id] ?? animationManifest.xiang;
     this.atlasImage = makeImage("/duel/art/" + this.atlas.image);
     this.idle = this.atlasImage; // Backward-compat handle for readiness check
+    this.redrawFacingLeft=Boolean(enemyArtUrl?.includes("/redraw-"));
     this.enemyImage = enemyArtUrl ? makeImage("/duel/art/" + enemyArtUrl) : null;
     this.enemyStrike = enemyArtUrl && id === "strange_person" ? makeImage("/duel/art/enemy-strange-punch.webp") : null;
     this.fallbackIdle = enemyArtUrl ? null : makeImage("/duel/art/" + id + "_idle.png");
@@ -323,16 +341,23 @@ export class AnimationController {
         f.moveKey === "Attack1" && f.move && f.age >= f.move.start && f.age < f.move.activeEnd + 4;
       const art = authored ? poseImage : striking ? this.enemyStrike : this.enemyImage;
       const worldW = (art.naturalWidth / Math.max(1, art.naturalHeight)) * worldH;
-      const left = x - f.face * worldW * (authored ? pose.pivot : striking ? 0.42 : 0.48);
-      const right = left + f.face * worldW;
+      const artFace=this.redrawFacingLeft&&!authored?-f.face:f.face;
+      const left = x - artFace * worldW * (authored ? pose.pivot : striking ? 0.42 : 0.48);
+      const right = left + artFace * worldW;
       const top = y - z - stepBob - worldH;
       const bottom = y - z - stepBob;
-      const sx0 = left * scale + matrix.e, sx1 = right * scale + matrix.e;
-      const sy0 = top * scale + matrix.f, sy1 = bottom * scale + matrix.f;
+      // Give single-image enemies readable anticipation, recovery and impact poses,
+      // using the same foot-anchored quad path in both chapters. Authored strike art wins.
+      const motion=enemyPose(f,state,tick,striking || authored);
+      const sx0 = (left+(worldW*(1-motion.width)*.5)*artFace) * scale + matrix.e;
+      const sx1 = sx0+artFace*worldW*motion.width*scale;
+      const sy1 = bottom * scale + matrix.f;
+      const sy0 = sy1-worldH*motion.height*scale;
+      const lean=f.face*motion.lean*stature*scale;
       outCommands.push({
         image: art,
         srcRect: null,
-        quad: [sx0, sy0, sx1, sy0, sx0, sy1, sx1, sy1],
+        quad: [sx0+lean, sy0, sx1+lean, sy0, sx0, sy1, sx1, sy1],
         opacity,
         flash,
         tint

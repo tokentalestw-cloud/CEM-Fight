@@ -1,3 +1,4 @@
+import {drawSceneArt} from "./scene-art.mjs";
 import {r01Cue,r01Shot} from "./r01-production-art.mjs";
 import {r03Blade,r03Cue} from "./r03-production-art.mjs";
 import {r04Cue} from "./r04-production-art.mjs";
@@ -19,7 +20,7 @@ if (atlas) {
 
 export function pilotSprite(ctx, name, x, y, width, height, anchorX=.5, anchorY=.5) {
   if (!atlas?.naturalWidth) return false;
-  ctx.drawImage(atlas,...atlasFrames[name],x-width*anchorX,y-height*anchorY,width,height);
+  drawSceneArt(ctx,atlas,["decoy","vine"].includes(name)?"plant":"effect",...atlasFrames[name],x-width*anchorX,y-height*anchorY,width,height);
   return true;
 }
 
@@ -33,7 +34,7 @@ function drawDragon(ctx,age,quiet) {
     ctx.save();
     ctx.transform(1,(yb-ya)/(width*(b-a)),0,1,left+width*a,top+ya);
     const overlap=i===strips-1?0:.6;
-    ctx.drawImage(atlas,sx+sw*a,sy,sw*(b-a)+overlap,sh,0,0,width*(b-a)+overlap,height);
+    drawSceneArt(ctx,atlas,"effect",sx+sw*a,sy,sw*(b-a)+overlap,sh,0,0,width*(b-a)+overlap,height);
     ctx.restore();
   }
   // Paint the jaw on top of the face only in the open-mouth area.
@@ -43,7 +44,7 @@ function drawDragon(ctx,age,quiet) {
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(opening);
-    ctx.drawImage(atlas,sx+sw*.87,sy+sh*.455,sw*.105,sh*.092,0,0,width*.105,height*.092);
+    drawSceneArt(ctx,atlas,"effect",sx+sw*.87,sy+sh*.455,sw*.105,sh*.092,0,0,width*.105,height*.092);
     ctx.restore();
     ctx.fillStyle="#fff4a0";
     ctx.globalAlpha*=.38+.48*Math.sin(age*.42)**2;

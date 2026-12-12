@@ -1,4 +1,5 @@
 import {authoredMotion,motion41Ready} from "./visual-motion41.mjs";
+import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -19,7 +20,7 @@ export function usesR06Art(){
   return Boolean(atlas?.complete && atlas.naturalWidth===1024);
 }
 function sprite(ctx,key,x,y,w,h,px=.5,py=.5){
-  ctx.drawImage(atlas,...frames[key],x-w*px,y-h*py,w,h);
+  drawSceneArt(ctx,atlas,"effect",...frames[key],x-w*px,y-h*py,w,h);
 }
 
 export function r06Blade(ctx,p,quiet){

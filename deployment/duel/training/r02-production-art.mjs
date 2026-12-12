@@ -1,3 +1,4 @@
+import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
 const frames={
@@ -18,7 +19,7 @@ export function usesR02Art(){
   return Boolean(atlas?.complete && atlas.naturalWidth===1024);
 }
 function sprite(ctx,key,x,y,w,h,feet=false){
-  ctx.drawImage(atlas,...frames[key],x-w*.5,y-h*(feet?1:.5),w,h);
+  drawSceneArt(ctx,atlas,"effect",...frames[key],x-w*.5,y-h*(feet?1:.5),w,h);
 }
 
 export function r02Charge(ctx,f,x,y,z,anchor,quiet){

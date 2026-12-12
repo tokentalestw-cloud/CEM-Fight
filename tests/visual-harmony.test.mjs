@@ -58,3 +58,24 @@ test("bamboo poses use the active window and keep presentation separate from poi
   assert.ok(authoredEnemyPose(path,"Knockdown",0,null).height<.5);
   assert.ok(authoredEnemyPose(path,"GetUp",0,null).image.endsWith("-rise.webp"));
 });
+import { sampleActorLight } from "../deployment/duel/training/stage-light.mjs";
+
+test("actor skill lighting is bounded, local and expires", () => {
+  const wave={x:100,y:100,z:0,r1:80,color:"#ff8800",age:0,life:20};
+  assert.deepEqual(sampleActorLight([],100,100),null);
+  const near=sampleActorLight([wave],100,100);
+  assert.equal(near.strength,.18);
+  assert.deepEqual(near.rgb,[1,136/255,0]);
+  assert.equal(sampleActorLight([wave],500,100),null);
+  assert.equal(sampleActorLight([{...wave,age:20}],100,100),null);
+  assert.ok(sampleActorLight([{...wave,age:10}],100,100).strength<near.strength);
+  assert.equal(sampleActorLight([wave,...Array(8).fill({...wave,x:500})],100,100),null);
+});
+
+import { legacyBackdropGrade } from "../deployment/duel/training/visual-harmony.mjs";
+test("legacy backdrop grading is restricted to four campus stages",()=>{
+  for(const stage of ["lawn","cafeteria","materials","delta"]) assert.match(legacyBackdropGrade(stage),/^saturate\(/);
+  for(const stage of ["library","plum","ch2_stage01","ch2_stage06","unknown"]) assert.equal(legacyBackdropGrade(stage),null);
+});
+
+test("legacy grade rejects inherited keys",()=>{for(const key of ["constructor","toString","__proto__"])assert.equal(legacyBackdropGrade(key),null);});

@@ -17,6 +17,17 @@ const base=process.env.CEM_TEST_URL || "http://localhost:3000";
       const ids=await page.locator("#fighter option").evaluateAll(all=>all.map(o=>o.value));
       assert.equal(ids.length,9);
       for(const id of ids){
+        await page.locator('#campaign-fighters [data-fighter="'+id+'"]').tap();
+        assert.equal(await page.inputValue("#fighter"),id);
+      }
+      await page.waitForFunction(()=>document.querySelectorAll("#campaign-fighters canvas").length===9);
+      assert.ok(await page.evaluate(()=>[...document.querySelectorAll("#campaign-fighters canvas")].every(image=>{
+        const frame=image.parentElement;
+        return getComputedStyle(image).position==="absolute" && getComputedStyle(frame).overflow==="hidden" &&
+          image.clientWidth>frame.clientWidth && frame.clientHeight>0 && frame.getBoundingClientRect().bottom<=innerHeight;
+      })));
+      await page.goto(base+"/duel/");
+      for(const id of ids){
         await page.selectOption("#fighter",id);
         await page.waitForSelector(".lobby-identity canvas");
         assert.ok((await page.locator(".lobby-identity img").getAttribute("src")).endsWith("/"+id+"_portrait.png"));
@@ -39,6 +50,20 @@ const base=process.env.CEM_TEST_URL || "http://localhost:3000";
       })),String(width));
       console.log("PASS",width,height,"9 researcher previews, lobby and visible confirmation");
     }
+    await page.addInitScript(()=>{
+      const draw=CanvasRenderingContext2D.prototype.drawImage;
+      window.faceSamples=[];
+      CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
+        if(args.length===8 && args[6]===46 && args[7]===46 && window.faceSamples.length<16)window.faceSamples.push(args);
+        return draw.call(this,img,...args);
+      };
+    });
+    await page.goto(base+"/solo/?visualHarmony=41");
+    await page.tap('[data-fighter="xiang"]');
+    await page.tap("#campaign-confirm");
+    await page.tap("#create");
+    await page.waitForFunction(()=>window.faceSamples.some(([x,y,w,h])=>x===29 && y===0 && w===158 && h===158));
+    console.log("PASS R03 live campaign HUD source and destination rectangles");
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -47,6 +47,7 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
 
   // Chapter 2 Shared Data-Driven AI Archetypes (8 regular + 3-phase Boss Zephyr-X)
   if (style === "ch2_boss_zephyr_x") {
+    if(f.fabBusy)return {x:0,y:0,held:{},pressed:emptyPressed};
     const phase = f.bossPhase ?? 1;
     const inLane = absY < 56;
     const cadence = phase === 3 ? 20 : phase === 2 ? 24 : 28;
@@ -54,13 +55,7 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
     let action = null;
 
     if (due && attackReady) {
-      if (phase === 3 && f.cooldown.awaken === 0 && (tick % 9 === 0 || absX < 360)) {
-        action = "awaken"; // Storm Cataclysm with mandatory Safe Zone!
-      } else if (phase >= 2 && inLane && absX > 110 && absX < 420 && f.cooldown.skill2 === 0 && tick % 3 === 0) {
-        action = "skill2"; // Telegraphed Tracking Laser / Multi-Laser
-      } else if (phase >= 2 && inLane && absX > 85 && absX < 410 && f.cooldown.skill1 === 0) {
-        action = "skill1"; // Wafer Blades
-      } else if (phase >= 2 && absX > 260 && tick % 5 === 0) {
+      if (phase >= 2 && absX > 260 && tick % 5 === 0) {
         // Phase 2/3 Blink teleport reposition (with safe offset, never on top of player)
         f.x = Math.max(120, Math.min(840, target.x + (target.x > 480 ? -165 : 165)));
         f.y = Math.max(305, Math.min(445, target.y));
