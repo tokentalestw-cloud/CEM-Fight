@@ -1044,7 +1044,7 @@ export class GameLoop {
 
     if (mode === "solo") {
       this.heroId = id;
-      this.soloStageIndex = this.chapter === 2 ? clamp(config.stageIndex ?? 0, 0, CH2_STAGES.length - 1) : 0;
+      this.soloStageIndex = clamp(config.stageIndex ?? 0, 0, (this.chapter === 2 ? CH2_STAGES : soloWaveRoster).length - 1);
       this.soloTransitionTicks = 0;
       this.players = [createFighter(id, 210, 1, 0, 0, 376)];
       this.props = [];
@@ -1635,6 +1635,7 @@ export class GameLoop {
           kind: "reaction",
           source: event.source.id,
           sourceSlot: event.source.slot,
+          targetSlot: t.slot,
           x: t.x,
           y: t.y,
           z: t.z + 92,
