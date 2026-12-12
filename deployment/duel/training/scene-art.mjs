@@ -22,7 +22,13 @@ export function cleanArtPixels(data,w,h,{plant=false,materials=null,enemy=false}
    const hi=Math.max(r,g,b),lo=Math.min(r,g,b);
    if(lo>=(plant?184:209)&&hi-lo<(plant?62:32)){
      let edge=false,best=-1,bestDist=Infinity;
-     for(let dy=-maxRadius;dy<=maxRadius;dy++)for(let dx=-maxRadius;dx<=maxRadius;dx++){
+     // Check the local silhouette first; do not scan white interior highlights.
+     for(let dy=-2;dy<=2&&!edge;dy++)for(let dx=-2;dx<=2;dx++){
+       if(dx*dx+dy*dy>4)continue;
+       const xx=x+dx,yy=y+dy;
+       if(xx<0||xx>=w||yy<0||yy>=h||source[(yy*w+xx)*4+3]<45){edge=true;break;}
+     }
+     if(edge)for(let dy=-maxRadius;dy<=maxRadius;dy++)for(let dx=-maxRadius;dx<=maxRadius;dx++){
        const dist=dx*dx+dy*dy;if(!dist||dist>maxRadius*maxRadius)continue;
        const xx=x+dx,yy=y+dy;
        if(xx<0||xx>=w||yy<0||yy>=h){if(dist<=4)edge=true;continue;}
