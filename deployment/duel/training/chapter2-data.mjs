@@ -610,7 +610,7 @@ export const CH2_BOSS_ZEPHYR_X = {
       recoveryTicks: 54,
       cadence: 24,
       shieldDuration: 180,
-      attacks: ["wafer", "mo", "blink_strike"]
+      attacks: ["wafer", "mo", "blink_strike", "stand"]
     },
     {
       phase: 3,
@@ -620,7 +620,7 @@ export const CH2_BOSS_ZEPHYR_X = {
       hpThreshold: 0.3,
       recoveryTicks: 46,
       cadence: 20,
-      attacks: ["wafer", "mo", "meeting"]
+      attacks: ["wafer", "mo", "meeting", "stand"]
     }
   ]
 };
