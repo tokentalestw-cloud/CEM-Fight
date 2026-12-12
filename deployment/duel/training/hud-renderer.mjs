@@ -102,7 +102,7 @@ export function drawBossHUD(ctx,f,game,delta,cache,key,phaseName=""){
  const zephyr=game.chapter===2, phase=game.bossPhase??1;
  const accent=zephyr?(phase===3?"#f4a6d3":phase===2?"#a1eaff":"#d4b6ff"):"#80dbea";
  const hp=clamp(f.hp/Math.max(1,f.maxHp)),trail=healthTrail(cache,key,hp,delta);
- const x=180,y=95,w=600;
+ const x=180,y=86,w=600;
  ctx.save();panel(ctx,x,y,w,43,accent,gradient(ctx,y,43,["#24314a","#101524","#090f19"]));
  emblem(ctx,zephyr?"M32 4 L58 32 L32 60 L6 32 Z M32 4 V60 M6 32 H58":"M19 10 H45 V19 H51 V54 H13 V19 H19 Z M25 30 H39 M32 23 V37",x+8,y+4,34,accent);
  txt(ctx,zephyr?"天晶風皇 · Zephyr-X":"HY · 電化學首領",x+48,y+15,accent,14,"left",270);
