@@ -16,7 +16,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
    for(const id of ["fu","sheng","xiang","qi","xuan","chi","min","wei","yun"]){
     update(profiles[id],{skill1:0,skill2:0,awaken:0},1000);
     const buttons=[...root.querySelectorAll(".actions button")];
-    result.push({id,theme:root.dataset.controlTheme,icons:buttons.filter(b=>b.querySelector(".cem-emblem path")).length,frames:buttons.filter(b=>b.querySelector(".cem-frame path")).length,ready:root.querySelector('[data-action="awaken"]').classList.contains("ultimate-ready")});
+    result.push({id,theme:root.dataset.controlTheme,icons:buttons.filter(b=>b.querySelector(".cem-emblem path")).length,frames:buttons.filter(b=>b.querySelector(".cem-frame path")).length,ready:root.querySelector('[data-action="awaken"]').classList.contains("ultimate-ready")&&buttons.filter(b=>b.dataset.skillState==="ready"&&b.querySelector("small").textContent==="可施放").length===3,labels:buttons.map(b=>b.querySelector("b").textContent)});
     update(profiles[id],{skill1:1.5,skill2:0,awaken:0},0);
     const s1=root.querySelector('[data-action="skill1"]');
     result[result.length-1].cooling=s1.classList.contains("cooling")&&s1.querySelector("small").textContent==="1.5";
@@ -24,7 +24,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
    }
    return result;
   });
-  for(const row of results){assert.equal(row.id,row.theme);assert.equal(row.icons,7);assert.equal(row.frames,7);assert.ok(row.ready&&row.cooling&&row.unavailable);}
+  for(const row of results){assert.equal(row.id,row.theme);assert.equal(row.icons,7);assert.equal(row.frames,7);assert.ok(row.ready&&row.cooling&&row.unavailable);assert.deepEqual(row.labels,["閃避","防禦","跳躍","技能1","技能2","大絕","攻擊"]);}
   for(const [width,height] of [[667,375],[844,390],[932,430]]){
    await page.setViewportSize({width,height});
    const boxes=await page.locator("#touch .actions button").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}}));
