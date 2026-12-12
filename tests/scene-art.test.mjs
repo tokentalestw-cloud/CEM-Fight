@@ -36,3 +36,12 @@ test("enemy posture responds to motion but does not alter authored strike art",(
  assert.deepEqual(enemyPose(f,"Knockdown",0),{width:1,height:1,lean:0});
  assert.ok(enemyPose({walkPhase:1},"RunLoop",0).lean>0);
 });
+
+test("R05 diffuse neutral matte is suppressed without eating colored or opaque artwork",()=>{
+ const data=new Uint8ClampedArray([200,203,198,100,184,188,181,210,70,132,45,120,222,222,222,255]);
+ cleanArtPixels(data,4,1,{plant:true});
+ assert.ok(data[3]<15);
+ assert.ok(data[7]<145);
+ assert.equal(data[11],120);
+ assert.equal(data[15],255);
+});
