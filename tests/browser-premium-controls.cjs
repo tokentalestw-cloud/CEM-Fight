@@ -1,0 +1,37 @@
+const assert=require("node:assert/strict");
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
+const base=process.env.CEM_TEST_URL||"http://localhost:3000";
+(async()=>{
+ const browser=await chromium.launch({args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(base+"/training/?p1=fu");
+  await page.waitForFunction(()=>document.querySelector("#touch")?.dataset.controlTheme==="fu");
+  const results=await page.evaluate(async()=>{
+   const {profiles}=await import("/duel/ui/training/moves.mjs");
+   const {createTouchSkillDisplay}=await import("/duel/ui/training/touch-skills.mjs");
+   const root=document.querySelector("#touch"), update=createTouchSkillDisplay(root);
+   const result=[];
+   for(const id of ["fu","sheng","xiang","qi","xuan","chi","min","wei","yun"]){
+    update(profiles[id],{skill1:0,skill2:0,awaken:0},1000);
+    const buttons=[...root.querySelectorAll(".actions button")];
+    result.push({id,theme:root.dataset.controlTheme,icons:buttons.filter(b=>b.querySelector(".cem-emblem path")).length,frames:buttons.filter(b=>b.querySelector(".cem-frame path")).length,ready:root.querySelector('[data-action="awaken"]').classList.contains("ultimate-ready")});
+    update(profiles[id],{skill1:1.5,skill2:0,awaken:0},0);
+    const s1=root.querySelector('[data-action="skill1"]');
+    result[result.length-1].cooling=s1.classList.contains("cooling")&&s1.querySelector("small").textContent==="1.5";
+    result[result.length-1].unavailable=root.querySelector('[data-action="skill2"]').classList.contains("unavailable");
+   }
+   return result;
+  });
+  for(const row of results){assert.equal(row.id,row.theme);assert.equal(row.icons,7);assert.equal(row.frames,7);assert.ok(row.ready&&row.cooling&&row.unavailable);}
+  for(const [width,height] of [[667,375],[844,390],[932,430]]){
+   await page.setViewportSize({width,height});
+   const boxes=await page.locator("#touch .actions button").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}}));
+   assert.ok(boxes.every(r=>r.width>34&&r.left>=0&&r.top>=0&&r.right<=width+1&&r.bottom<=height+1),JSON.stringify(boxes));
+   for(const [i,a] of boxes.entries())for(const b of boxes.slice(i+1))assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left)<4||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<4);
+  }
+  assert.deepEqual(errors,[]);
+  console.log("PASS nine themed control sets, seven original hitboxes, ready/cooldown/energy states and three landscape sizes");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
