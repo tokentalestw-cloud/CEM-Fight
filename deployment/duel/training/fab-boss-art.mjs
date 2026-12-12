@@ -56,9 +56,17 @@ function alarm(ctx,z,t,a,meeting){
  txt(ctx,remaining>0?"離開警戒區 "+(Math.ceil(remaining/6)/10).toFixed(1)+"s":meeting?"會議召集":"機台異常",z.x,z.y+12,12,"#ffffff");
 }
 export function drawFabFloor(ctx,game){
- const f=game.fabEncounter;if(!f?.attack||game.result!==null)return;
- const a=f.attack,t=game.tick;ctx.save();
- for(const z of a.zones)if(a.kind==="wafer")wafer(ctx,z,t,a);else alarm(ctx,z,t,a,a.kind==="meeting");
+ const f=game.fabEncounter;if(!f||game.result!==null)return;
+ const a=f.attack,t=game.tick,hero=game.players[0];ctx.save();
+ if(a)for(const z of a.zones)if(a.kind==="wafer")wafer(ctx,z,t,a);else alarm(ctx,z,t,a,a.kind==="meeting");
+ if(hero?.fabLockKind==="mo"&&hero.fabLockUntil>t){
+   const x=hero.x,y=hero.y;ctx.lineWidth=2;
+   ellipse(ctx,x,y,43,19,"#c733383d","#ff917d");
+   ctx.strokeStyle="#ed655a9c";ctx.fillStyle="#fa594b19";ctx.fillRect(x-40,y-100,80,100);
+   for(let dx=-36;dx<=36;dx+=12){ctx.beginPath();ctx.moveTo(x+dx,y-100);ctx.lineTo(x+dx,y);ctx.stroke();}
+   ellipse(ctx,x,y-100,43,19,null,"#ff93849c");
+   txt(ctx,"MO · HOLD",x,y-115,12,"#ffe0c4");
+ }
  ctx.restore();
 }
 function frame(ctx,x,y,w,h,edge){
