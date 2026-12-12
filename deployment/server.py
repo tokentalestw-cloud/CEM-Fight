@@ -159,6 +159,54 @@ class Fighter:
         )
 
 
+class SnapshotSender:
+    """One writer per peer; coalesce unsent positions, preserve combat events."""
+    def __init__(self, socket):
+        self.socket = socket
+        self.pending = None
+        self.task = None
+        self.stopped = False
+
+    def offer(self, state):
+        if self.stopped or self.socket.closed:
+            return
+        if self.pending is not None:
+            events = self.pending.get("events", []) + state.get("events", [])
+            # Fail closed instead of silently dropping combat events or growing unbounded.
+            if len(events) > 256:
+                self.stopped = True
+                self.pending = None
+                if self.task is not None:
+                    self.task.cancel()
+                self.task = asyncio.create_task(self.socket.close())
+                return
+            state = dict(state, events=events)
+        self.pending = state
+        if self.task is None or self.task.done():
+            self.task = asyncio.create_task(self.drain())
+
+    async def drain(self):
+        try:
+            while self.pending is not None and not self.stopped:
+                state, self.pending = self.pending, None
+                await asyncio.wait_for(self.socket.send_json(state), 0.12)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.stopped = True
+            self.pending = None
+            try:
+                await self.socket.close()
+            except Exception:
+                logger.debug("Snapshot socket close failed", exc_info=True)
+
+    def stop(self):
+        self.stopped = True
+        self.pending = None
+        if self.task is not None and not self.task.done():
+            self.task.cancel()
+
+
 class Room:
     def __init__(self, code, solo=False, stage_key="lawn"):
         self.code = code
@@ -687,15 +735,17 @@ class Room:
             state.update(self.shared_state,sharedCore=True)
         if self.cosmetics:
             state["cosmetics"] = self.cosmetics
-        # Peers must not wait behind each other's socket writes.
-        async def send_state(socket):
-            try:
-                await asyncio.wait_for(socket.send_json(state), 0.12)
-            except (ConnectionError, TimeoutError):
-                await socket.close()
-
-        await asyncio.gather(*(send_state(p.socket) for p in tuple(self.players)
-                               if p.socket is not None))
+        # Never await network writes inside the 60 Hz simulation.
+        for player in tuple(self.players):
+            socket = player.socket
+            if socket is None:
+                continue
+            sender = getattr(player, "snapshot_sender", None)
+            if sender is None or sender.socket is not socket:
+                if sender is not None:
+                    sender.stop()
+                sender = player.snapshot_sender = SnapshotSender(socket)
+            sender.offer(state)
 
 
 def core_request(room, now):
@@ -933,6 +983,10 @@ async def socket_handler(request):
                 await ws.send_json(dict(type="error", message=str(exc) if player is None else "輸入錯誤"))
     finally:
         if room is not None and player is not None and player.socket is ws:
+            sender = getattr(player, "snapshot_sender", None)
+            if sender is not None and sender.socket is ws:
+                sender.stop()
+                player.snapshot_sender = None
             player.socket = None
             if not room.solo and room.started and room.winner is None and not explicit_leave:
                 player.dx = player.dy = player.input_until = 0
