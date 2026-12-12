@@ -54,3 +54,21 @@ test("actual GameLoop triggers fab meeting at phase three and movement resumes",
  const x=hero.x;for(let i=0;i<120;i++)g.step({...idle,x:1});assert.equal(hero.x,x);
  for(let i=0;i<70;i++)g.step({...idle,x:1});assert.ok(hero.x>x);assert.equal(g.fabEncounter.meeting,null);
 });
+
+test("separate stand skill: 2.2 seconds; guard, dodge and committed ultimate prevent control",()=>{
+ for(const [mode,lock] of [["idle",true],["guard",false],["ultimate",false],["dodge",false]]){
+  const {g,hero,boss}=match();boss.x=650;hero.face=1;hero.state=mode==="guard"?"GuardLoop":"Idle";
+  if(mode==="ultimate"){hero.moveKey="awaken";hero.move={activeEnd:60};hero.age=10;hero.state="Skill3";}
+  if(mode==="dodge")hero.invul=8;
+  const a=buildFabAttack("stand",hero,boss,10);g.fabEncounter.attack=a;g.tick=a.hitAt;
+  stepFabEncounter(g,damage,enter);assert.equal(hero.immobilizedUntil,lock?g.tick+132:0,mode);
+ }
+});
+test("meeting never cancels committed ultimate or successful front guard",()=>{
+ for(const mode of ["guard","ultimate"]){
+  const {g,hero,boss}=match();boss.x=650;hero.face=1;
+  if(mode==="guard")hero.state="GuardStart";else{hero.moveKey="awaken";hero.move={activeEnd:90};hero.age=10;hero.state="Skill3";}
+  const a=buildFabAttack("meeting",hero,boss,10);g.fabEncounter.attack=a;g.tick=a.hitAt;
+  stepFabEncounter(g,damage,enter);assert.equal(g.fabEncounter.meeting,null);assert.equal(hero.immobilizedUntil,0);
+ }
+});

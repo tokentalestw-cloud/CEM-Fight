@@ -32,6 +32,9 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   }
   await trigger("wafer");await waitText("Wafer 晶圓飛刃");await capture("fab-wafer");
   await trigger("mo");await waitText("MO ALARM");await capture("fab-mo-warning");await waitText("MO 停線");await capture("fab-mo-hold");
+  await trigger("stand");await waitText("強制原地罰站");await capture("fab-stand-warning");
+  await page.waitForFunction(()=>window.__cemEngine3.game.players[0].fabLockKind==="stand"&&window.__cemEngine3.game.players[0].fabLockUntil>window.__cemEngine3.game.tick);
+  await waitText("罰站中");await capture("fab-stand-hold");
   await trigger("meeting");await waitText("緊急生產會議");
   await page.waitForFunction(()=>Boolean(window.__cemEngine3.game.fabEncounter.meeting));
   await capture("fab-production-meeting");await waitText("原地罰站");await waitText("這個 MO 怎麼還沒處理");
@@ -40,6 +43,6 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   assert.equal(await page.evaluate(()=>window.__cemEngine3.game.players[0].x),x);
   await page.waitForFunction(()=>!window.__cemEngine3.game.fabEncounter.meeting);
   assert.deepEqual(errors,[]);
-  console.log("PASS: actual wafer and MO warnings, illustrated executive meeting, timed movement lock and release");
+  console.log("PASS: actual wafer, MO and standalone standing warnings, illustrated executive meeting, timed movement lock and release");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
