@@ -1,6 +1,8 @@
 import {FAB_ATTACKS,MEETING_LINES} from "./fab-boss.mjs";
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const TAU=Math.PI*2;
+const executiveArt=typeof Image==="undefined"?null:new Image();
+if(executiveArt){executiveArt.src="/duel/art/chapter2/boss/fab-supervisors.webp";executiveArt.decode?.().catch(()=>{});}
 function txt(ctx,s,x,y,size,color,align="center",max=300){
  ctx.font="800 "+size+"px system-ui,sans-serif";ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(s,x,y,max);
 }
@@ -98,7 +100,16 @@ export function drawFabMeetingWorld(ctx,game){
  const positions=[[-112,-38,1],[112,-38,-1],[-122,25,1],[122,25,-1]];
  for(const [i,[dx,dy,flip]] of positions.entries()){
    ctx.save();ctx.globalAlpha*=i===Math.floor(t/45)%4?1:.66;
-   supervisor(ctx,Math.max(85,Math.min(875,x+dx)),y+dy-70,flip,i,t);
+   const px=Math.max(85,Math.min(875,x+dx)),py=y+dy-70;
+   const active=i===Math.floor(t/45)%4;
+   if(executiveArt?.complete&&executiveArt.naturalWidth){
+     const w=86,h=67,ox=px-w/2,oy=py-42;
+     frame(ctx,ox-4,oy-4,w+8,h+17,active?"#ffb16b":"#6bb5e8");
+     ctx.drawImage(executiveArt,i*144,0,144,144,ox+10,oy,w-20,h-1);
+     ctx.fillStyle=active?"#48251de8":"#0a172ae8";ctx.fillRect(ox-2,oy+h-3,w+4,13);
+     txt(ctx,MEETING_LINES[i].role,px,oy+h+7,10,active?"#ffdaa5":"#c7edff");
+     if(active){ctx.lineWidth=2;ctx.strokeStyle="#ffc58f";ctx.beginPath();ctx.moveTo(px,oy+h+10);ctx.lineTo(px+flip*12,oy+h+18);ctx.lineTo(px+flip*23,oy+h+10);ctx.stroke();}
+   }else supervisor(ctx,px,py,flip,i,t);
    ctx.restore();
  }
  txt(ctx,"原地罰站 "+(Math.ceil(remaining/6)/10).toFixed(1)+"s",x,y+53,16,"#ffe3a8");
@@ -106,7 +117,9 @@ export function drawFabMeetingWorld(ctx,game){
 }
 export function drawFabHud(ctx,game){
  const f=game.fabEncounter;if(!f||game.result!==null)return;
- const m=f.meeting,a=f.attack;if(!m&&!a)return;
+ const m=f.meeting,a=f.attack,hero=game.players[0];
+ const mo=hero?.fabLockKind==="mo"&&hero.fabLockUntil>game.tick;
+ if(!m&&!a&&!mo)return;
  ctx.save();
  if(m){
    const t=game.tick-m.start,remaining=m.until-game.tick,idx=Math.floor(t/45)%MEETING_LINES.length;
@@ -115,6 +128,9 @@ export function drawFabHud(ctx,game){
    txt(ctx,"緊急生產會議 · "+line.role,480,165,14,"#ffbc82");
    txt(ctx,line.line,480,189,20,"#fff2dc", "center",560);
    txt(ctx,"究責中 · "+(Math.ceil(remaining/6)/10).toFixed(1)+"s",480,203,10,"#ffc88e");
+ }else if(mo){
+   frame(ctx,310,140,340,31,"#ff876a");
+   txt(ctx,"MO 停線・原地待命 "+(Math.ceil((hero.fabLockUntil-game.tick)/6)/10).toFixed(1)+"s",480,160,15,"#ffe2ce","center",320);
  }else if(a&&game.tick<a.hitAt){
    const spec=FAB_ATTACKS[a.kind],remaining=a.hitAt-game.tick;
    frame(ctx,310,140,340,28,a.kind==="wafer"?"#e9c889":"#ff876a");
