@@ -1,3 +1,4 @@
+import {skillResource} from "./skill-resource.mjs";
 import {bladeContact} from "./skyblades.mjs";
 import {decoySpec} from "./skill-slice.mjs";
 import {impactImpulse} from "./impact.mjs";
@@ -241,7 +242,7 @@ function startMove(f, key, game) {
   if (!move) return false;
   const isSkill = skillKeys.includes(key);
   if (isSkill) {
-    if (f.cooldown[key] > 0 || f.energy < move.cost) return false;
+    if (!skillResource(move,f.cooldown[key],f.energy).ready) return false;
     f.cooldown[key] = move.cooldown;
     if (!game.freeEnergy || f !== game.players[0]) {
       f.energy = Math.max(0, f.energy - move.cost);
