@@ -339,6 +339,10 @@ export class CameraController {
       }
     }
     effects.stageMaterials = this.harmony;
+    // Restrained sprite-only ambient grading; never tint HUD or attack telegraphs.
+    const ambientRGB = painted ? [1,3,5].map(i => parseInt(harmony.light.slice(i,i+2),16)/255) : null;
+    const ambientTint = ambientRGB?.map(v => .91 + .09*v);
+    const ambientFilter = ambientRGB ? `sepia(${ambientRGB[0]>ambientRGB[2] ? .10 : .04}) saturate(.96) brightness(.98)` : null;
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
     if (painted && replacement === harmonyImage) {
@@ -505,6 +509,13 @@ export class CameraController {
         reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
       }
+      if (ambientTint) {
+        for (let j=beforeLen;j<commands.length;j++) {
+          const command=commands[j];
+          command.tint=ambientTint;
+          command.ambientFilter=ambientFilter;
+        }
+      }
       // Apply characterHeight viewport normalizer around screen foot anchor
       if (Math.abs(charScale - 1) > 0.001 && commands.length > beforeLen) {
         const anchorSX = ix * scale + matrix.e;
@@ -575,6 +586,9 @@ export class CameraController {
         if (flashBudget > 0 && c.flash >= .42 && "filter" in ctx) {
           ctx.filter = "brightness(1.26)";
           flashBudget--;
+        }
+        else if (effects.quality > 1 && c.ambientFilter && "filter" in ctx) {
+          ctx.filter = c.ambientFilter;
         }
         // Affine transform mapping (0,0)->(q0,q1), (sw,0)->(q2,q3), (0,sh)->(q4,q5)
         ctx.setTransform(
