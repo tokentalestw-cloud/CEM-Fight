@@ -62,6 +62,7 @@ jobs:
           CEM_TEST_URL=http://localhost:3000 node tests/browser-split-skills.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-premium-hud.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-stage-art.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-production-crisis.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
