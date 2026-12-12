@@ -73,7 +73,7 @@ test("All 6 Chapter 2 stages spawn, run multi-wave combat, stay in bounds, and c
   }
 });
 
-test("Boss Zephyr-X: skippable intro, strict one-time 3-phase transitions, safe-zone protection & chapter completion", () => {
+test("Boss Zephyr-X: skippable intro, strict one-time 3-phase transitions, production warning evasion & chapter completion", () => {
   const g = new GameLoop("xiang", {mode: "solo", chapter: 2, stageIndex: 5});
   assert.equal(g.map, "ch2_stage06");
   assert.equal(g.isBossStage, true);
@@ -109,26 +109,18 @@ test("Boss Zephyr-X: skippable intro, strict one-time 3-phase transitions, safe-
   const evP3Again = g.step(neutral);
   assert.equal(evP3Again.some(e => e.kind === "boss-phase" && e.phase === 3), false);
 
-  // Verify Phase 3 Cataclysm Safe Zone protects the player!
-  boss.cooldown.awaken = 0;
-  boss.aiAttackCooldown = 0;
-  g.aiGlobalAttackCooldown = 0;
-  // Force boss awaken cast via engine step when AI chooses awaken or directly set safe zone test
-  let sawSafeZone = false;
-  for (let t = 0; t < 240; t++) {
-    hero.hp = hero.maxHp;
-    g.step(neutral);
-    if (g.activeSafeZone) {
-      sawSafeZone = true;
-      hero.x = g.activeSafeZone.x;
-      hero.y = g.activeSafeZone.y;
-      const hpBefore = hero.hp;
-      for (let k = 0; k < 25; k++) g.step(neutral);
-      assert.equal(hero.hp, hpBefore, "Player inside safe zone must take zero cataclysm damage");
-      break;
-    }
+  // Phase 3 production meeting is anchored once and can be evaded.
+  g.productionCrisis.next=g.tick+1;
+  let warning=null;
+  for(let t=0;t<240&&!warning;t++){
+    g.step(neutral);warning=g.productionCrisis.active;
   }
-  assert.ok(sawSafeZone, "Boss Phase 3 should spawn a safe zone telegraph");
+  assert.equal(warning?.kind,"meeting");
+  hero.y=250;
+  const hpBefore=hero.hp;
+  while(g.tick<warning.at)g.step(neutral);
+  assert.equal(hero.hp,hpBefore,"Leaving the warning zone avoids damage");
+  assert.equal(hero.productionLockKind??null,null);
 
   // Defeat Boss -> chapter2-clear
   boss.hp = 0;
