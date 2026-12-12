@@ -726,7 +726,8 @@ function sendDuelInput() {
   if(now-lastNetSendAt<14)return;
   lastNetSendAt=now;
       const cmd = input.read();
-      const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k) || cmd.held[k]) ?? null;
+      // Match local engine edge-triggered skill input: holding a key must not spend more energy automatically.
+      const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k)) ?? null;
       const packet={
         type: "input",
         x: Math.max(-1, Math.min(1, cmd.x)),
