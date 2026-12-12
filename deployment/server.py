@@ -807,6 +807,7 @@ async def socket_handler(request):
     await ws.prepare(request)
     room = player = None
     explicit_leave = False
+    last_ping = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -888,6 +889,14 @@ async def socket_handler(request):
                 elif data.get("type") == "leave":
                     explicit_leave = True
                     break
+                elif data.get("type") == "ping":
+                    if player.socket is not ws:
+                        break
+                    now = time.monotonic()
+                    probe = data.get("id")
+                    if type(probe) is int and 0 <= probe <= 2**53-1 and now-last_ping >= 0.5:
+                        last_ping = now
+                        await ws.send_json(dict(type="pong", id=probe))
                 elif data.get("type") == "input":
                     if player.socket is not ws:
                         break
