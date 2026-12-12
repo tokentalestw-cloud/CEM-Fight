@@ -10,7 +10,7 @@ export function healthTrail(cache,key,hp,dt){
 }
 export function hudStatuses(f,tick){
  const tags=[];
- if(f.immobilizedUntil>tick)tags.push(["束縛","#e6b5ff"]);
+ if(f.immobilizedUntil>tick)tags.push([f.bindKind==="production"?"罰站":"束縛","#e6b5ff"]);
  if(f.shieldUntil>tick||f.shieldTicks>0)tags.push(["護盾","#a7eaff"]);
  if(f.defenseWeakUntil>tick)tags.push(["易傷","#ffb0ad"]);
  if(/^Guard(Start|Loop|Hit)$/.test(f.state))tags.push(["防禦","#a8e6df"]);
