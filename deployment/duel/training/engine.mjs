@@ -794,7 +794,7 @@ export function ultimateProtection(f, incoming, attacker, game) {
   const boss=profiles[attacker?.id]?.isBoss||attacker?.id==="hy"||attacker?.id==="ch2_boss_zephyr_x";
   return !(boss&&(incoming?.down||incoming?.lift>240||incoming?.telegraphKind==="cataclysm_safe_zone"));
 }
-function applyHit(a, b, move, point, game) {
+export function applyHit(a, b, move, point, game) {
   const committed=ultimateProtection(b,move,a,game);
   const block = guardActiveStates.has(b.state) && b.face * (a.x - b.x) >= 0;
   const combo = a.combo + 1;
@@ -821,7 +821,7 @@ function applyHit(a, b, move, point, game) {
       return;
     }
   }
-  const armor = committed || (b.move?.armor && b.age < b.move.activeEnd && b.moveKey!=="awaken");
+  const armor = committed || (b.move?.armor && b.age < b.move.activeEnd && (b.moveKey!=="awaken"||profiles[b.id]?.encounterOnly||profiles[b.id]?.isBoss));
   const perfectGuard=block && b.state==="GuardStart" && b.age<=2;
   const counterHit=!block&&!armor&&b.move&&b.age<b.move.start;
 
