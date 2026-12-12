@@ -63,6 +63,7 @@ jobs:
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-premium-hud.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-stage-art.cjs
           CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-production-crisis.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-production-crisis.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
