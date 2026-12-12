@@ -64,7 +64,10 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
    const dest=process.env.CEM_HUD_SCREENSHOTS;fs.mkdirSync(dest,{recursive:true});
    for(const [key,name] of [["enemySheet","chapter2-graded-enemies"],["atlasSheet","vfx-before-after"]])fs.writeFileSync(dest+"/"+name+".png",Buffer.from(report[key].split(",")[1],"base64"));
   }
-  await page.locator('[data-action="skill2"]').tap();
+  // R05's decoy is skill1 in the current shared combat rules.
+  await page.reload();
+  await page.waitForFunction(()=>window.__cemEngine3?.game?.players[0]?.id==="xuan");
+  await page.locator('[data-action="skill1"]').tap();
   await page.waitForFunction(()=>window.__cemEngine3.game.props.some(p=>p.decoy));
   if(process.env.CEM_HUD_SCREENSHOTS)await page.screenshot({path:process.env.CEM_HUD_SCREENSHOTS+"/r05-decoy.png"});
   assert.deepEqual(errors,[]);
