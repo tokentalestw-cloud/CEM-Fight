@@ -450,3 +450,126 @@ body.fight #room.visual-harmony .actions .ultimate-attack.ultimate-ready{
 }
 body.fight #room.visual-harmony .actions .ultimate-attack.ultimate-ready::before,
 body.fight #room.visual-harmony .actions .ultimate-attack.ultimate-ready::after{display:none}
+
+/* Shared horizontal chapter carousel and battle settlement */
+#lobby:has(#campaign-panel:not([hidden])){max-width:58rem;min-width:0;margin:1rem auto}
+#campaign-panel,#ch1-pane,#ch2-pane{min-width:0}
+.stage-browser{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:6px;align-items:center}
+.stage-browser>button{padding:0;min-height:64px;font-size:1.5rem;touch-action:manipulation}
+.stage-browser .ch2-stage-grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:6px 4px 12px;touch-action:pan-x;overscroll-behavior-x:contain}
+.stage-browser .ch2-card{flex:0 0 clamp(148px,35vw,235px);scroll-snap-align:start;touch-action:pan-x}
+.stage-browser .ch2-card img{pointer-events:none}
+#battle-result{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#030912d9;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
+.result-panel{width:min(100%,660px);max-height:100%;overflow:auto;border:1px solid #6e93b0;border-radius:16px;background:linear-gradient(145deg,#14283d,#0b1524);box-shadow:0 12px 50px #0009;padding:clamp(10px,2vw,22px);text-align:center;touch-action:pan-y}
+.result-panel h2{margin:.12rem 0;font-size:clamp(1.4rem,4vw,2.4rem);letter-spacing:.12em;color:#ffdb94}
+#battle-result[data-outcome="loss"] h2{color:#ff9e9a}
+.result-panel p{margin:.2rem 0 .6rem;color:#acc6dc;font-size:.85rem}
+.result-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.result-stat{background:#081626;border:1px solid #35516b;border-radius:8px;padding:6px 3px;min-width:0}
+.result-stat small{display:block;color:#a6c6dc;font-size:.68rem}
+.result-stat strong{display:block;font-variant-numeric:tabular-nums;font-size:clamp(.95rem,2.5vw,1.35rem)}
+.result-actions{display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.result-actions button{min-height:36px;padding:.35rem .7rem;touch-action:manipulation}
+#result-continue{background:#1d675e;border-color:#80d7bc}
+@media(max-height:430px){.result-panel{padding:8px 12px}.result-stats{gap:4px}.result-stat{padding:3px}.result-panel h2{font-size:1.4rem}.result-panel p{margin:.15rem 0 .3rem}.result-actions{margin-top:6px}}
+@media(max-width:480px) and (orientation:portrait){.result-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Premium combat controls v4.4 — the original touch hitboxes/anchors stay intact. */
+body[class] #touch[data-control-theme]{
+ --cem-control-light:#d5eaf2;--cem-control-metal:#668b9a;--cem-control-core:#243748;
+}
+body[class] #touch[data-control-theme] .actions button{
+ isolation:isolate;overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ color:#f6f2e7;border:1px solid var(--cem-control-light);
+ background:radial-gradient(ellipse at 32% 15%,#ffffff32,transparent 42%),
+ radial-gradient(circle at 50% 68%,var(--cem-control-core),#07111e 76%);
+ box-shadow:0 3px 9px #000b,inset 0 0 0 2px #09121d,inset 0 0 0 4px var(--cem-control-metal),inset 0 0 0 6px #09121d,0 0 0 1px #0b1420;
+ -webkit-backdrop-filter:none;backdrop-filter:none;
+ transition:transform 90ms ease-out,opacity 95ms linear;
+ text-shadow:0 1px 2px #000;letter-spacing:0;
+}
+body[class] #touch[data-control-theme] .actions button::before{
+ content:"";display:block;position:absolute;inset:6px;border-radius:50%;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 0%,#ffffff28,transparent 55%);
+ border:1px solid #ffffff24;z-index:-1;
+}
+body[class] #touch[data-control-theme] .actions button::after{
+ content:none;display:none;
+}
+body[class] #touch[data-control-theme] .actions button .cem-icon{
+ width:47%;height:47%;display:block;flex:0 0 47%;color:var(--cem-control-light);
+ filter:none;pointer-events:none;line-height:0;
+}
+body[class] #touch[data-control-theme] .cem-emblem,
+body[class] #touch[data-control-theme] .cem-frame{display:block;width:100%;height:100%;pointer-events:none}
+body[class] #touch[data-control-theme] .cem-ornament{
+ position:absolute;inset:0;color:var(--cem-control-light);opacity:.62;pointer-events:none;z-index:2;
+}
+body[class] #touch[data-control-theme] .cem-frame path{stroke-width:1.7;fill:var(--cem-control-metal);fill-opacity:.3}
+body[class] #touch[data-control-theme] .actions button b{
+ font-size:clamp(8px,1.9dvh,11px);font-weight:750;line-height:1.1;max-width:86%;white-space:nowrap;
+ color:#fff7e8;text-shadow:0 1px 2px #000;pointer-events:none;
+}
+body[class] #touch[data-control-theme] .actions button small{
+ position:absolute;bottom:6%;left:0;right:0;text-align:center;font-size:clamp(7px,1.5dvh,10px);
+ color:#ffe8b7;line-height:1;pointer-events:none;
+}
+body[class] #touch[data-control-theme] .actions button small:empty{display:none}
+body[class] #touch[data-control-theme] .actions button:has(small:not(:empty)) .cem-icon{width:40%;height:40%;flex-basis:40%;margin-top:-6%}
+body[class] #touch[data-control-theme] .actions button:has(small:not(:empty)) b{margin-bottom:8%}
+body[class] #touch[data-control-theme] .actions button.primary-attack{
+ background:radial-gradient(ellipse at 30% 15%,#ffeec349,transparent 46%),radial-gradient(circle at 50% 65%,var(--cem-control-metal),var(--cem-control-core) 57%,#0a1420 83%);
+ border:2px solid var(--cem-control-light);
+ box-shadow:0 5px 14px #000b,inset 0 0 0 2px #121825,inset 0 0 0 5px var(--cem-control-metal),inset 0 0 0 7px #15202b;
+}
+body[class] #touch[data-control-theme] .actions button.primary-attack .cem-icon{width:50%;height:50%;flex-basis:50%;color:#fff7da}
+body[class] #touch[data-control-theme] .actions button.primary-attack b{font-size:clamp(11px,2.8dvh,15px)}
+body[class] #touch[data-control-theme] .actions button.skill-ready{border-color:var(--cem-control-light)}
+body[class] #touch[data-control-theme] .actions button.cooling{
+ background:radial-gradient(circle at 50% 68%,var(--cem-control-core),#07111e 76%);
+ filter:none;
+}
+body[class] #touch[data-control-theme] .actions button.cooling::before{
+ background:conic-gradient(from 0deg,#050a13e6 var(--cooldown,0%),transparent 0);
+ z-index:1;border:0;
+}
+body[class] #touch[data-control-theme] .actions button.cooling .cem-icon{opacity:.45}
+body[class] #touch[data-control-theme] .actions button.cooling b{opacity:.7}
+body[class] #touch[data-control-theme] .actions button.cooling small{
+ z-index:3;top:33%;bottom:auto;font-size:clamp(13px,3.8dvh,22px);font-weight:900;color:#fff;text-shadow:0 1px 5px #000,0 0 4px #000;
+}
+body[class] #touch[data-control-theme] .actions button.unavailable:not(.cooling){opacity:.65;filter:saturate(.35)}
+body[class] #touch[data-control-theme] .actions button.unavailable:not(.cooling) small{color:#ffdcaa}
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready,
+body.fight #room.visual-harmony #touch[data-control-theme] .actions .ultimate-attack.ultimate-ready{
+ background:radial-gradient(ellipse at 34% 15%,#fff6d449,transparent 45%),radial-gradient(circle at 50% 66%,var(--cem-control-metal),var(--cem-control-core) 60%,#101523 86%);
+ border-color:var(--cem-control-light);filter:none;animation:none;
+ box-shadow:0 0 10px var(--cem-control-metal),inset 0 0 0 2px #10131e,inset 0 0 0 5px var(--cem-control-light),inset 0 0 0 7px #17202a;
+}
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready::before{
+ inset:5px;left:5px;bottom:5px;width:auto;height:auto;margin:0;filter:none;transform:none;
+ border:1px solid var(--cem-control-light);background:none;animation:none;
+}
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready::after{content:none;display:none;animation:none}
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready .cem-ornament{animation:cem-insignia-breathe 1.8s ease-in-out infinite;opacity:1}
+body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready small{color:#fff3c6}
+body[class] #touch[data-control-theme] .actions button.held,
+body[class] #touch[data-control-theme] .actions button:active{transform:scale(.93);filter:brightness(1.2)}
+body[class] #touch[data-control-theme] .actions.fighter-behind-controls button:not(.held):not(:focus-visible){opacity:.27}
+body[class] #touch[data-control-theme] .actions button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+body[class] #touch[data-control-theme] #stick{
+ border:1px solid var(--cem-control-light);background:radial-gradient(circle,#101d2a 0 37%,#283848 38% 40%,#111d2b 41% 57%,var(--cem-control-metal) 58% 60%,#09131e 61% 69%,var(--cem-control-light) 70% 71%,#0a1522 72%);
+ box-shadow:0 4px 13px #000a,inset 0 0 0 3px #102132;
+ -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+body[class] #touch[data-control-theme] #stick::before{
+ content:"";position:absolute;inset:9%;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from 0deg,transparent 0 11%,var(--cem-control-metal) 11% 13%,transparent 13% 36%,var(--cem-control-metal) 36% 38%,transparent 38% 61%,var(--cem-control-metal) 61% 63%,transparent 63% 86%,var(--cem-control-metal) 86% 88%,transparent 88%);
+ opacity:.75;
+}
+body[class] #touch[data-control-theme] #stick span{
+ background:radial-gradient(circle at 35% 25%,#fff4d3,var(--cem-control-light) 20%,var(--cem-control-metal) 65%,var(--cem-control-core) 95%);
+ border:1px solid var(--cem-control-light);box-shadow:0 3px 7px #000c,inset 0 0 0 3px #ffffff26;
+}
+@keyframes cem-insignia-breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){body[class] #touch[data-control-theme] .actions button.ultimate-attack.ultimate-ready .cem-ornament{animation:none}}

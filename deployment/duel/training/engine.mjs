@@ -1,3 +1,4 @@
+import {skillResource} from "./skill-resource.mjs";
 import {bladeContact} from "./skyblades.mjs";
 import {decoySpec} from "./skill-slice.mjs";
 import {impactImpulse} from "./impact.mjs";
@@ -241,7 +242,7 @@ function startMove(f, key, game) {
   if (!move) return false;
   const isSkill = skillKeys.includes(key);
   if (isSkill) {
-    if (f.cooldown[key] > 0 || f.energy < move.cost) return false;
+    if (!skillResource(move,f.cooldown[key],f.energy).ready) return false;
     f.cooldown[key] = move.cooldown;
     if (!game.freeEnergy || f !== game.players[0]) {
       f.energy = Math.max(0, f.energy - move.cost);
@@ -1044,7 +1045,7 @@ export class GameLoop {
 
     if (mode === "solo") {
       this.heroId = id;
-      this.soloStageIndex = this.chapter === 2 ? clamp(config.stageIndex ?? 0, 0, CH2_STAGES.length - 1) : 0;
+      this.soloStageIndex = this.chapter === 2 || config.allowChapter1StageSelect === true ? clamp(config.stageIndex ?? 0, 0, (this.chapter === 2 ? CH2_STAGES : soloWaveRoster).length - 1) : 0;
       this.soloTransitionTicks = 0;
       this.players = [createFighter(id, 210, 1, 0, 0, 376)];
       this.props = [];
@@ -1635,6 +1636,7 @@ export class GameLoop {
           kind: "reaction",
           source: event.source.id,
           sourceSlot: event.source.slot,
+          targetSlot: t.slot,
           x: t.x,
           y: t.y,
           z: t.z + 92,
