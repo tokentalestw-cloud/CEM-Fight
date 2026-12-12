@@ -72,7 +72,7 @@ export function sceneArt(ctx,image,kind="effect"){
  if(!image?.complete||!image.naturalWidth||!image.naturalHeight||typeof document==="undefined")return image;
  const materials=contexts.get(ctx);
  const key=kind+"|"+(materials?.light??"")+"|"+(materials?.shade??"");
- const old=cache.get(image);if(old?.key===key)return old.canvas;
+ let entries=cache.get(image);if(entries?.has(key))return entries.get(key);
  const w=image.naturalWidth,h=image.naturalHeight;
  // Keep memory and readback bounded; original image is the safe fallback.
  if(w*h>4194304)return image;
@@ -85,7 +85,9 @@ export function sceneArt(ctx,image,kind="effect"){
    paint.putImageData(pixels,0,0);
    // The existing WebGL and Canvas sprite paths share an image-like source contract.
    Object.defineProperties(canvas,{complete:{value:true},naturalWidth:{value:w},naturalHeight:{value:h}});
-   cache.set(image,{key,canvas});
+   if(!entries){entries=new Map();cache.set(image,entries);}
+   if(entries.size>=2)entries.delete(entries.keys().next().value);
+   entries.set(key,canvas);
    return canvas;
  }catch{return image;}
 }
