@@ -35,6 +35,7 @@ jobs:
       - name: Shared-core two-client WebSocket smoke
         run: |
           pip install -r requirements.txt
+          python -m unittest discover -s tests -p 'test_snapshot_sender.py' -v
           CEM_DUEL_CORE=shared PORT=3000 python deployment/server.py > /tmp/cem-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true; cat /tmp/cem-server.log' EXIT
