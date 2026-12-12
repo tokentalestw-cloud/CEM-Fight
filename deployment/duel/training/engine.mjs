@@ -786,7 +786,16 @@ function damageFloor(f, game) {
   return game.freeHealth ? 1 : 0;
 }
 
+// Player ultimates commit immediately: normal hits deal damage but cannot cancel.
+export function ultimateProtection(f, incoming, attacker, game) {
+  if(!f?.move||f.moveKey!=="awaken"||f.state!=="Skill3"||f.hp<=0||f.age>=f.move.activeEnd)return false;
+  if(profiles[f.id]?.encounterOnly||profiles[f.id]?.isBoss)return false;
+  if(incoming?.breakArmor===true||incoming?.grab===true||incoming?.kind==="grab")return false;
+  const boss=profiles[attacker?.id]?.isBoss||attacker?.id==="hy"||attacker?.id==="ch2_boss_zephyr_x";
+  return !(boss&&(incoming?.down||incoming?.lift>240||incoming?.telegraphKind==="cataclysm_safe_zone"));
+}
 function applyHit(a, b, move, point, game) {
+  const committed=ultimateProtection(b,move,a,game);
   const block = guardActiveStates.has(b.state) && b.face * (a.x - b.x) >= 0;
   const combo = a.combo + 1;
   const bonus = a.id === "qi" && move.tag === "crystal" && b.aura === "crystal" && b.auraUntil >= game.tick ? 1.22 : 1;
@@ -799,7 +808,8 @@ function applyHit(a, b, move, point, game) {
       Math.max(combat.minimumDamage, 1 - (combo - 1) * combat.decay) *
       (block ? blockRatio : 1) *
       (b.shieldUntil > game.tick || (b.shieldTicks ?? 0) > 0 ? 0.52 : 1) *
-      (b.defenseWeakUntil>game.tick ? 1.16 : 1)
+      (b.defenseWeakUntil>game.tick ? 1.16 : 1) *
+      (committed ? .7 : 1)
     )
   );
   if (move.telegraphKind === "cataclysm_safe_zone" && game.activeSafeZone) {
@@ -811,7 +821,7 @@ function applyHit(a, b, move, point, game) {
       return;
     }
   }
-  const armor = b.move?.armor && b.age < b.move.activeEnd;
+  const armor = committed || (b.move?.armor && b.age < b.move.activeEnd && b.moveKey!=="awaken");
   const perfectGuard=block && b.state==="GuardStart" && b.age<=2;
   const counterHit=!block&&!armor&&b.move&&b.age<b.move.start;
 
@@ -822,7 +832,8 @@ function applyHit(a, b, move, point, game) {
   const rawStop = move.stop ?? (tier === "skill" ? 6 : tier === "heavy" ? 5 : 3);
   const stop = Math.max(2, Math.min(tier === "light" ? 3 : 5, Math.round(rawStop * combat.hitStopScale)));
   a.freeze = Math.max(a.freeze, stop);
-  b.freeze = Math.max(b.freeze, stop);
+  // Avoid repeated hit-stop stalling the protected cast indefinitely.
+  b.freeze = Math.max(b.freeze, committed ? 0 : stop);
 
   if (!block) {
     b.counterStrike = 90;
@@ -953,7 +964,7 @@ function applyHit(a, b, move, point, game) {
     kind: block ? "block" : "hit",
     stage: "impact",
     tier,
-    perfectGuard,counterHit:Boolean(counterHit),
+    perfectGuard,counterHit:Boolean(counterHit), armored:committed,
     vfxKind: move.vfxKind ?? null,
     ...(move.fxFrom ? {fxFrom:move.fxFrom} : {}),
     x: point[0],
@@ -1625,7 +1636,7 @@ export class GameLoop {
         const origin=event.anchor??event.source;
         const {damage,range,depth,push,lift}=event.action;
         if(Math.abs(t.x-origin.x)<=range&&Math.abs(t.y-origin.y)<=depth&&Math.abs(t.z-origin.z)<115){
-          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,fxFrom:event.anchor,vfxKind:event.action.kind==="grab"&&event.source.id==="chi"?"metal_slam":event.vfxKind},
+          applyHit(event.source,t,{damage,push,lift,stop:2,stun:12,key:event.key??"skill2",tag:null,breakArmor:event.action.kind==="grab",fxFrom:event.anchor,vfxKind:event.action.kind==="grab"&&event.source.id==="chi"?"metal_slam":event.vfxKind},
             [t.x,t.y,t.z+74],this);
         }
       }
