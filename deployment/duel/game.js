@@ -173,7 +173,7 @@ function showSettlement(outcome,hero,context,{next=false,duel=false}={}){
   $("result-title").textContent=outcome==="win"?"作戰勝利":outcome==="draw"?"平手":"作戰失敗";
   $("result-subtitle").textContent=kitProfiles[hero?.id]?.name??"研究員";
   const stats=battleStats;
-  const values=[["戰鬥時間",battleTime(stats.ticks)],["剩餘生命",Math.ceil(hero?.hp??0)+" / "+(hero?.maxHp??0)],["輸出傷害",Math.round(stats.damageDealt)],["承受傷害",Math.round(stats.damageTaken)],["命中次數",stats.hits],["受到命中",stats.received],["成功格擋",stats.guards],["最高連擊",stats.maxCombo],["技能施放",stats.skills],["大絕施放",stats.ultimate],["普攻施放",stats.attacks],duel?["攻擊遭格擋",stats.blocked]:["擊倒敵人",stats.defeated]];
+  const values=[["戰鬥時間",battleTime(stats.ticks)],["剩餘生命",Math.ceil(hero?.hp??0)+" / "+(hero?.maxHp??0)],["輸出判定傷害",Math.round(stats.damageDealt)],["承受判定傷害",Math.round(stats.damageTaken)],["命中次數",stats.hits],["受到命中",stats.received],["成功格擋",stats.guards],["最高連擊",stats.maxCombo],["技能施放",stats.skills],["大絕施放",stats.ultimate],["普攻施放",stats.attacks],duel?["攻擊遭格擋",stats.blocked]:["擊倒敵人",stats.defeated]];
   $("result-stats").replaceChildren(...values.map(([label,value])=>{
     const cell=document.createElement("div");cell.className="result-stat";
     const caption=document.createElement("small");caption.textContent=label;
@@ -482,6 +482,7 @@ function connectDuelSocket(initialPayload) {
     }
 
     if (msg.type === "left") {
+      if(settlement?.duel)return;
       $("status").textContent = "對手已離開房間。";
       leaveDuelRoom("對手已離開房間。");
       return;
