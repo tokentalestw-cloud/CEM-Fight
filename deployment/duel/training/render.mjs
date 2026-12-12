@@ -346,6 +346,10 @@ export class CameraController {
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
     const legacyGrade = painted && !replacement ? legacyBackdropGrade(game.map) : null;
+    if (!legacyGrade && this.legacyHarmonyLayer) {
+      this.legacyHarmonyLayer.width=1; this.legacyHarmonyLayer.height=1;
+      this.legacyHarmonyImage=null; this.legacyHarmonyGrade=null;
+    }
     if (legacyGrade && back?.complete && back.naturalWidth) {
       const layer = this.legacyHarmonyLayer ??= document.createElement("canvas");
       if(layer.width!==w || layer.height!==h || this.legacyHarmonyImage!==back || this.legacyHarmonyGrade!==legacyGrade){
@@ -531,7 +535,7 @@ export class CameraController {
         const filter = local ? ambientFilter + ` brightness(${(1+local.strength*.6).toFixed(3)})` : ambientFilter;
         for (let j=beforeLen;j<commands.length;j++) {
           const command=commands[j];
-          command.tint=tint;
+          command.tint=command.tint ? command.tint.map((v,i)=>v*tint[i]) : tint;
           command.ambientFilter=filter;
         }
       }
