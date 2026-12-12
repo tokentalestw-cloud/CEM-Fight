@@ -349,7 +349,7 @@ export class CameraController {
     const reduceStage = this.stagePresentation && effects.reducedMotion;
     const ambientTick = reduceStage ? 0 : game.tick;
     const legacyGrade = painted && !replacement ? legacyBackdropGrade(game.map) : null;
-    if (!legacyGrade && this.legacyHarmonyLayer) {
+    if (!legacyGrade && this.legacyHarmonyImage && this.legacyHarmonyLayer) {
       this.legacyHarmonyLayer.width=1; this.legacyHarmonyLayer.height=1;
       this.legacyHarmonyImage=null; this.legacyHarmonyGrade=null;
     }
@@ -613,7 +613,7 @@ export class CameraController {
           ctx.filter = "brightness(1.26)";
           flashBudget--;
         }
-        else if (effects.quality > 1 && c.ambientFilter && "filter" in ctx) {
+        else if (effects.quality > 1 && game.mode !== "versus" && c.ambientFilter && "filter" in ctx) {
           ctx.filter = c.ambientFilter;
         }
         // Affine transform mapping (0,0)->(q0,q1), (sw,0)->(q2,q3), (0,sh)->(q4,q5)

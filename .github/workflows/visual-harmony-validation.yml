@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/chatgpt-visual-harmony-41]
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,3 +25,23 @@ jobs:
         run: node --test tests/visual-harmony.test.mjs
       - name: JavaScript unit regression
         run: node --test tests/*.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Duel transport syntax
+        run: |
+          node --input-type=module --check < deployment/duel/game.js
+          python -m py_compile deployment/server.py tests/duel_latency.py
+      - name: Shared-core two-client WebSocket smoke
+        run: |
+          pip install -r requirements.txt
+          python -m unittest discover -s tests -p 'test_snapshot_sender.py' -v
+          CEM_DUEL_CORE=shared PORT=3000 python deployment/server.py > /tmp/cem-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/cem-server.log' EXIT
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://localhost:3000/health; then break; fi
+            sleep 1
+          done
+          curl --fail http://localhost:3000/health
+          python tests/duel_latency.py
