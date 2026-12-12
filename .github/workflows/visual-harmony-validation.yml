@@ -60,3 +60,10 @@ jobs:
           node tests/browser-campaign-results.cjs
           node tests/browser-premium-controls.cjs
           CEM_TEST_URL=http://localhost:3000 node tests/browser-split-skills.cjs
+          CEM_HUD_SCREENSHOTS=/tmp/cem-hud node tests/browser-premium-hud.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: premium-hud-screenshots
+          path: /tmp/cem-hud
+          if-no-files-found: ignore
