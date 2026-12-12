@@ -14,7 +14,7 @@ import {StageAtmosphere, drawBossEntrance} from "./environment.mjs";
 import {preloadCinematic} from "./cinematic.mjs";
 import {observeControlVisibility} from "./control-visibility.mjs";
 // Combat Engine 3.0 — Interpolated WebGL/Canvas2D Renderer, Per-Researcher Audio & Debug Overlay
-import {StageLight} from "./stage-light.mjs";
+import {StageLight,sampleActorLight} from "./stage-light.mjs";
 import {AnimationController} from "./animator.mjs";
 import {SpriteBatch} from "./gpu-sprites.mjs";
 import {profiles} from "./moves.mjs";
@@ -509,11 +509,15 @@ export class CameraController {
         reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
       }
-      if (ambientTint) {
+      if (ambientTint && effects.quality > 1) {
+        const local = !effects.reducedMotion && f.hp>0
+          ? sampleActorLight(effects.pools.shockwaves.active,ix,iy,iz) : null;
+        const tint = local ? ambientTint.map((v,i)=>Math.min(1.12,v+local.rgb[i]*local.strength)) : ambientTint;
+        const filter = local ? ambientFilter + ` brightness(${(1+local.strength*.6).toFixed(3)})` : ambientFilter;
         for (let j=beforeLen;j<commands.length;j++) {
           const command=commands[j];
-          command.tint=ambientTint;
-          command.ambientFilter=ambientFilter;
+          command.tint=tint;
+          command.ambientFilter=filter;
         }
       }
       // Apply characterHeight viewport normalizer around screen foot anchor
