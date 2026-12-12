@@ -43,6 +43,8 @@ fs.mkdirSync(output,{recursive:true});
         }
         const result=await page.evaluate(async id=>{
           const {camera}=window.__cemEngine3;
+          const {rigSurface}=await import("/duel/ui/rig-review/sandbox.mjs");
+          const [ox,oy]=rigSurface(id,0);
           const {GameLoop}=await import("/duel/ui/training/engine.mjs");
           const {EffectManager}=await import("/duel/ui/training/vfx.mjs");
           const game=new GameLoop(id,{mode:"solo",chapter:1,stageIndex:0});
@@ -64,7 +66,7 @@ fs.mkdirSync(output,{recursive:true});
               const out=document.createElement("canvas");
               out.width=390;out.height=320;
               const ctx=out.getContext("2d");
-              ctx.drawImage(c.image,({xiang:265,fu:245,yun:70})[id],145,390,320,0,0,390,320);
+              ctx.drawImage(c.image,({xiang:265,fu:245,yun:70})[id]+ox-110,oy-45,390,320,0,0,390,320);
               snap=out.toDataURL();
             }
           }

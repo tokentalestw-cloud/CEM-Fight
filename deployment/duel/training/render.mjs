@@ -412,10 +412,15 @@ export class CameraController {
       const backdropCamera = reduceStage ? 480 : this.x;
       const layer=this.staticBackground;
       if (layer) {
-        if (this.staticBackgroundImage!==harmonyImage || layer.width!==w || layer.height!==h) {
-          layer.width=w;
-          layer.height=h;
-          drawHarmonyBackdrop(layer.getContext("2d"),harmonyImage,w,h,480);
+        // A cached painted scene must follow the same parallax as the direct path.
+        if (this.staticBackgroundImage!==harmonyImage || layer.width!==w || layer.height!==h ||
+            this.backdropCamera!==backdropCamera) {
+          if(layer.width!==w)layer.width=w;
+          if(layer.height!==h)layer.height=h;
+          const paint=layer.getContext("2d");
+          paint.clearRect(0,0,w,h);
+          drawHarmonyBackdrop(paint,harmonyImage,w,h,backdropCamera);
+          this.backdropCamera=backdropCamera;
           this.staticBackgroundImage=harmonyImage;
         }
         ctx.save();

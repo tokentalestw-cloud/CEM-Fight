@@ -26,3 +26,12 @@ CHROMIUM_PATH=/usr/bin/chromium CEM_DEPTH_CAST=1 CEM_BENCH_ACTORS=2 CEM_INTEGRAT
 [上舊下新](evidence/depth-6/heads-comparison.jpg) · [九位角色訓練截圖裁切](evidence/depth-6/heads.jpg) · [完整訓練畫面](evidence/depth-6/training-heads.jpg)
 
 Chromium 844×390 DPR 2。tests/browser-battle-heads.cjs 驗證九人載入雙骨架、轉左、觸控技能一進入冷卻。修正阿民頸部遮罩後複查左右朝向。三人 150 步比較、144 項 JS、阿民和薇薇雙端換裝重連通過。本次未重測 FPS，尚未完成所有動作與服裝的逐格驗收。
+
+## 6.2 倒地與起身裁切
+
+原本的骨架畫布固定向左保留 110 像素。角色倒下時，頭部或鞋子會超出邊界。依九人的動作範圍配置獨立畫布和局部原點，沿用 6.1 頭身比例與世界座標。另修復小萱植物術典的取景，背景快取納入鏡頭位置。
+
+- [福哥重擊小雲，左倒地右起身，上舊下新](evidence/depth-6/knockdown-compare.jpg)。Chromium 訓練場，固定起始位置，重擊後第 9 步倒地與起身畫面，舊版僅換回 b94a38f 的 sandbox.mjs。兩次小雲均剩 450 HP。[完整戰鬥畫面](evidence/depth-6/knockdown.jpg)
+- [九人骨架姿勢檢查，左兩欄舊版右兩欄新版](evidence/depth-6/pose-coverage.jpg)。每格適配檢視區，僅用於確認缺角。
+- browser-pose-coverage.cjs 逐步驗證 19 套造型共 629 組動作，每種畫布密度各 15,588 次取樣。原生與低解析最少分別留 30 與 18 像素。每套造型搭配一種裝備組合，沒有涵蓋全部裝備排列。
+- CEM_DEPTH_CAST=1 執行 browser-nine-rig-integration.cjs，629 組通過，快取和直接繪製畫面平均像素差由 3.83 降至 0。另通過 browser-character-depth、browser-battle-heads、144 項 Node 及 6 項 Python。未實測 iPhone 或重新量測 FPS。

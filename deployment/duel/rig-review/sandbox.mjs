@@ -1,3 +1,4 @@
+import {largeHeads} from "../training/depth.mjs";
 import {skillGesture,skillPolish,skillMotion} from "../training/skill-motion.mjs";
 import {groundContact} from "./ground-contact.mjs";
 import {trackRigBounds,rigQuad} from "./rig-bounds.mjs";
@@ -33,13 +34,28 @@ export function cleanReference(image){
   return source;
 }
 
+// Source-space padding measured across clips including rolled ground poses.
+// Only the offscreen origin moves. px/py compensate in both the projected quad
+// and the world-space joints, so neither stance nor skill anchors drift.
+const envelopes={
+  xiang:[204,308,1056,960],
+  fu:[110,190,800,768], sheng:[110,190,800,784], qi:[110,210,848,864],
+  xuan:[300,110,800,816], chi:[310,110,816,848], min:[310,110,832,848],
+  wei:[270,110,896,832], yun:[310,110,816,832]
+};
+export function rigSurface(character,sourceHeight){
+  return largeHeads && Object.hasOwn(envelopes,character)
+    ? envelopes[character] : [110,190,1024,sourceHeight>450?sourceHeight+260:640];
+}
+
 export function createRigPainter(source,wardrobe,{network=false,character="xiang"}={}){
   const params=new URLSearchParams(location.search);
   // Work in asset pixels, resolving into a smaller intermediate surface only in
   // the network-rendering experiment. Physics and attachment coordinates stay native.
   const density=network && params.get("rigSurface")==="low" ? .65 : 1;
-  const offset=[110,190], logicalHeight=source.height>450?offset[1]+source.height+70:640;
-  const width=Math.ceil(1024*density),height=Math.ceil(logicalHeight*density);
+  const [ox,oy,logicalWidth,logicalHeight]=rigSurface(character,source.height);
+  const offset=[ox,oy];
+  const width=Math.ceil(logicalWidth*density),height=Math.ceil(logicalHeight*density);
   const frame=Object.assign(canvas(width,height),{complete:true,naturalWidth:width,naturalHeight:height});
   const frameCtx=frame.getContext("2d");
   const bounds=(params.get("rigCrop")==="1" || params.get("visualHarmony")==="60")?trackRigBounds(frameCtx,width,height):null;

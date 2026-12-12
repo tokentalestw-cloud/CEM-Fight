@@ -134,6 +134,13 @@ export class SkinManager {
       for(const layer of def.layers)if(Object.hasOwn(yunDetail,layer.id))Object.assign(layer,yunDetail[layer.id]);
     }
     if(largeHeads)fitHead(def,this.character);
+    if(largeHeads && id==="xuan-equipment"){
+      // Keep the book cover, spine and supporting fingers, excluding baked leaves.
+      Object.assign(def.layers.find(l=>l.slot==="blade"),{
+        crop:[215,87,133,111],pivot:[23,96],
+        mask:[[0,77],[39,8],[91,17],[126,4],[91,72],[49,110],[34,96],[36,87]]
+      });
+    }
     return validateDefinition(def);
   }
   async image(path){

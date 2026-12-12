@@ -7,7 +7,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
  try{
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
   const errors=[]; page.on("pageerror",error=>errors.push(error.message));
-  await page.goto(base+"/training/?r01rig=1&rigCrop=1&staticBackground=1");
+  await page.goto(base+"/training/?r01rig=1&rigCrop=1&staticBackground=1"+(process.env.CEM_DEPTH_CAST==="1"?"&visualHarmony=60":""));
   await page.waitForFunction(()=>window.__cemEngine3?.camera.reviewSkinStats&&window.__cemEngine3.camera.staticBackgroundImage);
   const result=await page.evaluate(async()=>{
    const root="/duel/ui/";
