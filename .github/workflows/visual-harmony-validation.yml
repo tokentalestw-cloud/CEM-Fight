@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45, feature/readability-46, feature/campaign-flow-47, feature/stage-art-48, feature/ultimate-scene-49, feature/fab-crisis-50]
+    branches: [feature/chatgpt-visual-harmony-41, feature/duel-latency-42, feature/campaign-results-43, feature/premium-combat-controls-44, feature/premium-hud-45, feature/readability-46, feature/campaign-flow-47, feature/stage-art-48, feature/ultimate-scene-49, feature/fab-crisis-50, feature/fab-crisis-fourth-skill-501]
   workflow_dispatch:
 permissions:
   contents: read
