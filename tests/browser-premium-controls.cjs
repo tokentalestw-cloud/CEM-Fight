@@ -20,11 +20,15 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
     update(profiles[id],{skill1:1.5,skill2:0,awaken:0},0);
     const s1=root.querySelector('[data-action="skill1"]');
     result[result.length-1].cooling=s1.classList.contains("cooling")&&s1.querySelector("small").textContent==="1.5";
-    result[result.length-1].unavailable=root.querySelector('[data-action="skill2"]').classList.contains("unavailable");
+    const s2=root.querySelector('[data-action="skill2"]');
+    result[result.length-1].unavailable=s2.classList.contains("unavailable")&&s2.dataset.skillState==="energy"&&s2.querySelector("small").textContent.includes("缺");
+    result[result.length-1].readable=getComputedStyle(s2).opacity==="1"&&getComputedStyle(s2.querySelector("b")).color==="rgb(255, 255, 255)"&&parseFloat(getComputedStyle(s2.querySelector("b")).fontSize)>=11&&s1.dataset.skillState==="cooldown";
+    update(profiles[id],{skill1:0,skill2:0,awaken:0},1000,1,{hp:100,state:"Idle",immobilizedUntil:20},10);
+    result[result.length-1].locked=s2.dataset.skillState==="locked"&&s2.querySelector("small").textContent==="束縛中";
    }
    return result;
   });
-  for(const row of results){assert.equal(row.id,row.theme);assert.equal(row.icons,7);assert.equal(row.frames,7);assert.ok(row.ready&&row.cooling&&row.unavailable);assert.deepEqual(row.labels,["閃避","防禦","跳躍","技能1","技能2","大絕","攻擊"]);}
+  for(const row of results){assert.equal(row.id,row.theme);assert.equal(row.icons,7);assert.equal(row.frames,7);assert.ok(row.ready&&row.cooling&&row.unavailable&&row.readable&&row.locked,JSON.stringify(row));assert.deepEqual(row.labels,["閃避","防禦","跳躍","技能1","技能2","大絕","攻擊"]);}
   for(const [width,height] of [[667,375],[844,390],[932,430]]){
    await page.setViewportSize({width,height});
    const boxes=await page.locator("#touch .actions button").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}}));
