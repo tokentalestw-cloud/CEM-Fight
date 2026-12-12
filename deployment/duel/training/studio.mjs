@@ -89,9 +89,9 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)audio.music
 
 let previewPainter,previewLoaded;
 async function previewWardrobe(lineup){
-  const {pilotFor}=await import("./depth.mjs");
+  const {pilotFor,largeHeads}=await import("./depth.mjs");
   if(game.players!==lineup)return;
-  const fighters=lineup.filter(f=>pilotFor(f.id));
+  const fighters=lineup.filter(f=>!f.enemyArt && (largeHeads || pilotFor(f.id)));
   for(const f of fighters)f.cosmetics??={};
   previewPainter??=import("../rig-review/duel-skins.mjs").then(m=>m.setupDuelSkins(camera));
   const paint=await previewPainter;

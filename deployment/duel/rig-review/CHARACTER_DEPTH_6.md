@@ -18,3 +18,11 @@
 ```sh
 CHROMIUM_PATH=/usr/bin/chromium CEM_DEPTH_CAST=1 CEM_BENCH_ACTORS=2 CEM_INTEGRATION_VARIANT=combined CEM_BENCH_QUALITY=2 CEM_BENCH_SECONDS=15 CEM_TEST_RIG=1 CEM_BENCH_HARMONY=60 node tests/browser-wardrobe-endurance.cjs
 ```
+
+## 6.1 實戰頭身比例
+
+在 60 預覽中覆寫上述 6.0 比例。以原始頸部支點為中心，R01 至 R09 頭部線性倍率依序為 1.30、1.29、1.32、1.29、1.23、1.25、1.28、1.26、1.26。戰鬥身體、腳底、武器及 HUD 肖像不隨頭部放大。訓練場加上 &heads=classic 可比較上一版。僅套用至骨架動作，Atlas 回退限制仍在。
+
+[上舊下新](evidence/depth-6/heads-comparison.jpg) · [九位角色訓練截圖裁切](evidence/depth-6/heads.jpg) · [完整訓練畫面](evidence/depth-6/training-heads.jpg)
+
+Chromium 844×390 DPR 2。tests/browser-battle-heads.cjs 驗證九人載入雙骨架、轉左、觸控技能一進入冷卻。修正阿民頸部遮罩後複查左右朝向。三人 150 步比較、144 項 JS、阿民和薇薇雙端換裝重連通過。本次未重測 FPS，尚未完成所有動作與服裝的逐格驗收。

@@ -1,3 +1,4 @@
+import {largeHeads} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
 import {createBattleStats,recordBattleEvents} from "./training/battle-results.mjs";
 import {renderBattleResult} from "./training/battle-results-view.mjs";
@@ -461,7 +462,7 @@ const cosmeticSandbox = !solo && new URLSearchParams(location.search).get("cosme
 let cosmeticPainter;
 
 function renderDuelCosmetics(fighters) {
-  if (!cosmeticSandbox || !fighters.some(fighter => fighter.cosmetics)) return;
+  if ((!cosmeticSandbox && !largeHeads) || !fighters.some(fighter => fighter.cosmetics)) return;
   cosmeticPainter ??= import("./rig-review/duel-skins.mjs").then(({setupDuelSkins}) => setupDuelSkins(camera));
   cosmeticPainter.then(update => update(fighters)).catch(() => {});
 }
@@ -579,7 +580,7 @@ function connectDuelSocket(initialPayload) {
       const mapped = msg.fighters.map((sf, idx) => mapServerFighterToEngine(sf, idx, prevPlayers[idx], tick));
       if(!settlement){duelStartTick??=tick; battleStats.ticks=Math.max(battleStats.ticks,tick-duelStartTick);recordBattleEvents(battleStats,msg.events,netSession?.slot??0);}
 
-      for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? null;
+      for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? (largeHeads ? {} : null);
       renderDuelCosmetics(mapped);
 
       // Emit Engine 3.0 VFX & Audio for server combat events

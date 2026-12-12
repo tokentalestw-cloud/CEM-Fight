@@ -1,4 +1,4 @@
-import {headFactor,depthPreview} from "../training/depth.mjs";
+import {headFactor,depthPreview,largeHeads} from "../training/depth.mjs";
 import {attachmentTransforms,originalOrder,drawSeamPatches} from "./rig.mjs";
 
 export const defaults=Object.freeze({skin:"original",weapon:"energy",accessory:"default"});
@@ -101,6 +101,22 @@ const yunDetail={
  }
 };
 
+// Full crown and collar outlines in each original sheet. Pivot stays at the neck.
+const headShapes={
+  chi:[[148,142],[0,0],[190,0],[184,131],[165,141],[103,119],[74,152],[98,223],[0,223]],
+  xuan:[[152,135],[0,0],[207,0],[193,103],[219,152],[167,118],[111,117],[80,157],[88,210],[0,210]],
+  min:[[152,137],[63,0],[172,0],[170,96],[177,112],[159,153],[144,162],[111,138],[87,129],[63,139]],
+  wei:[[234,130],[70,0],[257,0],[258,83],[246,113],[233,127],[200,98],[158,105],[149,145],[102,176],[70,176]]
+};
+function fitHead(def,id){
+  const layer=def.layers.find(l=>l.id==="head" && l.source==="approved");
+  if(!layer || !Object.hasOwn(headShapes,id))return;
+  const [pivot,...mask]=headShapes[id];
+  layer.crop=[0,0,Math.max(...mask.map(p=>p[0])),Math.max(...mask.map(p=>p[1]))];
+  layer.pivot=pivot;
+  layer.mask=mask;
+}
+
 export class SkinManager {
   constructor({approved,character="xiang", budget=6*1024*1024}={}){
     this.approved=approved;
@@ -117,6 +133,7 @@ export class SkinManager {
     if(depthPreview && this.character==="yun" && ["yun-field","yun-alt","yun-equipment"].includes(id)){
       for(const layer of def.layers)if(Object.hasOwn(yunDetail,layer.id))Object.assign(layer,yunDetail[layer.id]);
     }
+    if(largeHeads)fitHead(def,this.character);
     return validateDefinition(def);
   }
   async image(path){
