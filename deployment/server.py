@@ -687,14 +687,15 @@ class Room:
             state.update(self.shared_state,sharedCore=True)
         if self.cosmetics:
             state["cosmetics"] = self.cosmetics
-        for player in tuple(self.players):
-            socket = player.socket
-            if socket is None:
-                continue
+        # Peers must not wait behind each other's socket writes.
+        async def send_state(socket):
             try:
                 await asyncio.wait_for(socket.send_json(state), 0.12)
             except (ConnectionError, TimeoutError):
                 await socket.close()
+
+        await asyncio.gather(*(send_state(p.socket) for p in tuple(self.players)
+                               if p.socket is not None))
 
 
 def core_request(room, now):
