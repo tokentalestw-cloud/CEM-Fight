@@ -1,3 +1,4 @@
+import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
@@ -269,6 +270,9 @@ export class CameraController {
     ctx.save();
     ctx.clearRect(0, 0, w, h);
     const [a] = game.players;
+    const hudScope=game.mode+"|"+game.map+"|"+(game.soloWaveIndex??0);
+    if(this.hudScope!==hudScope||game.tick<(this.hudTick??0))this.damageBars.clear();
+    this.hudScope=hudScope;this.hudTick=game.tick;
     const focusFighter = game.players[game.focusSlot ?? 0] ?? a;
     const base = Math.max(w / 960, h / 500);
 
@@ -737,20 +741,10 @@ export class CameraController {
         ctx.textAlign = "start";
       }
 
-      // Floating HP bar for Solo Campaign enemies
+      // Compact enemy plates track real health and use stable identities.
       if (game.mode === "solo" && f.slot > 0 && f.hp > 0) {
-        const bw = 64;
-        const bx = x - bw * 0.5;
         const by = y - z - (f.enemyArt ? Math.max(45, 148 * f.visualScale * charScale + 11) : 166 * charScale + 12);
-        ctx.fillStyle = "#081422cc";
-        ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
-        ctx.fillStyle = "#4be3d4";
-        ctx.fillRect(bx, by, (bw * f.hp) / f.maxHp, 5);
-        ctx.font = "700 11px system-ui, sans-serif";
-        ctx.fillStyle = "#eef7ff";
-        ctx.textAlign = "center";
-        ctx.fillText(f.displayName ?? profiles[f.id].name, x, by - 4);
-        ctx.textAlign = "start";
+        drawEnemyHUD(ctx,f,x,by,delta,this.damageBars,"enemy:"+f.slot+":"+f.id);
       }
 
       if (debug) {
@@ -798,6 +792,7 @@ export class CameraController {
   _drawHud(ctx, game, delta, reduceStage) {
     const [a] = game.players;
     const time = (game.tick / 60) | 0;
+    this.hudUnit=game.mode==="versus"?1:60;
 
     if (game.mode === "solo") {
       const aliveEnemies = game.players.slice(1).filter(e => e.hp > 0);
@@ -824,27 +819,7 @@ export class CameraController {
       if (game.chapter === 2 && game.isBossStage && leadEnemy) {
         const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
         const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
-        const bx = 180, by = 74, bw = 600, bh = 48;
-        ctx.fillStyle = this.harmony?.panel ?? "rgba(12, 8, 24, 0.88)";
-        ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = game.bossPhase === 3 ? "#ff5c93" : game.bossPhase === 2 ? "#66f2ff" : "#e6c367";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(bx, by, bw, bh);
-        ctx.fillStyle = "#fff4d1";
-        ctx.font = "800 13px system-ui";
-        ctx.fillText(`★ ${CH2_BOSS_ZEPHYR_X.name}`, bx + 12, by + 17);
-        ctx.fillStyle = game.bossPhase === 3 ? "#ff8cb8" : game.bossPhase === 2 ? "#7ef4ff" : "#ffd980";
-        ctx.font = "700 12px system-ui";
-        ctx.textAlign = "right";
-        ctx.fillText(`${pInfo.nameZh}${leadEnemy.shieldTicks > 0 ? " · 🛡護盾中" : ""}  (${Math.ceil(leadEnemy.hp)}/${leadEnemy.maxHp})`, bx + bw - 12, by + 17, bw * .52);
-        ctx.textAlign = "start";
-        const pct = (leadEnemy.hp / Math.max(1, leadEnemy.maxHp)) * 100;
-        const barColor = game.bossPhase === 3 ? "#ff4d7d" : game.bossPhase === 2 ? "#47e3ff" : "#f5ba42";
-        drawBevelBar(ctx, bx + 12, by + 25, pct, barColor, bw - 30, 14);
-        // 70% and 30% Phase threshold ticks
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.fillRect(bx + 15 + (bw - 30) * 0.30, by + 23, 2, 18);
-        ctx.fillRect(bx + 15 + (bw - 30) * 0.70, by + 23, 2, 18);
+        drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,pInfo.nameZh);
 
         if (this.stagePresentation && game.bossIntroTicks===0) this.encounter.banner(ctx,game,reduceStage);
         if (this.stagePresentation && game.bossIntroTicks > 0) {
@@ -874,7 +849,9 @@ export class CameraController {
           ctx.fillStyle = "#d9edff";
           ctx.fillText(game.players.slice(2).map(p => `${p.displayName} ${p.hp > 0 ? Math.ceil(p.hp) + " HP" : "已擊退"}`).join("　·　"), 659, 98);
         }
-        if (leadEnemy) {
+        if(game.isBossStage && leadEnemy){
+          drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,game.hyAlliesCalled?"增援階段":"首領戰");
+        } else if (leadEnemy) {
           const cardTitle = game.isBossStage
             ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`
             : `${leadEnemy.displayName ?? profiles[leadEnemy.id].name}（剩 ${aliveEnemies.length}）`;
@@ -949,31 +926,11 @@ export class CameraController {
   }
 
   _drawFighterCard(ctx, f, x, wide, delta, label, compact = false, local = f.slot === 0) {
-    ctx.fillStyle = this.harmony?.panel ?? "#071321dc";
-    ctx.fillRect(x - 4, 9, wide + 49, 59);
-    ctx.fillStyle = f.slot === 0 ? (this.harmony?.trim ?? "#73d5fd") : f.team === 0 ? "#8ce9c1" : "#ff9b73";
-    ctx.fillRect(x - 4, 9, 2.5, 59);
     const portrait = f.enemyArt
       ? this.fighterAnimation(f).enemyImage
       : (profiles[f.id] && !profiles[f.id].encounterOnly
         ? (this.portraits[f.id] ??= sprite(f.id + "_portrait.png")) : null);
-    if (portrait?.complete && portrait.naturalWidth) {
-      ctx.drawImage(portrait, x, 12, 35, 47);
-    }
-    const pos = x + 38;
-    ctx.fillStyle = "#eaf3ff";
-    ctx.font = compact ? "bold 14px system-ui" : "bold 17px system-ui";
-    ctx.fillText(label, pos, 26);
-
-    const hp = (100 * f.hp) / Math.max(1, f.maxHp);
-    const prevHp = this.damageBars.get(f) ?? hp;
-    const trail = Math.max(hp, prevHp - delta * 42);
-    this.damageBars.set(f, trail);
-    drawBevelBar(ctx, pos, 34, trail, "#ffb55d", wide);
-    drawBevelBar(ctx, pos, 34, hp, hp < 28 ? "#ff706d" : profiles[f.id].color, wide);
-    ctx.fillStyle = "#dbeeff";
-    ctx.font = compact ? "bold 10px monospace" : "bold 12px monospace";
-    ctx.fillText(local ? `HP ${Math.ceil(f.hp)}  ·  技能能量 ${Math.floor(f.energy)}` : `HP ${Math.ceil(f.hp)}`, pos, 59);
+    drawPlayerHUD(ctx,f,profiles[f.id],portrait,x,wide,delta,label,compact,local,x>480,this.hudTick??0,this.hudUnit??60,this.damageBars,"card:"+f.slot+":"+f.id);
   }
 
   _drawDebugOverlay(ctx, game, p1Clip, effects, accelerated) {
