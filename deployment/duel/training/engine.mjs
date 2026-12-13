@@ -1020,6 +1020,12 @@ function trainingOpponentInput(a, b, tick, mode) {
   };
 }
 
+function pulseMove(move,pulse) {
+  if(move.vortex&&pulse>0)return {...move,push:315,lift:205};
+  if(move.finalImpulse&&pulse===move.windows?.length-1)return {...move,...move.finalImpulse};
+  return move;
+}
+
 export class GameLoop {
   constructor(id = "xiang", config = {}) {
     const mode = config.mode ?? "training";
@@ -1528,6 +1534,7 @@ export class GameLoop {
       }
 
       const move = attacker.move;
+      const impact = pulseMove(move,pulse);
       const projSpecs = move.projectiles ?? (move.projectile ? [move.projectile] : null);
       if (projSpecs && !attacker.emitted.has(pulse)) {
         const origin=attacker.castOrigin??attacker;
@@ -1554,7 +1561,7 @@ export class GameLoop {
             life: spec.life,
             ...(spec.kind==="floating_blade"?{targets:waveContacts[0]??=new Set(),visualLane:sIdx-1}:{}),
             ...(["thorn_field","fire_dragon"].includes(spec.kind)?{targets:new Set()}:{}),
-            move: {...move, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
+            move: {...impact, key: attacker.moveKey, damage: spec.damage, vfxKind: spec.kind ?? move.vfxKind}
           });
         }
       }
@@ -1576,7 +1583,7 @@ export class GameLoop {
         const target = this.players[tIdx];
         if (target.team === attacker.team || target.hp <= 0) continue;
         const key = pulse * 10 + target.slot;
-        if (!attacker.contacts.has(key) && recordContact(attacker, target, move.vortex&&pulse>0 ? {...move,push:315,lift:205} : move, box)) {
+        if (!attacker.contacts.has(key) && recordContact(attacker, target, impact, box)) {
           attacker.contacts.add(key);
           attacker.struck = true;
         }
@@ -1804,9 +1811,9 @@ export class FixedClock {
     this.accumulator = 0;
     this.previous = null;
   }
-  advance(ms, callback) {
+  advance(ms, callback, rate=1) {
     if (this.previous === null) this.previous = ms;
-    this.accumulator += Math.min(0.1, Math.max(0, (ms - this.previous) / 1000));
+    this.accumulator += rate * Math.min(0.1, Math.max(0, (ms - this.previous) / 1000));
     this.previous = ms;
     while (this.accumulator >= STEP) {
       callback();

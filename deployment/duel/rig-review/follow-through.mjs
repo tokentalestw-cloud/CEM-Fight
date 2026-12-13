@@ -28,6 +28,8 @@ export function gazePitch(f,actors){
 
 // Only change authored pose parameters outside attack contact. A late hand
 // follows the torso; the original target is exact on the first active tick.
+// Align the neck over the pelvis in neutral and recovery. Keep authored impact poses.
+const posture={xiang:-15,sheng:-15,qi:-21,wei:-11,chi:6,yun:1,xuan:-1};
 export function settleTarget(f,target,pilot,scale){
   const age=f.age??0,m=f.move;
   const style=motionStyle[f.id];
@@ -52,13 +54,14 @@ export function settleTarget(f,target,pilot,scale){
       if(!t)return target;
       const neutral={...f,state:"Idle",move:null,moveKey:null,vx:0,vy:0,age:0};
       const rest=pilot?pilot.target(neutral,scale):gaitPose(neutral,scale);
-      return {...target,params:target.params.map((v,i)=>v+(rest.params[i]-v)*t),
+      return {...target,params:target.params.map((v,i)=>v+(rest.params[i]+(i===2?(posture[f.id]??0):0)-v)*t),
         feet:target.feet.map((foot,i)=>foot.map((v,j)=>v+(rest.feet[i][j]-v)*t))};
     }
     return target;
   }
   if(!gait.has(f.state)&&f.state!=="Idle")return target;
   const params=target.params.slice();
+  params[2]+=(posture[f.id]??0)*(f.state.startsWith("Run")?.7:1);
   const weight=strength[f.id];
   if(f.state==="Idle"){
     const breath=Math.sin(age*2*Math.PI/(138+style.stride));

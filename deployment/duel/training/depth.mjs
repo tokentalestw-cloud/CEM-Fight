@@ -12,8 +12,8 @@ export const pilots=Object.freeze({
 export const pilotFor=id=>Object.hasOwn(pilots,id)?pilots[id]:null;
 // Only the live rig uses this scale. Keep the portrait sheet and world units independent.
 const battleHeads=Object.freeze({
-  fu:1.30, sheng:1.29, xiang:1.32, qi:1.29, xuan:1.23,
-  chi:1.25, min:1.28, wei:1.26, yun:1.26
+  fu:1.06, sheng:1.04, xiang:1.06, qi:1.04, xuan:1.04,
+  chi:1.05, min:1.06, wei:1.04, yun:1.05
 });
 export const largeHeads=depthPreview && new URLSearchParams(globalThis.location?.search).get("heads")!=="classic";
 export const headFactor=id=>largeHeads && Object.hasOwn(battleHeads,id)

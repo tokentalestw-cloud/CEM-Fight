@@ -8,6 +8,7 @@ export function installSkillSlice(profiles) {
   Object.assign(fu.moves.awaken,{
     windows:[[19,22],[28,31],[37,40]],activeEnd:40,end:61,cancelStart:57,cancelEnd:60,
     projectile:null,projectiles:[0,1,2].map((pulse)=>({...shot("fire_dragon",18,40,70,104,41,395+pulse*36,54),pulse})),
+    finalImpulse:{push:540,lift:390,down:true},
     damage:18,burn:{amount:3,pulses:3,interval:18},push:145,lift:0,down:false
   });
   fu.labels=["炎拳","炎衝","火龍"];

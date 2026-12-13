@@ -1,3 +1,4 @@
+import {World} from "../astra/world.mjs";
 import {depthPreview,preloadCanopy,canopyPass,castPose} from "./depth.mjs";
 import {preloadHarmonyMotion} from "./visual-motion41.mjs";
 import {StageRim} from "./stage-rim.mjs";
@@ -121,7 +122,11 @@ export class CameraController {
     if(params.get("staticBackground")==="1"){
       this.staticBackground=document.createElement("canvas");
     }
-    this.gpu = renderer === "canvas2d" ? null : new SpriteBatch(this.gpuCanvas, {force: renderer === "webgl"});
+    if(depthPreview&&!this.visualHarmony&&!renderer&&!params.has('cosmetics')&&params.get('view')!=='2d'){
+      try{this.astra=new World(this.gpuCanvas);}
+      catch(error){console.warn("WebGL 2 unavailable, restoring classic view",error);}
+    }
+    this.gpu = this.astra || renderer === "canvas2d" ? null : new SpriteBatch(this.gpuCanvas, {force: renderer === "webgl"});
     this.resolutionScale = 1;
     this.frameBudget = 0;
     this.samples = 0;
@@ -160,6 +165,7 @@ export class CameraController {
     this.canvas.width = pixelWidth;
     this.canvas.height = pixelHeight;
     for (const layer of [this.gpuCanvas, this.overlay]) {
+      if(this.astra&&layer===this.gpuCanvas)continue;
       layer.width = pixelWidth;
       layer.height = pixelHeight;
     }
@@ -181,6 +187,7 @@ export class CameraController {
   }
 
   prepare(players) {
+    if(this.astra)return [];
     for(const fighter of players)preloadCinematic(fighter.id);
     const keys = players.map(p => (p.enemyArt ? `${p.id}:${p.enemyArt}` : p.id)).sort().join(",");
     if (keys !== this.lineup) {
@@ -214,6 +221,7 @@ export class CameraController {
   }
 
   preloadLineup(players, stage) {
+    if(this.astra){this.astra.reset();return Promise.resolve();}
     const harmonyMotion = this.harmony41 ? preloadHarmonyMotion() : null;
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
     if(players.some(f=>f.id==="qi"))preloadR04Art();
@@ -308,6 +316,25 @@ export class CameraController {
     const hudScope=game.mode+"|"+game.map+"|"+(game.soloWaveIndex??0);
     if(this.hudScope!==hudScope||game.tick<(this.hudTick??0))this.damageBars.clear();
     this.hudScope=hudScope;this.hudTick=game.tick;
+    if(this.astra&&!debug&&!this.astra.renderer.getContext().isContextLost()){
+      ctx.restore();
+      this.gpuCanvas.hidden=false;
+      this.harmony=this.sceneMaterial(game.map);
+      const hud=this.foreground;
+      hud.clearRect(0,0,w,h);
+      this.astra.quality=this.quality;
+      if(effects.shakeEnabled===false)this.astra.shake=0;
+      if(!this.hitFlashEnabled)this.astra.flash.intensity=0;
+      this.astra.draw(game,previous,alpha,delta,hud,w,h,this.updateControlVisibility);
+      this.updateControlVisibility();
+      hud.save();
+      hud.scale(w/960,w/960);
+      this._drawHud(hud,game,delta,effects.reducedMotion);
+      drawFabHud(hud,game);
+      hud.restore();
+      if(this.canvas.dataset.renderer!=="three")this.canvas.dataset.renderer="three";
+      return;
+    }
     const focusFighter = game.players[game.focusSlot ?? 0] ?? a;
     const base = Math.max(w / 960, h / 500);
 

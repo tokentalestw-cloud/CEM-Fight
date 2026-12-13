@@ -1,3 +1,4 @@
+import {showModel} from "./astra/showcase.mjs";
 import {largeHeads,depthPreview} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
 import {createBattleStats,recordBattleEvents} from "./training/battle-results.mjs";
@@ -120,6 +121,8 @@ if(solo){
     if(!rosterIds.includes(id))return;
     for(const button of picker.querySelectorAll("button")){
       const selected=button.dataset.fighter===id;
+      const tile=button.querySelector(".researcher-face");
+      if(tile){tile.style.visibility="";if(selected)showModel(tile,id);}
       button.classList.toggle("selected",selected);button.setAttribute("aria-pressed",String(selected));
     }
     $("campaign-character-detail").textContent=p.name+" · "+p.role+" ｜ HP "+p.hp+" · 氣 "+p.mp+" ｜ "+p.labels.join(" / ");
@@ -170,6 +173,7 @@ function previewResearcher(){
   const tag=document.createElement("strong");
   tag.textContent=visuals[id].number+"  /  "+profile.name;
   identity.replaceChildren(faceTile(id,profile.color),tag);
+  showModel(identity.firstElementChild,id);
 }
 $("fighter").addEventListener("change",previewResearcher);
 previewResearcher();
@@ -301,7 +305,7 @@ async function startSoloCampaign(overrideStageIndex = null) {
   camera.resize();
   await Promise.all([
     camera.preloadLineup(campaign.players, campaign.map),
-    camera.harmony41 ? preparePreviewOutfit(campaign.players[0]) : Promise.resolve()
+    !camera.astra && camera.harmony41 ? preparePreviewOutfit(campaign.players[0]) : Promise.resolve()
   ]);
   if (soloGame !== campaign) return;
   snapCoords(campaign.players, soloPrev);
@@ -590,7 +594,7 @@ function connectDuelSocket(initialPayload) {
       if(!settlement){duelStartTick??=tick; battleStats.ticks=Math.max(battleStats.ticks,tick-duelStartTick);recordBattleEvents(battleStats,msg.events,netSession?.slot??0);}
 
       for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? (largeHeads ? defaultOutfit : null);
-      renderDuelCosmetics(mapped);
+      if(!camera.astra)renderDuelCosmetics(mapped);
 
       // Emit Engine 3.0 VFX & Audio for server combat events
       if (Array.isArray(msg.events) && msg.events.length) {
@@ -630,7 +634,8 @@ function connectDuelSocket(initialPayload) {
           }
         }
         if (vfxEvents.length) {
-          effects.add(vfxEvents, mapped);
+          if(camera.astra)camera.astra.events(vfxEvents,mapped);
+          else effects.add(vfxEvents, mapped);
           audio.play(vfxEvents);
           impactHaptics(vfxEvents,netSession?.slot ?? 0,hapticsEnabled);
         }
@@ -893,7 +898,8 @@ function frameLoop(now) {
       const events = soloGame.step(cmd);
       battleStats.ticks++;recordBattleEvents(battleStats,events);
       for(const foe of soloGame.players.slice(1))if(foe.hp<=0&&!countedDefeats.has(foe)){countedDefeats.add(foe);battleStats.defeated++;}
-      effects.add(events, soloGame.players);
+      if(camera.astra)camera.astra.events(events,soloGame.players);
+      else effects.add(events, soloGame.players);
       if (camera.stagePresentation && soloGame.chapter===2) camera.encounter.onEvents(soloGame,events);
       audio.play(events);
       impactHaptics(events,0,hapticsEnabled);
@@ -950,7 +956,7 @@ function frameLoop(now) {
             : "闖關失敗！點擊「重新挑戰本關」或「離開」重新調整研究員再戰。";
         }
       }
-    });
+    }, camera.astra?.rate);
 
     const hero = soloGame.players[0];
     updateSkillButtons(

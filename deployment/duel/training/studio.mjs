@@ -1,3 +1,4 @@
+import {showModel} from "../astra/showcase.mjs";
 import {depthPreview,largeHeads,pilotFor} from "./depth.mjs";
 import {faceTile} from "./portrait.mjs";
 import {productionManifest} from "./production-manifest.mjs";
@@ -108,7 +109,7 @@ function reset() {
   game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? "lawn");
   camera.resize();
   previewLoaded=camera.preloadLineup(game.players, game.map);
-  if(depthPreview && !rigSandbox && !mastery){
+  if(!camera.astra && depthPreview && !rigSandbox && !mastery){
     previewLoaded=Promise.all([previewLoaded,previewWardrobe(game.players).catch(()=>{})]);
   }
   game.opponent = oppMode;
@@ -216,6 +217,7 @@ function showProfile(id) {
   preview.append(art, caption);
   preview.className = "alpha-figure";
   area.append(preview);
+  if(camera.astra)showModel(art,id);
 
   const bars = document.createElement("div");
   bars.className = "alpha-stats";
@@ -240,6 +242,7 @@ function showProfile(id) {
     button.textContent = (skillIcons[m.tag]?.[i] ?? "✦") + " " + label;
     button.setAttribute("aria-label", "預覽" + label);
     button.onclick = () => {
+      if(camera.astra)showModel(art,id,key);
       const ticket = ++previewToken;
       art.src = id === "xiang" ? `/duel/art/train-xiang-skill${i + 1}-strike.webp` : `/duel/art/${id}_action.png`;
       setTimeout(() => {
@@ -385,7 +388,8 @@ function render(now) {
         if (["skill1", "skill2", "awaken"].includes(event.move)) stats.skill += event.amount;
       }
     }
-    effects.add(events, game.players);
+    if(camera.astra) camera.astra.events(events,game.players);
+    else effects.add(events, game.players);
     audio.muted = !$("sound").checked;
     audio.play(events);
     impactHaptics(events,f.slot,$("haptics").checked);
@@ -400,7 +404,7 @@ function render(now) {
     if(stepPending){stepPending=false;step();alpha=1;}
     game.players[0].legacyAnimation=masterySource.value==="legacy";
     if(masteryRate.value==="0")alpha=1;
-  }else alpha=clock.advance(now,step);
+  }else alpha=clock.advance(now,step,camera.astra?.rate);
 
   const f = game.players[0];
   updateTouchSkills(profiles[f.id], f.cooldown, f.energy, 60,f,game.tick);

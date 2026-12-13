@@ -1,3 +1,4 @@
+import {showModel} from "./astra/showcase.mjs";
 import {depthPreview} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
 const $ = id => document.getElementById(id);
@@ -6,6 +7,7 @@ let selected;
 function pose(id) {
   if (!selected) return;
   $("pose").src = asset(selected.poses[id].texture);
+  showModel($("pose"),selected.id,id==="action"?"Attack1":null);
   $("pose").alt = selected.name + (id === "idle" ? "待機" : "招式");
   for (const key of ["idle","action"]) $(key).setAttribute("aria-pressed", String(key === id));
 }

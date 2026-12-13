@@ -1,0 +1,66 @@
+const {chromium}=require("playwright");
+const assert=require('node:assert/strict');
+const base=process.env.CEM_TEST_URL||'http://localhost:3000';
+(async()=>{
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+try{
+  const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==="error"&&!m.text().includes('404'))errors.push(m.text().slice(0,160))});
+  p.setDefaultTimeout(60000);
+  await p.goto(base+'/characters/');
+  for(let i=0;i<9;i++){
+    await p.locator('#roster button').nth(i).click();
+    await p.tap('#action');
+    await p.waitForFunction(()=>document.querySelector('.portrait-stage canvas')?.width>0);
+  }
+  console.log('PASS roster x9');
+  await p.goto(base+'/training/?p1=xiang');
+  await p.waitForFunction(()=>window.__cemEngine3?.camera.astra?.framed);
+  await p.mouse.move(402,180);await p.mouse.down();await p.mouse.move(514,184);await p.mouse.up();
+  assert.ok(await p.evaluate(()=>window.__cemEngine3.camera.astra.orbitOffset>0));
+  await p.keyboard.down('d');
+  await p.waitForFunction(()=>window.__cemEngine3.game.players[0].x>393);
+  await p.keyboard.up('d');
+  await p.keyboard.press('j');
+  await p.waitForFunction(()=>window.__cemEngine3.game.displayDamage>0);
+  console.log('PASS orbit, approach, attack');
+  const touch=await p.context().newCDPSession(p);
+  const point=async(selector,id)=>{
+    const r=await p.locator(selector).boundingBox();
+    return {id,x:r.x+r.width/2,y:r.y+r.height/2};
+  };
+  const stick=await point('#stick',1),skill=await point('[data-action=skill1]',2);
+  const send=(type,...touchPoints)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints});
+  await send('touchStart',stick);
+  stick.x+=33;
+  await send('touchMove',stick);
+  await send('touchStart',stick,skill);
+  await p.waitForFunction(()=>window.__cemEngine3.input.axis.x>.3&&window.__cemEngine3.game.players[0].cooldown.skill1>0);
+  await send('touchCancel');
+  await p.waitForFunction(()=>window.__cemEngine3.input.axis.x===0&&!window.__cemEngine3.input.buttons.size);
+  console.log('PASS joystick + skill, then touch cancellation');
+  const stages=await p.evaluate(async()=>{
+    const {camera,effects}=window.__cemEngine3;
+    const {GameLoop}=await import('/duel/ui/training/engine.mjs');
+    const {buildFabAttack}=await import('/duel/ui/training/fab-boss.mjs');
+    const seen=[];
+    for(const chapter of [1,2])for(let stageIndex=0;stageIndex<6;stageIndex++){
+      const g=new GameLoop('xiang',{mode:'solo',chapter,allowChapter1StageSelect:true,stageIndex});
+      if(g.fabEncounter)g.fabEncounter.attack=buildFabAttack('wafer',...g.players,g.tick);
+      camera.draw(g,null,1,1/60,null,effects);
+      if(camera.astra.renderer.getContext().getError())throw Error(g.map);
+      seen.push(g.map);
+    }
+    return seen;
+  });
+  assert.equal(new Set(stages).size,12);
+  assert.deepEqual(errors,[]);
+  console.log('PASS',stages.join(','));
+  await p.goto(base+'/training/?view=2d');
+  await p.waitForFunction(()=>window.__cemEngine3?.camera._commands.some(c=>c.transient));
+  assert.deepEqual(errors,[]);
+  console.log('PASS classic view');
+}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

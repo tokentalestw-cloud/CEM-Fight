@@ -3,7 +3,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const assert=require("node:assert/strict");
 const base=process.env.CEM_TEST_URL||"http://localhost:3000";
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
  try{
   const errors=[];
   async function mobile(){
@@ -14,7 +14,11 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
    return page;
   }
   const p=await mobile();
-  const rig=async(page,count)=>page.waitForFunction(n=>window.__cemEngine3?.camera._commands.filter(c=>c.transient).length>=n,count);
+  const rig=async(page,count)=>page.waitForFunction(n=>{
+    const c=window.__cemEngine3?.camera;
+    return c?.canvas.dataset.renderer==="three" && c.astra.renderer.info.render.triangles>5000 &&
+      c.astra.live.items.contact.count>=n*3;
+  },count);
   const shoot=async name=>{if(process.env.CEM_RELEASE_SHOTS)await p.screenshot({path:process.env.CEM_RELEASE_SHOTS+"/"+name+".jpg",quality:90})};
   await p.goto(base+"/");
   await p.tap("a.mode.feature");

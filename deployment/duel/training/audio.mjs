@@ -1,7 +1,7 @@
 // Cached, synthesized body impacts and one original battle loop.
 const song="/duel/art/audio/campus-rush.mp3";
 
-function punchSamples(context) {
+export function punchSamples(context) {
   const rate=context.sampleRate;
   return Array.from({length:6},(_,variant)=>{
     const heavy=variant>=3, length=Math.ceil(rate*(heavy?.22:.145));
@@ -35,6 +35,30 @@ function cue(c,bus,[start,end,wave],volume,duration){
   gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
   tone.connect(gain).connect(bus);tone.start(now);tone.stop(now+duration+.01);
 }
+
+// Short filtered-noise transients, cached once per AudioContext.
+export function transient(context,bus,kind,at=context.currentTime) {
+  const boom=kind==="blast", land=kind==="land";
+  const length=boom?.72:land?.21:.17;
+  const cache=effectsCache.get(context)??{};
+  effectsCache.set(context,cache);
+  if(!cache[kind]){
+    const buffer=context.createBuffer(1,Math.ceil(context.sampleRate*length),context.sampleRate);
+    const out=buffer.getChannelData(0);
+    let low=0,mid=0;
+    for(let i=0;i<out.length;i++){
+      const u=i/out.length, noise=2*Math.random()-1;
+      low+=(noise-low)*(boom?.027:.091);
+      mid+=(noise-mid)*(.28-.23*u);
+      out[i]=boom||land?(low*2.4+.57*Math.sin((boom?135:65)*Math.log(1+4*u)))*Math.exp(-5*u)
+        :(mid-low)*Math.sin(Math.PI*u)*.86;
+    }
+    cache[kind]=buffer;
+  }
+  const source=context.createBufferSource();
+  source.buffer=cache[kind];source.connect(bus);source.start(at);
+}
+const effectsCache=new WeakMap();
 
 export class AudioManager {
   unlock() {
@@ -97,8 +121,10 @@ export class AudioManager {
       }else if(e.kind==="swing"){
         cue(c,this.sfx,[132,57,"triangle"],.025,.075);
       }else if(e.kind==="slash"){
+        transient(c,this.sfx,e.move==="awaken"&&!e.pulse?"blast":"swoosh");
         cue(c,this.sfx,releaseAudio[e.id]??[340,110,"triangle"],e.move==="awaken"?.048:.031,.09);
       }else if(e.kind==="footstep"){
+        if(e.power>=3)transient(c,this.sfx,"land");
         cue(c,this.sfx,[92,45,"triangle"],e.power>=3?.048:.023,.06);
       }
     }

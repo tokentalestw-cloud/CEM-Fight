@@ -1,0 +1,75 @@
+import * as T from './build/three.module.min.js';
+import {Batch} from './batch.mjs';
+import {actor,tone} from './actors.mjs';
+import {profiles} from '../training/moves.mjs';
+
+// One rotating stage per document, reused as the selection changes.
+let display;
+function createStage(){
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+  const view=renderer.domElement, scene=new T.Scene(), camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
+  const batch=new Batch(scene,true);
+  const rim=new T.DirectionalLight(0x80d6ff,3.5);
+  rim.position.set(2,4,-4);
+  const key=new T.DirectionalLight(0xffebd3,2.3);
+  key.position.set(-4,5,5);
+  scene.add(key,rim,new T.HemisphereLight(0xffffff,0xa4acf8,1.36));
+  const state={view,id:'xiang',action:null,start:0,angle:0};
+  let drag=null,last=-100;
+  view.onpointerdown=e=>{
+    drag=e.clientX;view.setPointerCapture(e.pointerId);
+  };
+  view.onpointermove=e=>{
+    if(drag===null)return;
+    state.angle+=(e.clientX-drag)*.018;
+    drag=e.clientX;
+  };
+  view.onlostpointercapture=()=>drag=null;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function draw(now){
+    requestAnimationFrame(draw);
+    if(!view.isConnected||document.hidden||now-last<32||!view.clientHeight||!view.clientWidth)return;
+    last=now;
+    const t=now/1000, home=state.id==='home', w=view.clientWidth,h=view.clientHeight;
+    const dpi=Math.min(1.8,devicePixelRatio);
+    if(view.width!==Math.floor(w*dpi)||view.height!==Math.floor(h*dpi)){
+      renderer.setSize(w*dpi,h*dpi,false);
+      camera.top=Math.max(home?1.91:1.39,(home?2.45:1.04)*h/w);
+      camera.right=camera.top*w/h;camera.left=-camera.right;camera.bottom=-camera.top;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(0,home?3.1:2.3,8);camera.lookAt(0,home?1.28:1.12,0);
+    batch.reset();
+    const ids=home?['xiang','fu','yun','qi']:[state.id];
+    for(const [slot,id] of ids.entries()){
+      const x=home?[-.67,.67,-1.7,1.7][slot]:0,z=home?[1.7,1.44,-1.36,-1.36][slot]:0;
+      const m=profiles[id]?.moves[state.action];
+      const age=m?Math.floor((now-state.start)*.033)%Math.max(56,m.end+20):0;
+      const active=m&&age<m.end;
+      const yaw=state.angle+(home?[-.43,.32,-.5,.5][slot]:-.44)+(reduced?0:.19*Math.sin(t*.74+slot));
+      const f={id,slot,age,state:active?'Attack1':'Idle',move:active?m:null};
+      actor(batch,f,t,x,0,z,yaw);
+      batch.part('ring',tone(id),x,0,z,.61,.61,.6,-Math.PI/2);
+      batch.part('contact',0x061429,x,.008,z,.61,.56,1,-Math.PI/2);
+    }
+    batch.finish();renderer.render(scene,camera);
+  }
+  requestAnimationFrame(draw);
+  return state;
+}
+export function showModel(img,id,action=null){
+  const params=new URLSearchParams(location.search);
+  if(params.has('visualHarmony')||params.get('view')==='2d'||params.has('renderer'))return;
+  try{display??=createStage();}catch{return;}
+  const {view}=display;
+  if(display.id!==id)display.angle=0;
+  Object.assign(display,{id,action,start:performance.now()});
+  img.style.visibility='hidden';
+  const home=id==='home';
+  view.style.cssText='background:transparent;border:0;max-height:none;margin:0;position:absolute;left:0;top:0;z-index:2;width:100%;height:100%;touch-action:none;cursor:grab;filter:drop-shadow(0 8px 9px #030a1670)';
+  if(!home)view.setAttribute('aria-label','拖曳旋轉 3D 角色');
+  if(img.closest('.alpha-figure'))view.style.height='calc(100% - 24px)';
+  if(img.closest('.lobby-identity')){view.style.height='89%';view.style.zIndex='0';}
+  if(img.closest('#campaign-fighters')){img.parentElement.style.position='relative';view.style.height='calc(100% - 38px)';view.style.pointerEvents='none';}
+  img.after(view);
+}
