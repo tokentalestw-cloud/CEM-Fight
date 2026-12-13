@@ -1,3 +1,5 @@
+import {sculpt} from './sculpt.mjs';
+import {ambientTexture} from "./materials.mjs";
 import * as T from './build/three.module.min.js';
 
 // Matrix stack for local joint transforms. One draw per material / primitive pair.
@@ -11,12 +13,16 @@ export class Batch {
     const add=(name,geometry,max,material=solid)=>{
       const m=new T.InstancedMesh(geometry,material,max);
       m.count=0;
+      m.userData.original=material;
       m.frustumCulled=false;
       m.castShadow=m.receiveShadow=material===solid;
+      if(animated&&!material.isMeshBasicMaterial)m.castShadow=true;
       if(animated)m.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.items[name]=m;
       scene.add(m);
     };
+    if(animated)sculpt(add);
+    if(typeof document!=='undefined')add('shade',new T.PlaneGeometry(2,2),96,new T.MeshBasicMaterial({map:ambientTexture(),transparent:true,depthWrite:false,opacity:.75}));
     add('box',new T.BoxGeometry(),animated?768:2048);
     add('ball',new T.IcosahedronGeometry(.5,1),512);
     add('gem',new T.OctahedronGeometry(.5),768);
@@ -49,6 +55,23 @@ export class Batch {
     mesh.setColorAt(i,color.set(c));
     mesh.count++;
   }
+  lighting(fast){
+    for(const m of Object.values(this.items)){
+      if(!m.castShadow)continue;
+      m.material=fast||m.userData.original;
+    }
+    // At low pixel coverage the bevels and rounded eyelids are sub-pixel.
+    if(!this.items.trim)return;
+    if(fast&&!this.lightweight){
+      this.lightweight={round:new T.SphereGeometry(.5,7,5),trim:this.items.box.geometry,
+        rim:new T.TorusGeometry(.5,.045,4,13)};
+    }
+    for(const key of ['round','trim','rim']){
+      const m=this.items[key];
+      m.userData.full??=m.geometry;
+      m.geometry=fast?this.lightweight[key]:m.userData.full;
+    }
+  }
   reset(){for(const mesh of Object.values(this.items))mesh.count=0;}
   finish(){
     for(const m of Object.values(this.items)){
@@ -69,11 +92,11 @@ export function vertexLighting(sun,flash,fog){
   return new T.ShaderMaterial({
     uniforms:{
       sun:{value:sun.position},flash:{value:flash.position},
-      intensity:{value:0},haze:{value:fog.color}
+      density:{value:.027},intensity:{value:0},haze:{value:fog.color}
     },
     vertexShader:`
       uniform vec3 sun, flash, haze;
-      uniform float intensity;
+      uniform float intensity,density;
       varying vec3 rgb;
       void main(){
         vec4 world = instanceMatrix * vec4(position,1.);
@@ -84,7 +107,7 @@ export function vertexLighting(sun,flash,fog){
         vec3 light = vec3(.32,.36,.48) + vec3(.83,.69,.49)*diffuse;
         vec3 toLight = flash-world.xyz;
         light += vec3(1.,.55,.08)*intensity/(2.+dot(toLight,toLight));
-        float mist = 1.-exp(-.00115*view.z*view.z);
+        float mist = 1.-exp(-density*density*view.z*view.z);
         rgb = sqrt(clamp(mix(instanceColor*light,haze,mist),0.,1.));
         gl_Position = projectionMatrix * view;
       }`,

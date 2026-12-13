@@ -1,3 +1,4 @@
+import {gateDetail} from "./east-gate.mjs";
 import {landmarks} from "./districts.mjs";
 // Hsinchu campus dioramas share the same playable footprint.
 const districts=['lawn','cafeteria','library','plum','materials','delta'];
@@ -23,13 +24,14 @@ export function campus(b,scene,map,label){
   b.reset();
   scene.background.set(lab?0x345278:zone===4?0x88b9ad:index===3?0xffd1a9:0x95d9fa);
   scene.fog.color.set(lab?0xc7d6ef:0xffeed2);
+  if(zone===1){
+    gateDetail(b);
+    scene.background.set(0xb5d5e4);scene.fog.color.set(0xcfd9d4);
+    return;
+  }
   box(0x84a162,0,-.2,0,110,.26,90);
   for(let i=0;i<19;i++)part('cone',0x75929c,-70+i*8,4,-40-rand()*15,32,10+rand()*23,35);
   box(0x817974,0,-.098,0,29,.16,18);
-  const tiles=lab?[0x697785,0x76858f,0x6a7887]:[0xd8cabc,0xd9cbb4,0xc9bdad,0xcebea8];
-  for(let i=-11;i<=11;i++)for(let j=-7;j<=7;j++){
-    box(tiles[Math.floor(rand()*tiles.length)],i*1.22+(j%2)*.61,-.035,j*1.05,1.207,.07,1.04);
-  }
   for(const side of [-1,1]){
     for(const k of [0,.14]){
       box(k?stone:roof,0,.003,side*(2.95+k),19.6,.005,k?.045:.18);
@@ -89,17 +91,6 @@ export function campus(b,scene,map,label){
   if(index===2&&!zone)for(let i=-6;i<=6;i++){
     if(Math.abs(i)>1)part('rod',stone,i*1.9,3.3,-10,.74,6.6,.74);
   }
-  if(!zone||zone===4)for(let i=0;i<30;i++){
-    const s=i%2?1:-1,x=s*(4+rand()*15),z=-8-rand()*4;
-    b.push(x,0,z,0,rand()*6,0,.63+rand()*.65);
-    part('rod',0x603e31,0,2.2,0,.48,4.5,.48);
-    for(let j=-1;j<=1;j++){
-      part('rod',0x694534,j*.65,3.15,0,.26,2.35,.26,0,0,-j*.7);
-      const c=index===3?[0xee87a0,0xffc6cc,0xd05768][j+1]:colors[(i+j+6)%5];
-      part('ball',c,j*1.1,5+rand()-.9*Math.abs(j),0,3.9,3.4,3.8);
-    }
-    b.pop();
-  }
   if(!lab)for(const s of [-1,1])for(let i=0;i<4;i++){
     const x=s*(3.7+i*3.9);
     box(stone,x,.22,-5.5,3.45,.44,1);
@@ -109,5 +100,5 @@ export function campus(b,scene,map,label){
     box(roof,x+1.8*s,3.55,-5.5,.5,.15,.5);
   }
   for(let i=0;i<180;i++)part('gem',colors[i%5],rand()*26-13,.013,rand()*10-5,.15,.018,.082,0,rand()*6);
-  b.finish();
+
 }

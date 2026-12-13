@@ -42,7 +42,7 @@ function createStage(){
     batch.reset();
     const ids=home?['xiang','fu','yun','qi']:[state.id];
     for(const [slot,id] of ids.entries()){
-      const x=home?[-.67,.67,-1.7,1.7][slot]:0,z=home?[1.7,1.44,-1.36,-1.36][slot]:0;
+      const x=home?[-.55,.76,-1.42,1.7][slot]:0,z=home?[1.7,1.44,-1.05,-1.36][slot]:0;
       const m=profiles[id]?.moves[state.action];
       const age=m?Math.floor((now-state.start)*.033)%Math.max(56,m.end+20):0;
       const active=m&&age<m.end;

@@ -2,23 +2,20 @@
 export function landmarks(b,n){
   const box=b.part.bind(b,'box'), rod=b.part.bind(b,'rod'),part=b.part.bind(b);
   const roof=0x18324c, red=0xb42f1f, cream=0xffe6ae;
-  if(n===1){ // East Gate
-    box(0x827365,0,1.46,-10,36,3,4);
-    box(roof,0,1.56,-7.91,3.1,3.1,.2);
-    for(let i=-6;i<=6;i++)box(0xb2a394,i*2.4,3.28,-8.23,1.82,.8,.71);
-    for(let j=0;j<2;j++){
-      box(red,0,4.31+j*2,-10,9-j*2,2.42,4);
-      for(let i=-3+j;i<=3-j;i++){
-        box(cream,i*1.35,4.47+j*2,-7.92,.96,1.23,.11);
-        box(roof,i*1.35,4.47+j*2,-7.81,.1,1.24,.12);
-      }
-      for(const s of [-1,1])box(roof,0,5.79+2*j,-10+s*1.63,13-j*2,.29,4,s*.29);
-    }
-  }else if(n===2){ // harbor
+  if(n===2){ // harbor
     box(0x2f95b9,0,.21,-19,90,.38,26);
+    for(let i=-19;i<=19;i++){
+      box(i%2?0x98624a:0xa9724d,i*.92,.16,-8.82,.898,.33,2.38);
+      if(i%2)continue;
+      rod(roof,i*.92,.69,-8.09,.196,1.16,.196);
+      rod(cream,i*.92,1.23,-8.09,.229,.12,.229);
+      for(const k of [-1,1])box(cream,i*.92+.92+k*.46,.91,-8.09,.967,.062,.062,0,0,k*.27);
+    }
     for(let i=-7;i<=7;i++){
       const x=i*4.6,z=-12-(i%3)*3;
       box(roof,x,.67,z,2.72,.65,1.15);
+      box(cream,x,1.024,z,2.78,.103,1.29);
+      box(0x427484,x-.47,1.228,z,.774,.436,.81);
       rod(cream,x,2.6,z,.079,4.11,.079);
       part('cone',i%2?cream:0xe25430,x+.4,2.66,z,1.56,3.06,.12,0,0,.23);
     }
@@ -31,7 +28,15 @@ export function landmarks(b,n){
       box(i%2?0x9e6842:0x915049,x,2.89,-10,3.98,5.8,4);
       box(roof,x,1.37,-7.95,3.55,2.6,.2);
       box(0x647278,x,4.42,-7.96,2.63,1.66,.13);
+      box(roof,x,5.87,-10,4.05,.192,4.72);
+      box(cream,x,4.598,-7.841,2.61,.07,.077);
+      box(cream,x,3.671,-7.764,3.19,.123,.686);
       for(let j=-2;j<=2;j++){
+        box(roof,x+j*.592,4.43,-7.87,.073,1.694,.097);
+        box(cream,x+j*.69,3.906,-7.455,.077,.51,.072);
+        box(0x7c2c13,x+j*.69,4.148,-7.455,.701,.061,.092);
+        rod(cream,x+j*.69,2.146,-6.24,.167,.11,.167);
+
         box(j%2?cream:i%2?red:0x43896d,x+j*.8,3,-7.34,.8,.18,2.24,.26);
         part('ball',0xff6726,x+j*.69,2.36,-6.24,.37,.55,.37);
       }
@@ -47,8 +52,18 @@ export function landmarks(b,n){
   }else{
     const energy=n===5?0x3be4ff:0xff4770;
     box(0x172641,0,5,-14,58,14,2);
+    for(const y of [6.7,7.36,8.02]){
+      rod(0x677b96,0,y,-10.1,.56,53,.56,0,0,Math.PI/2);
+      for(let i=-6;i<=6;i++)rod(roof,i*3.5,y,-10.1,.674,.28,.674,0,0,Math.PI/2);
+    }
     for(let i=-7;i<=7;i++){
       const x=i*3.5;
+      box(0x536679,x,5.74,-8.36,1.71,.59,.13);
+      for(const side of [-1,1]){
+        part('light',energy,x+side*.45,5.76,-8.276,.63,.089,.045);
+        box(0x2d425f,x+side*1.4,2.27,-8.14,.42,4.52,.47);
+        for(let i=0;i<3;i++)box(0xebad52,x+side*1.4,.41+i*.27,-7.88,.42,.124,.029,0,0,-.32);
+      }
       box(0x28425c,x,3.2,-10,2.92,6.54,3.14);
       box(0x091732,x,2.56,-8.36,2.48,3.48,.16);
       for(const s of [-1,1])part('light',energy,x+s*1.2,3,-8.22,.06,5,.07);

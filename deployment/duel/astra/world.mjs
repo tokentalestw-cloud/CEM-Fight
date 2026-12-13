@@ -1,3 +1,6 @@
+import {Grove} from './canopy.mjs';
+import {ground} from './materials.mjs';
+import {gateModel,traffic} from './east-gate.mjs';
 import {halo,castObject} from "./skills.mjs";
 import {factoryWarnings} from "./encounter.mjs";
 import * as T from './build/three.module.min.js';
@@ -40,22 +43,24 @@ export class World{
     scene.background=new T.Color(0xa8dffc);
     scene.fog=new T.FogExp2(0xffebcf,.034);
     const sun=this.sun=new T.DirectionalLight(0xffecd1,2.56);
-    sun.position.set(-7,12,5);
+    sun.position.set(7,22,13);
     sun.castShadow=true;
     sun.shadow.mapSize.set(1024,1024);
-    Object.assign(sun.shadow.camera,{left:-15,right:15,top:12,bottom:-12,near:.3,far:45});
+    Object.assign(sun.shadow.camera,{left:-24,right:24,top:23,bottom:-23,near:.3,far:75});
     sun.shadow.normalBias=.035;
     const flash=this.flash=new T.PointLight(0xffb136,0,9);
-    scene.add(new T.HemisphereLight(0xf5f7ff,0x91a4f7,1.29),sun,flash);
+    scene.add(new T.HemisphereLight(0xf5f7ff,0xa0abc7,1.12),sun,flash);
     const sign=document.createElement('canvas');
     sign.width=512;sign.height=96;
     this.label=new T.Mesh(new T.PlaneGeometry(4.95,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(sign)}));
     this.label.material.map.colorSpace=T.SRGBColorSpace;
     this.label.position.set(0,4.58,-9.83);
     scene.add(this.label);
+    this.grove=new Grove(scene);
+    this.paving=ground(scene);
     this.stage=new Batch(scene);
     this.live=new Batch(scene,true);
-    this.solid=new T.MeshLambertMaterial({flatShading:true});
+
     this.fast=vertexLighting(sun,flash,scene.fog);
     const arc=ribbon();
     this.arcs=Array.from({length:12},()=>{
@@ -183,8 +188,8 @@ export class World{
     const span=(right-left)/48;
     const mid=X((left+right)/2),z=Z((near+far)/2);
     const zoom=this.reduced?0:this.cine;
-    const d=Math.max(6.9,(span+4)/(ratio*.695)+1.45)+(near-far)/132;
-    const orbit=clamp(clamp((mid-X(hero.x))*.44,-1,1)*.35+.39+zoom*.54+this.orbitOffset,-1.32,1.32);
+    const d=Math.max(this.stageId==='ch2_stage01'?8.75:6.9,(span+4)/(ratio*.695)+1.45)+(near-far)/132;
+    const orbit=clamp(clamp((mid-X(hero.x))*.44,-1,1)*.35+(this.stageId==="ch2_stage01"?-.04:.39)+zoom*.54+this.orbitOffset,-1.32,1.32);
     const s=this.framed?1-Math.exp(-dt*7):1;
     this.focus.lerp(vec.set(mid,.99+Math.min(1,hero.z/136),z),s);
     const range=Math.max(d*(1-zoom*.29),span*.57+3.15);
@@ -199,29 +204,46 @@ export class World{
   }
   draw(game,previous,alpha,dt,ctx,w,h,visibility){
     const {renderer,camera,live:b}=this;
-    if(this.w!==w||this.h!==h||this.quality!==this.prevQuality){
+    if(this.w!==w||this.h!==h||this.quality!==this.prevQuality||this.lastVista!==this.vista){
+      this.lastVista=this.vista;
       this.prevQuality=this.quality;
-      this.renderer.shadowMap.enabled=this.capture||(!this.software && this.quality>1);
-      for(const batch of [this.stage,this.live])for(const m of Object.values(batch.items)){
-        if(m.receiveShadow)m.material=this.renderer.shadowMap.enabled?this.solid:this.fast;
-      }
-      this.w=w;this.h=h;const r=this.software&&!this.capture?Math.min(1,640/w):1;
+      this.renderer.shadowMap.enabled=this.capture||this.vista||(!this.software && this.quality>1);
+      const lean=!this.renderer.shadowMap.enabled;
+      if(lean!==this.lean)this.ready=false;
+      this.lean=lean;
+      for(const batch of [this.stage,this.live])batch.lighting(lean?this.fast:null);
+      this.w=w;this.h=h;const r=this.software&&!this.capture?Math.min(1,(this.vista?1440:640)/w):1;
       renderer.setSize(Math.round(w*r),Math.round(h*r),false);
       camera.aspect=w/h;camera.updateProjectionMatrix();
     }
     if(this.stageId!==game.map||!this.ready){
       campus(this.stage,this.scene,game.map,this.label);
+      const gate=game.map==='ch2_stage01';
+      if(gate)this.gate??=gateModel(this.scene);
+      if(this.gate)this.gate.visible=gate;
+      this.paving.visible=!gate;
+      this.paving.material.color.set(game.map?.startsWith('ch2_stage0')&&Number(game.map.slice(-1))>=5?0x8dabc2:0xffffff);
+      this.grove.plant(this.stage,game.map,this.lean);
+      this.stage.finish();
       this.stageId=game.map;this.ready=true;
     }
     const hero=game.players[game.focusSlot??0]??game.players[0];
     this.time+=dt;
     this.slow=Math.max(0,this.slow-dt);this.cine=Math.max(0,this.cine-dt);
     this.shake*=Math.exp(-dt*11);this.flash.intensity*=Math.exp(-dt*14);
-    this.sun.position.x=-7+1.4*sin(this.time*.48);
+    this.scene.fog.density=this.vista?.008:.027;
+    this.sun.position.x=18+1.4*sin(this.time*.48);
     this.track(game.players,hero,dt,w/h);
     b.reset();
     const t=game.tick/60;
-    for(let i=0;i<72;i++){
+    if(game.map==='ch2_stage01'){
+      traffic(b,this.time);
+      if(this.vista){
+        camera.position.set(11.43,19.36,11.28);
+        camera.lookAt(0,4.02,-8.5);
+      }
+    }
+    for(let i=0;i<(game.map==="ch2_stage01"?15:72);i++){
       const x=((i*7.74+t*.86)%26)-13;
       b.part('gem',i%2?0xe16b12:0xffbd3f,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
     }
@@ -250,8 +272,8 @@ export class World{
       this.yaws[slot]=last+Math.atan2(sin(yaw-last),cos(yaw-last))*(1-Math.exp(-dt*(f.move?54:24)));
       actor(b,f,t,x,y,z,this.yaws[slot]);
       for(let i=0;i<3;i++){
-        const r=(.62-i*.115)/(1+y*.25);
-        b.part('contact',0x1b1931,x,.012+i*.002,z,r,r*.71,1,-PI/2);
+        const r=(.84-i*.21)/(1+y*.24);
+        b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);
       }
       if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635,.635,1,-PI/2);
       halo(b,f,t,game.tick,x,y,z);
@@ -291,7 +313,13 @@ export class World{
       }
     }
     this.fx(dt*this.rate);b.finish();
+    this.fast.uniforms.density.value=this.scene.fog.density;
     this.fast.uniforms.intensity.value=this.flash.intensity;
+    if(this.vista){
+      this.lens??=miniatureLens();
+      this.lens(renderer,this.scene,camera);
+      return;
+    }
     renderer.render(this.scene,camera);
     ctx.save();ctx.scale(w/960,w/960);
     for(const f of game.players){
@@ -313,4 +341,45 @@ export class World{
     }
     ctx.restore();
   }
+}
+
+// Only the inspection view uses a thin depth-of-field pass. Measure in scene
+// units from camera-space Z, keeping both roof tiers and arch in focus.
+function miniatureLens(){
+  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)});
+  const screen=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1);
+  const pixels=new T.Vector2();
+  const mat=new T.ShaderMaterial({
+    uniforms:{photo:{value:target.texture},depth:{value:target.depthTexture},pixels:{value:pixels}},
+    vertexShader:'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`
+      varying vec2 coord;
+      uniform sampler2D photo,depth;
+      uniform vec2 pixels;
+      void main(){
+        float z=10.5/(105.-104.9*texture2D(depth,coord).x);
+        float blur=smoothstep(31.,44.,z)+1.-smoothstep(11.,19.,z);
+        vec3 rgb=texture2D(photo,coord).rgb;
+        if(blur>.03){
+          for(int i=1;i<=16;i++){
+            float a=float(i)*2.4;
+            vec2 offset=vec2(cos(a),sin(a))*sqrt(float(i))*.0017*blur;
+            rgb+=texture2D(photo,coord+offset*vec2(pixels.y/pixels.x,1.)).rgb;
+          }
+          rgb/=17.;
+        }
+        rgb*=1.0-.68*dot(coord-.5,coord-.5);
+        gl_FragColor=vec4(max(vec3(0.),rgb*1.07-.009),1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
+  return (renderer,scene,cam)=>{
+    renderer.getDrawingBufferSize(pixels);
+    target.setSize(pixels.x,pixels.y);
+    renderer.setRenderTarget(target);
+    renderer.render(scene,cam);
+    renderer.setRenderTarget(null);
+    renderer.render(screen,camera);
+  };
 }

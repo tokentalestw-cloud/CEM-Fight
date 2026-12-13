@@ -69,3 +69,18 @@ for(const id of ['xiang','fu','sheng','qi','xuan','chi','min','wei','yun']){
     }
   });
 }
+
+test('Diorama meshes switch LOD reversibly and fit a full nine-character review',()=>{
+  const trim=b.items.trim.geometry, surface=b.items.face.material;
+  for(const low of [false,true,false]){
+    b.lighting(low?{name:'preview'}:null);
+    assert.equal(b.items.trim.geometry===trim,!low);
+    assert.equal(b.items.face.material===surface,!low);
+    b.reset();
+    for(const [slot,id] of ['fu','sheng','xiang','qi','xuan','chi','min','wei','yun'].entries())
+      actor(b,{id,state:'Idle',slot},1,slot,0,0,.28);
+    assert.equal(b.items.face.count,9);
+    assert.equal(b.items.coat.count,9);
+    check();
+  }
+});

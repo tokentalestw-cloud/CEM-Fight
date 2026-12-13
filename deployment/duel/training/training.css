@@ -156,3 +156,7 @@ html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;bac
  .alpha-cards .researcher-face{width:min(58%,17dvh)}
  #select-map{justify-self:stretch;background:linear-gradient(100deg,#17446b,#136471);padding:4px}
 }
+
+.training #vista{position:absolute;z-index:6;top:clamp(33px,7vh,64px);left:50%;transform:translateX(-50%);border:1px solid #edcc8b7a;color:#fff1c9;background:#13202be8;padding:6px 13px;font-size:12px;border-radius:20px;white-space:nowrap}
+.training.vista #vista{top:auto;bottom:max(4vh,env(safe-area-inset-bottom));font-size:16px;letter-spacing:.14em;padding:11px 23px}
+body.training.vista main>header,body.training.vista #touch,body.training.vista .lab-settings,body.training.vista .keys{display:none!important}

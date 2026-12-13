@@ -99,6 +99,26 @@ async function previewWardrobe(lineup){
   if(game.players===lineup)await paint(fighters);
 }
 
+if(camera.astra&&!alphaMode){
+  const maps=$("map-select"),sceneButton=document.createElement("button");
+  sceneButton.id="vista";
+  $("battle").append(sceneButton);
+  maps.add(new Option("新竹迎曦門","ch2_stage01"));
+  if(urlParams.get("map")==="ch2_stage01")maps.value="ch2_stage01";
+  const setVista=value=>{
+    const gate=maps.value==="ch2_stage01";
+    sceneButton.hidden=!gate;
+    camera.astra.vista=paused=gate&&value;
+    sceneButton.textContent=paused?"進入戰鬥  ›":"俯瞰迎曦門";
+    document.body.classList.toggle("vista",paused);
+    if(paused){$("debug").checked=false;document.querySelector(".lab-settings").open=false;}
+    input.clear();
+  };
+  sceneButton.onclick=()=>{setVista(!paused);sceneButton.blur();};
+  maps.addEventListener("change",()=>setVista(false));
+  setVista(urlParams.get("vista")==="1");
+}
+
 function reset() {
   input.clear();
   const chosen = $("character").value;

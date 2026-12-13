@@ -58,6 +58,28 @@ try{
   assert.equal(new Set(stages).size,12);
   assert.deepEqual(errors,[]);
   console.log('PASS',stages.join(','));
+  await p.goto(base+'/training/?map=ch2_stage01&vista=1');
+  await p.waitForFunction(()=>window.__cemEngine3?.camera.astra?.lens);
+  const vista=await p.evaluate(()=>{
+    const {game,camera}=window.__cemEngine3,world=camera.astra;
+    return {tick:game.tick,gate:world.gate.visible,err:world.renderer.getContext().getError(),
+      full:Object.values(world.stage.items).filter(m=>m.count>=m.instanceMatrix.count).map(m=>m.count)};
+  });
+  assert.deepEqual(vista,{tick:0,gate:true,err:0,full:[]});
+  await p.tap('#vista');
+  await p.waitForFunction(()=>window.__cemEngine3.game.tick>5);
+  await p.tap('[data-action=skill1]');
+  await p.waitForFunction(()=>window.__cemEngine3.game.players[0].cooldown.skill1>0);
+  await p.tap('#vista');
+  await p.waitForFunction(()=>window.__cemEngine3.camera.astra.lastVista);
+  await p.tap('#vista');
+  await p.evaluate(()=>{
+    const select=document.querySelector('#map-select');
+    select.value='lawn'; select.dispatchEvent(new Event('change'));
+  });
+  await p.waitForFunction(()=>!window.__cemEngine3.camera.astra.gate.visible);
+  assert.equal(await p.locator('#vista').isVisible(),false);
+  console.log('PASS paused miniature, live combat skill, back to campus');
   await p.goto(base+'/training/?view=2d');
   await p.waitForFunction(()=>window.__cemEngine3?.camera._commands.some(c=>c.transient));
   assert.deepEqual(errors,[]);

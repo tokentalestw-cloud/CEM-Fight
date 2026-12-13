@@ -329,7 +329,7 @@ export class CameraController {
       this.updateControlVisibility();
       hud.save();
       hud.scale(w/960,w/960);
-      this._drawHud(hud,game,delta,effects.reducedMotion);
+      if(!this.astra.vista)this._drawHud(hud,game,delta,effects.reducedMotion);
       drawFabHud(hud,game);
       hud.restore();
       if(this.canvas.dataset.renderer!=="three")this.canvas.dataset.renderer="three";
