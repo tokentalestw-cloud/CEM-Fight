@@ -1,4 +1,4 @@
-import {largeHeads} from "./training/depth.mjs";
+import {largeHeads,depthPreview} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
 import {createBattleStats,recordBattleEvents} from "./training/battle-results.mjs";
 import {renderBattleResult} from "./training/battle-results-view.mjs";
@@ -65,7 +65,7 @@ function renderCampaignSelector() {
   const ch1Cleared=campaignProgress.ch1Cleared?6:campaignProgress.ch1ClearedStages.length;
   $("ch1-progress-badge").textContent="進度 "+ch1Cleared+"/6";
   $("ch2-progress-badge").textContent="進度 "+campaignProgress.ch2ClearedStages.length+"/6";
-  const stages=ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5,thumb:(["41","60"].includes(urlParams.get("visualHarmony"))?harmony41Stages:harmonyStages)[st.stage]?.backdrop??"nthu-"+st.stage+".jpg"})):CH2_STAGES.map(st=>({...st,thumb:CH2_ASSET_MANIFEST.backgrounds[st.id]?.thumb}));
+  const stages=ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5,thumb:(depthPreview || urlParams.get("visualHarmony")==="41"?harmony41Stages:harmonyStages)[st.stage]?.backdrop??"nthu-"+st.stage+".jpg"})):CH2_STAGES.map(st=>({...st,thumb:CH2_ASSET_MANIFEST.backgrounds[st.id]?.thumb}));
   const grid=$(ch1?"ch1-stage-grid":"ch2-stage-grid");
   grid.replaceChildren();
   function selectStage(index){
@@ -459,15 +459,24 @@ function mapServerFighterToEngine(sf, slot, prevF, tick) {
 }
 
 const cosmeticSandbox = !solo && new URLSearchParams(location.search).get("cosmetics") === "1";
-let cosmeticPainter;
+let cosmeticPainter, lastAppearance=[];
+const defaultOutfit=Object.freeze({});
 
 function renderDuelCosmetics(fighters) {
   if ((!cosmeticSandbox && !largeHeads) || !fighters.some(fighter => fighter.cosmetics)) return;
+  // Server snapshots repeat player appearance far more often than it changes.
+  if(lastAppearance.length===fighters.length && fighters.every((f,i)=>{
+    const prev=lastAppearance[i],a=prev.outfit,b=f.cosmetics;
+    return prev.slot===f.slot && prev.id===f.id && !!a===!!b &&
+      a?.skin===b?.skin && a?.weapon===b?.weapon && a?.accessory===b?.accessory;
+  }))return;
+  lastAppearance=fighters.map(f=>({id:f.id,slot:f.slot,outfit:f.cosmetics}));
   cosmeticPainter ??= import("./rig-review/duel-skins.mjs").then(({setupDuelSkins}) => setupDuelSkins(camera));
   cosmeticPainter.then(update => update(fighters)).catch(() => {});
 }
 
 function connectDuelSocket(initialPayload) {
+  lastAppearance=[];
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${proto}//${location.host}/duel/ws`);
   socket = ws;
@@ -580,7 +589,7 @@ function connectDuelSocket(initialPayload) {
       const mapped = msg.fighters.map((sf, idx) => mapServerFighterToEngine(sf, idx, prevPlayers[idx], tick));
       if(!settlement){duelStartTick??=tick; battleStats.ticks=Math.max(battleStats.ticks,tick-duelStartTick);recordBattleEvents(battleStats,msg.events,netSession?.slot??0);}
 
-      for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? (largeHeads ? {} : null);
+      for (const [slot, fighter] of mapped.entries()) fighter.cosmetics = msg.cosmetics?.[slot] ?? (largeHeads ? defaultOutfit : null);
       renderDuelCosmetics(mapped);
 
       // Emit Engine 3.0 VFX & Audio for server combat events

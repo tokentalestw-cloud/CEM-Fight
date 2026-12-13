@@ -1,5 +1,11 @@
 // A client-only art variant. Never serialize presentation choices into a match.
-export const depthPreview = new URLSearchParams(globalThis.location?.search).get("visualHarmony")==="60";
+const options=new URLSearchParams(globalThis.location?.search);
+const mode=options.get("visualHarmony");
+// Ship the battle rig on player-facing routes. Keep explicit A/B modes and
+// instrumented studio sessions independent of the live release.
+const playerRoute=["/training/","/alpha/","/duel/","/solo/","/characters/"].includes(globalThis.location?.pathname);
+const studio=options.has("mastery") || [...options.keys()].some(k=>/^r0[1-9]rig$/.test(k));
+export const depthPreview=mode==="60" || (mode===null && playerRoute && !studio);
 export const pilots=Object.freeze({
   xiang:{x:132,scale:1.12}, fu:{x:852,scale:1.10}, yun:{x:1604,scale:1.11}
 });

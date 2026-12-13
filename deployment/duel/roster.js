@@ -1,3 +1,4 @@
+import {depthPreview} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
 const $ = id => document.getElementById(id);
 const asset = path => "/duel/art/" + path.split("/").pop();
@@ -21,7 +22,7 @@ try {
       selected = profile;
       const profilePanel=document.querySelector(".profile");
       profilePanel.querySelector(".researcher-face")?.remove();
-      if(new URLSearchParams(location.search).get("visualHarmony")==="60"){
+      if(depthPreview){
         profilePanel.prepend(faceTile(profile.id,profile.color));
       }
       $("number").textContent = profile.number;

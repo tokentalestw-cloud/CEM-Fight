@@ -30,13 +30,15 @@ const base=process.env.CEM_TEST_URL || "http://localhost:3000";
       for(const id of ids){
         await page.selectOption("#fighter",id);
         await page.waitForSelector(".lobby-identity canvas");
-        assert.ok((await page.locator(".lobby-identity img").getAttribute("src")).endsWith("/"+id+"_portrait.png"));
+        if(["xiang","fu","yun"].includes(id)){
+          await page.waitForSelector('.lobby-identity [data-hd="'+id+'"] canvas');
+        }else assert.ok((await page.locator(".lobby-identity img").getAttribute("src")).endsWith("/"+id+"_portrait.png"));
       }
       assert.ok(await page.evaluate(()=>document.querySelector(".lobby-identity").getBoundingClientRect().bottom<=document.querySelector("#lobby").getBoundingClientRect().bottom+1));
       await page.goto(base+"/characters/");
       await page.waitForFunction(()=>document.querySelectorAll("#roster canvas").length===9);
       for(const id of ids){
-        const button=page.locator('#roster button').filter({has:page.locator('img[src$="/'+id+'_portrait.png"]')});
+        const button=page.locator('#roster button').filter({has:page.locator('img[src$="/'+id+'_portrait.png"],[data-hd="'+id+'"]')});
         await button.tap();
         assert.equal(await button.getAttribute("aria-pressed"),"true");
         await page.locator("#pose").evaluate(i=>i.decode());

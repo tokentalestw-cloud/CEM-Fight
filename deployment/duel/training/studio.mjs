@@ -1,3 +1,4 @@
+import {depthPreview,largeHeads,pilotFor} from "./depth.mjs";
 import {faceTile} from "./portrait.mjs";
 import {productionManifest} from "./production-manifest.mjs";
 import {configureTouchLayout} from "./control-layout.mjs";
@@ -89,7 +90,6 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)audio.music
 
 let previewPainter,previewLoaded;
 async function previewWardrobe(lineup){
-  const {pilotFor,largeHeads}=await import("./depth.mjs");
   if(game.players!==lineup)return;
   const fighters=lineup.filter(f=>!f.enemyArt && (largeHeads || pilotFor(f.id)));
   for(const f of fighters)f.cosmetics??={};
@@ -108,7 +108,7 @@ function reset() {
   game.map = alphaMode ? (config.map ?? "lawn") : ($("map-select")?.value ?? "lawn");
   camera.resize();
   previewLoaded=camera.preloadLineup(game.players, game.map);
-  if(urlParams.get("visualHarmony")==="60" && !rigSandbox && !mastery){
+  if(depthPreview && !rigSandbox && !mastery){
     previewLoaded=Promise.all([previewLoaded,previewWardrobe(game.players).catch(()=>{})]);
   }
   game.opponent = oppMode;

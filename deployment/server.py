@@ -1026,7 +1026,9 @@ def application():
 
     async def health(_):
         healthy = not app["combat_task"].done()
-        return web.json_response({"ok": healthy}, status=200 if healthy else 503)
+        return web.json_response({"ok": healthy}, status=200 if healthy else 503,
+                                 headers={"X-CEM-Release": os.getenv("RENDER_GIT_COMMIT", "local")[:12],
+                                          "Cache-Control": "no-store"})
 
     app.router.add_get("/health", health)
     app.router.add_get("/duel/ws", socket_handler)

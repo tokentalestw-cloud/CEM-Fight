@@ -79,7 +79,9 @@ const screenshots = process.env.CEM_HUD_SCREENSHOTS;
             assert.equal(actor.id, expected[i].id);
             assert.equal(actor.art, expected[i].art);
             assert.match(actor.art, /^chapter2\/enemies\/redraw-[a-z-]+\.webp$/);
-            assert.equal(actor.path, "/duel/art/" + actor.art);
+            const expectedArt=mode==="default" && actor.art==="chapter2/enemies/redraw-bamboo-imp.webp"
+              ? "chapter2/enemies/harmony-bamboo-imp.webp" : actor.art;
+            assert.equal(actor.path, "/duel/art/" + expectedArt);
             assert.equal(actor.pose, "enemy");
             assert.ok(actor.width >= 250 && actor.height >= 220, JSON.stringify(actor));
             audited.add(actor.id);

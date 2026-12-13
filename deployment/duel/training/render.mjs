@@ -583,7 +583,9 @@ export class CameraController {
 
       // Emit crisp scaled quads anchored at interpolated world (ix, iy, iz)
       const beforeLen = commands.length;
-      const clipInfo = anim.emitCharacterQuads({
+      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale,game.players);
+      // Resolve metadata once. Only build atlas geometry if the rig cannot draw this pose.
+      const clipInfo = reviewCommand ? anim.resolve(f,delta,game.tick) : anim.emitCharacterQuads({
         f,
         x: ix,
         y: iy,
@@ -597,9 +599,7 @@ export class CameraController {
         tint: [0.97, 1.0, 1.03],
         outCommands: commands
       });
-      const reviewCommand=this.reviewSprite?.(f,anim,ix,iy,iz,scale,matrix,opacity,charScale,game.players);
       if(reviewCommand){
-        commands.length=beforeLen;
         reviewCommand.flash = hitFlash ? .42 : 0;
         commands.push(reviewCommand);
       }
