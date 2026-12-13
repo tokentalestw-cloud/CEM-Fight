@@ -1,3 +1,6 @@
+import {hills,pavingPalette} from './surfaces.mjs';
+import {districtMotion} from "./districts.mjs";
+import {locations} from './locations.mjs';
 import {Grove} from './canopy.mjs';
 import {ground} from './materials.mjs';
 import {gateModel,traffic} from './east-gate.mjs';
@@ -58,6 +61,7 @@ export class World{
     scene.add(this.label);
     this.grove=new Grove(scene);
     this.paving=ground(scene);
+    this.hills=hills(scene);this.surface=pavingPalette(this.paving);
     this.stage=new Batch(scene);
     this.live=new Batch(scene,true);
 
@@ -189,11 +193,11 @@ export class World{
     const mid=X((left+right)/2),z=Z((near+far)/2);
     const zoom=this.reduced?0:this.cine;
     const d=Math.max(this.stageId==='ch2_stage01'?8.75:6.9,(span+4)/(ratio*.695)+1.45)+(near-far)/132;
-    const orbit=clamp(clamp((mid-X(hero.x))*.44,-1,1)*.35+(this.stageId==="ch2_stage01"?-.04:.39)+zoom*.54+this.orbitOffset,-1.32,1.32);
+    const orbit=clamp(clamp((mid-X(hero.x))*.44,-1,1)*.35+(locations[this.stageId]?.[3]??.39)+zoom*.54+this.orbitOffset,-1.32,1.32);
     const s=this.framed?1-Math.exp(-dt*7):1;
     this.focus.lerp(vec.set(mid,.99+Math.min(1,hero.z/136),z),s);
     const range=Math.max(d*(1-zoom*.29),span*.57+3.15);
-    const a=.29-zoom*.19;
+    const a=.225-zoom*.14;
     this.cam.lerp(vec.set(-sin(orbit)*range,sin(a)*range,cos(orbit)*range),s);
     camera.position.copy(this.focus).add(this.cam);
     if(!this.reduced){
@@ -222,7 +226,8 @@ export class World{
       if(gate)this.gate??=gateModel(this.scene);
       if(this.gate)this.gate.visible=gate;
       this.paving.visible=!gate;
-      this.paving.material.color.set(game.map?.startsWith('ch2_stage0')&&Number(game.map.slice(-1))>=5?0x8dabc2:0xffffff);
+      this.hills.visible=!gate;this.surface(game.map);
+      this.paving.material.color.set(locations[game.map]?.[4]??0xffffff);
       this.grove.plant(this.stage,game.map,this.lean);
       this.stage.finish();
       this.stageId=game.map;this.ready=true;
@@ -231,21 +236,24 @@ export class World{
     this.time+=dt;
     this.slow=Math.max(0,this.slow-dt);this.cine=Math.max(0,this.cine-dt);
     this.shake*=Math.exp(-dt*11);this.flash.intensity*=Math.exp(-dt*14);
-    this.scene.fog.density=this.vista?.008:.027;
+    this.scene.fog.density=this.vista?.011:.021;
     this.sun.position.x=18+1.4*sin(this.time*.48);
     this.track(game.players,hero,dt,w/h);
     b.reset();
     const t=game.tick/60;
+    districtMotion(b,game.map,this.time);
     if(game.map==='ch2_stage01'){
       traffic(b,this.time);
-      if(this.vista){
-        camera.position.set(11.43,19.36,11.28);
-        camera.lookAt(0,4.02,-8.5);
-      }
     }
-    for(let i=0;i<(game.map==="ch2_stage01"?15:72);i++){
+    if(this.vista){
+      const [,eye,focus]=locations[game.map]??locations.lawn;
+      camera.position.set(...eye);
+      camera.lookAt(...focus);
+    }
+    const motes=/^ch2_stage0[1256]$/.test(game.map)?0:this.lean?24:59;
+    for(let i=0;i<motes;i++){
       const x=((i*7.74+t*.86)%26)-13;
-      b.part('gem',i%2?0xe16b12:0xffbd3f,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
+      b.part('gem',game.map==='plum'?0xffb7cd:game.map==='ch2_stage04'?0x91c569:i%2?0xe16b12:0xffbd3f,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
     }
     factoryWarnings(b,game);
     for(const a of game.telegraphs??[]){

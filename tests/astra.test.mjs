@@ -84,3 +84,43 @@ test('Diorama meshes switch LOD reversibly and fit a full nine-character review'
     check();
   }
 });
+
+import {locations} from '../deployment/duel/astra/locations.mjs';
+import {campus} from '../deployment/duel/astra/campus.mjs';
+import {districtMotion} from '../deployment/duel/astra/districts.mjs';
+import {Color} from '../deployment/duel/astra/build/three.module.min.js';
+
+test('All twelve sites have different architecture and safe fixed-camera coordinates',()=>{
+  const scene={background:new Color(),fog:{color:new Color()}};
+  const sign={position:{set(){}},material:{map:{image:{getContext:()=>({fillText(){},fillRect(){}})}}}};
+  const stage=new Batch(new Scene()),counts=new Set();
+  for(const [id,[name,eye,focus]] of Object.entries(locations)){
+    assert.ok(eye[1]>focus[1]&&eye[2]>focus[2],name);
+    stage.reset();
+    campus(stage,scene,id,sign);
+    const meshes=Object.values(stage.items);
+    counts.add(meshes.map(m=>m.count).join());
+    assert.equal(stage.depth,0);
+    for(const m of meshes){
+      assert.ok(m.count<m.instanceMatrix.count,id);
+      assert.ok(m.instanceMatrix.array.subarray(0,m.count*16).every(Number.isFinite),id);
+    }
+    b.reset();districtMotion(b,id,1.57);check();
+  }
+  assert.equal(counts.size,12);
+});
+
+test('Tailored surfaces remain finite across full and low detail swaps',()=>{
+  const scene=new Batch(new Scene(),true);
+  for(const lean of [false,true,false]){
+    scene.lighting(lean?{name:'test'}:null);
+    for(const mesh of Object.values(scene.items)){
+      for(const attr of Object.values(mesh.geometry.attributes))assert.ok(attr.array.every(Number.isFinite));
+    }
+    scene.reset();
+    actor(scene,{id:'fu',state:'Idle',slot:0},0,0,0,0,0);
+    assert.equal(scene.items.shoe.count,6); // upper, midsole and tread on each foot
+    assert.equal(scene.items.sleeve.count,4);
+    assert.equal(scene.items.jogger.count,4);
+  }
+});

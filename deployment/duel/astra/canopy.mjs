@@ -33,8 +33,9 @@ export class Grove{
     for(let i=0;i<n;i++){
       const inside=gate&&i>=38;
       const a=inside?Math.PI+(i-43.5)*.196:i*2*Math.PI/38,r=inside?13.25:24.17;
-      const x=gate?r*Math.sin(a):(i%2?1:-1)*(4.1+rand()*14);
-      const z=gate?r*Math.cos(a)-8.5:-8.5-rand()*3;
+      const clear={library:8,lawn:7,plum:6,delta:12,materials:9,cafeteria:11,ch2_stage04:5}[map]??5;
+      const x=gate?r*Math.sin(a):(i%2?1:-1)*(clear+rand()*(19-clear));
+      const z=gate?r*Math.cos(a)-8.5:pink?-9.81-rand()*10:-7.3-rand()*1.93;
       const h=inside?1.89+rand()*.52:gate?3+rand()*.97:3.48+rand()*1.66;
       const scale=inside?.72:gate?.98:1.18;
       const tint=pink?[0xe391a6,0xef738f,0xffbdc8][i%3]:green?spring[i%4]:autumn[i%4];
@@ -55,6 +56,19 @@ export class Grove{
         m.setMatrixAt(m.count,v.matrix);
         const sun=Math.max(0,-ux*.54+uy*.74+uz*.4);
         color.set(tint).multiplyScalar((.44+1.58*sun)*(.7+rand()*.53));
+        m.setColorAt(m.count++,color);
+      }
+    }
+    if(map==='ch2_stage04'){
+      // Crown above the buttress roots, kept inside the shared instance budget.
+      const limit=lean?112:880;
+      for(let i=0;i<limit;i++){
+        const a=i*2.399963, r=4.65+rand()*1.68;
+        const x=r*Math.sin(a),z=r*Math.cos(a),y=9.17+1.87*Math.sin(a*5)+rand()*1.95;
+        v.position.set(x,y,z-12.91);v.rotation.set(rand()*.96,a,a*2.391);
+        v.scale.setScalar(1.4+rand()*1.45);v.updateMatrix();
+        m.setMatrixAt(m.count,v.matrix);
+        color.set(spring[i%4]).multiplyScalar(.45+rand()*.64+Math.max(0,x*.091+z*.086));
         m.setColorAt(m.count++,color);
       }
     }

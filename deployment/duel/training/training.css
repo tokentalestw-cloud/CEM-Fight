@@ -160,3 +160,7 @@ html:has(body.training){height:100%;overflow:hidden;overscroll-behavior:none;bac
 .training #vista{position:absolute;z-index:6;top:clamp(33px,7vh,64px);left:50%;transform:translateX(-50%);border:1px solid #edcc8b7a;color:#fff1c9;background:#13202be8;padding:6px 13px;font-size:12px;border-radius:20px;white-space:nowrap}
 .training.vista #vista{top:auto;bottom:max(4vh,env(safe-area-inset-bottom));font-size:16px;letter-spacing:.14em;padding:11px 23px}
 body.training.vista main>header,body.training.vista #touch,body.training.vista .lab-settings,body.training.vista .keys{display:none!important}
+.training #locations{display:none}
+.training.vista #locations{display:flex;position:absolute;top:max(3vh,env(safe-area-inset-top));left:50%;transform:translateX(-50%);align-items:center;background:#13202bed;color:#fff1c9;z-index:7;border-radius:24px;border:1px solid #edcc8b70;white-space:nowrap}
+#locations button{font:25px sans-serif;color:inherit;border:0;background:transparent;width:46px;height:41px}
+#locations strong{min-width:8em;text-align:center;letter-spacing:.11em}

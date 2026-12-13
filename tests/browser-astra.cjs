@@ -15,7 +15,12 @@ try{
     await p.tap('#action');
     await p.waitForFunction(()=>document.querySelector('.portrait-stage canvas')?.width>0);
   }
-  console.log('PASS roster x9');
+  await p.tap('#idle');
+  await p.tap('#figure-zoom');
+  assert.equal(await p.locator('#figure-zoom').getAttribute('aria-pressed'),'true');
+  await p.tap('#figure-zoom');
+  assert.equal(await p.locator('#figure-zoom').getAttribute('aria-pressed'),'false');
+  console.log('PASS roster x9 and detail zoom');
   await p.goto(base+'/training/?p1=xiang');
   await p.waitForFunction(()=>window.__cemEngine3?.camera.astra?.framed);
   await p.mouse.move(402,180);await p.mouse.down();await p.mouse.move(514,184);await p.mouse.up();
@@ -51,6 +56,9 @@ try{
       if(g.fabEncounter)g.fabEncounter.attack=buildFabAttack('wafer',...g.players,g.tick);
       camera.draw(g,null,1,1/60,null,effects);
       if(camera.astra.renderer.getContext().getError())throw Error(g.map);
+      for(const [name,m] of Object.entries(camera.astra.stage.items)){
+        if(m.count>=m.instanceMatrix.count)throw Error(g.map+' saturated '+name);
+      }
       seen.push(g.map);
     }
     return seen;
@@ -66,6 +74,12 @@ try{
       full:Object.values(world.stage.items).filter(m=>m.count>=m.instanceMatrix.count).map(m=>m.count)};
   });
   assert.deepEqual(vista,{tick:0,gate:true,err:0,full:[]});
+  await p.tap('#locations button:last-child');
+  await p.waitForFunction(()=>window.__cemEngine3.camera.astra.stageId==='ch2_stage02');
+  assert.equal(await p.locator('#locations strong').textContent(),'南寮港灣');
+  assert.equal(await p.evaluate(()=>window.__cemEngine3.game.tick),0);
+  await p.tap('#locations button:first-child');
+  await p.waitForFunction(()=>window.__cemEngine3.camera.astra.stageId==='ch2_stage01');
   await p.tap('#vista');
   await p.waitForFunction(()=>window.__cemEngine3.game.tick>5);
   await p.tap('[data-action=skill1]');
@@ -78,7 +92,8 @@ try{
     select.value='lawn'; select.dispatchEvent(new Event('change'));
   });
   await p.waitForFunction(()=>!window.__cemEngine3.camera.astra.gate.visible);
-  assert.equal(await p.locator('#vista').isVisible(),false);
+  assert.equal(await p.locator('#locations').isVisible(),false);
+  assert.equal(await p.locator('#vista').isVisible(),true);
   console.log('PASS paused miniature, live combat skill, back to campus');
   await p.goto(base+'/training/?view=2d');
   await p.waitForFunction(()=>window.__cemEngine3?.camera._commands.some(c=>c.transient));

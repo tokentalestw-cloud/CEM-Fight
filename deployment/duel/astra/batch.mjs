@@ -1,8 +1,10 @@
+import {architecturalParts} from './surfaces.mjs';
 import {sculpt} from './sculpt.mjs';
 import {ambientTexture} from "./materials.mjs";
 import * as T from './build/three.module.min.js';
 
 // Matrix stack for local joint transforms. One draw per material / primitive pair.
+const revolve=(path,n)=>new T.LatheGeometry(path.map(([x,y])=>new T.Vector2(x,y)),n);
 const transform=new T.Object3D(), color=new T.Color();
 export class Batch {
   constructor(scene,animated=false){
@@ -15,13 +17,13 @@ export class Batch {
       m.count=0;
       m.userData.original=material;
       m.frustumCulled=false;
-      m.castShadow=m.receiveShadow=material===solid;
+      m.castShadow=m.receiveShadow=material===solid||(!animated&&!material.isMeshBasicMaterial);
       if(animated&&!material.isMeshBasicMaterial)m.castShadow=true;
       if(animated)m.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.items[name]=m;
       scene.add(m);
     };
-    if(animated)sculpt(add);
+    if(animated)sculpt(add);else architecturalParts(add);
     if(typeof document!=='undefined')add('shade',new T.PlaneGeometry(2,2),96,new T.MeshBasicMaterial({map:ambientTexture(),transparent:true,depthWrite:false,opacity:.75}));
     add('box',new T.BoxGeometry(),animated?768:2048);
     add('ball',new T.IcosahedronGeometry(.5,1),512);
@@ -58,15 +60,27 @@ export class Batch {
   lighting(fast){
     for(const m of Object.values(this.items)){
       if(!m.castShadow)continue;
+      if(m.userData.original.map){
+        if(fast)m.userData.unlit??=new T.MeshBasicMaterial({map:m.userData.original.map,color:0xe2dfd8});
+        m.material=fast?m.userData.unlit:m.userData.original;
+        continue;
+      }
       m.material=fast||m.userData.original;
     }
-    // At low pixel coverage the bevels and rounded eyelids are sub-pixel.
-    if(!this.items.trim)return;
-    if(fast&&!this.lightweight){
-      this.lightweight={round:new T.SphereGeometry(.5,7,5),trim:this.items.box.geometry,
-        rim:new T.TorusGeometry(.5,.045,4,13)};
+    // Preserve each silhouette and all pivots. Reuse low-resolution rings for
+    // subpixel seam lines instead of submitting the full garment topology.
+    if(!fast&&!this.lightweight)return;
+    if(!this.lightweight){
+      const bulb=new T.SphereGeometry(.5,7,5);
+      this.lightweight=this.items.trim?{
+        round:bulb,trim:this.items.box.geometry,rim:new T.TorusGeometry(.5,.045,4,13),
+        knuckle:bulb,jogger:this.items.rod.geometry,sleeve:bulb,
+        shoe:bulb,hood:bulb,panel:this.items.box.geometry,
+        lock:revolve([[0,-.5],[.42,-.06],[.452,.26],[0,.5]],6),
+        coat:revolve([[0,-.5],[.49,-.48],[.433,-.21],[.528,.28],[.36,.48],[0,.5]],10),
+      }:{orb:bulb,arch:new T.TorusGeometry(1,.107,4,12,Math.PI),drum:this.items.rod.geometry};
     }
-    for(const key of ['round','trim','rim']){
+    for(const key in this.lightweight){
       const m=this.items[key];
       m.userData.full??=m.geometry;
       m.geometry=fast?this.lightweight[key]:m.userData.full;

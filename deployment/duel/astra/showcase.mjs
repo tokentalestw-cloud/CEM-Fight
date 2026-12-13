@@ -16,6 +16,20 @@ function createStage(){
   scene.add(key,rim,new T.HemisphereLight(0xffffff,0xa4acf8,1.36));
   const state={view,id:'xiang',action:null,start:0,angle:0};
   let drag=null,last=-100;
+  const zoom=document.createElement('button');
+  zoom.id='figure-zoom';
+  zoom.type='button';
+  zoom.style.cssText='position:absolute;bottom:3%;right:4%;z-index:4;color:#d5f5ff;border:1px solid #86cee672;padding:.5em .8em;border-radius:2em;background:#0d1f31d1;cursor:pointer';
+  const closeup=active=>{
+    state.closeup=active;
+    zoom.textContent=active?'看全身':'看細節';
+    zoom.setAttribute('aria-pressed',String(active));
+    camera.zoom=active?1.69:1;
+    camera.updateProjectionMatrix();
+  };
+  closeup(false);
+  zoom.onclick=()=>closeup(!state.closeup);
+  state.zoom=zoom;
   view.onpointerdown=e=>{
     drag=e.clientX;view.setPointerCapture(e.pointerId);
   };
@@ -38,7 +52,8 @@ function createStage(){
       camera.right=camera.top*w/h;camera.left=-camera.right;camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
     }
-    camera.position.set(0,home?3.1:2.3,8);camera.lookAt(0,home?1.28:1.12,0);
+    const focus=state.closeup?1.81:home?1.28:1.12;
+    camera.position.set(0,focus+(home?1.82:1.18),8);camera.lookAt(0,focus,0);
     batch.reset();
     const ids=home?['xiang','fu','yun','qi']:[state.id];
     for(const [slot,id] of ids.entries()){
@@ -72,4 +87,5 @@ export function showModel(img,id,action=null){
   if(img.closest('.lobby-identity')){view.style.height='89%';view.style.zIndex='0';}
   if(img.closest('#campaign-fighters')){img.parentElement.style.position='relative';view.style.height='calc(100% - 38px)';view.style.pointerEvents='none';}
   img.after(view);
+  if(img.closest('.portrait-stage'))view.after(display.zoom);
 }

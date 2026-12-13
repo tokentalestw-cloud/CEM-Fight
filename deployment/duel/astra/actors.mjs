@@ -1,3 +1,4 @@
+import {fittings,talisman} from './wardrobe.mjs';
 import {portrait} from './sculpt.mjs';
 import {creature,cart} from "./encounter.mjs";
 const ink=0x11182b, pants=0x243250, steel=0x455772, white=0xf2f2e7, skin=0xffbb88, gold=0xffb522;
@@ -33,6 +34,7 @@ export function actor(b,f,t,x,y,z,yaw){
   const cloth=id==='xuan'?0xe7d1a0:id==='qi'||id==='chi'||id==='min'?white:suit;
   const hair=id==='hy'||id==='george'?0xbcc4cf:girl?id==='yun'?0x241b2a:id==='chi'?0x4d2721:0x39222b:id==='fu'?0x130f1b:id==='sheng'?0x2e1c1c:0x19162a;
   const sword=id==='xiang'||id==='wei',tank=id==='sheng';
+  const casting=['chi','qi','xuan','yun'].includes(id);
   const run=/Run|Walk|Turn/.test(state), jump=/Jump|AirAttack/.test(state);
   const guard=state.startsWith('Guard'), hit=/Hit|Launch|GuardBreak/.test(state);
   const down=state==='GetUp'?1-smooth(age/14):state==='Knockdown'||state==='Defeat'||f.hp===0?1:0;
@@ -67,20 +69,26 @@ export function actor(b,f,t,x,y,z,yaw){
   const lean=hit?-.36:guard?.13:run?.18:jump?.12: .03+.29*strike-.12*wind+.64*tuck;
   if(id!=="george")for(const s of sides){
     const flex=run?Math.max(0,-s*cos(phase))*.96:jump?s===1?1:.53:crouch*4+wind*.38+1.45*tuck;
-    b.push(s*.155,0,s*.062,-s*stride-.53*flex-.79*tuck,0,s*.115);
-    rod(pants,0,-.208,0,.263,.462,.28);
+    b.push(s*.155,0,s*.062,-s*stride-.53*flex-.79*tuck,run?0:s*.133,s*.153);
+    part('jogger',tank?0x394435:pants,0,-.2,0,.31,.504,.304);
+    box(ink,s*.131,-.172,.016,.069,.163,.186);
+    box(tank?0x857542:steel,s*.171,-.136,.016,.021,.063,.182);
+    box(gold,s*.184,-.153,.016,.01,.04,.026);
     box(steel,0,-.29,0,.252,.075,.25);
     b.push(0,-.407,0,.11+flex);
-    rod(ink,0,-.18,0,.205,.41,.22);
-    ball(steel,0,0,.07,.255,.23,.22);
+    part('jogger',ink,0,-.18,0,.231,.423,.253);
+    part('knuckle',tank?steel:0x26364b,0,-.016,.075,.255,.258,.188);
+    box(tank?0xc0bf90:steel,0,-.012,.166,.163,.13,.029);
+    box(c,0,.011,.185,.118,.017,.017);
     rod(c,0,-.285,0,.226,.07,.228);
     b.push(0,-.33,0,s*stride-.11-.47*flex);
-    box(suit,0,-.048,.068,.24,.19,.39);
-    box(white,0,-.127,.073,.249,.074,.414);
-    box(c,0,-.068,.242,.237,.079,.073);
-    box(ink,0,-.161,.071,.247,.023,.41);
-    for(let j=0;j<3;j++)box(white,0,.039,.096+j*.042,.154,.019,.02);
-    box(c,s*.121,-.064,.072,.022,.029,.206,-.27);
+    part('shoe',id==='xuan'?0xc8b783:suit,0,-.033,.071,.259,.249,.425);
+    part('shoe',white,0,-.126,.075,.267,.087,.451);
+    part('shoe',ink,0,-.164,.075,.264,.038,.459);
+    ball(c,0,-.072,.245,.202,.065,.089);
+    for(let j=0;j<3;j++)box(white,0,.083-j*.019,.093+j*.039,.149,.018,.016,.16,0,j%2?.09:-.09);
+    box(c,s*.12,-.058,.075,.022,.036,.183,.306);
+    box(c,0,-.043,-.132,.164,.113,.022);
     b.pop();b.pop();b.pop();
   }
   b.push(0,0,0,lean,slash*.78-step*.29,hit?.14:0);
@@ -93,8 +101,8 @@ export function actor(b,f,t,x,y,z,yaw){
   box(id==='qi'?0x4c2267:ink,0,.451,.255,id==='qi'?.062:.014,.46,.014);
   box(gold,0,.604,.269,.03,.047,.018);
   box(0x323346,0,.14,.26,.072,.036,.012);
-  ball(ink,0,.703+breath,-.119,.84,.316,.602);
-  ball(c,0,.707+breath,-.146,.782,.264,.512);
+  part('hood',id==='qi'?white:c,0,.706+breath,-.064,.751,.311,.618);
+  fittings(b,id,t,c);
   if(id==='qi'){
     box(0x662597,0,.404,.281,.073,.405,.03);
     part('gem',0xffce52,0,.604,.288,.089,.144,.058);
@@ -116,7 +124,7 @@ export function actor(b,f,t,x,y,z,yaw){
     if(!tank){
       const tail=id==='xiang'||id==='qi'||id==='min'?.61:.26;
       b.push(s*.206,.22,-.147,.22+Math.abs(step)*.51+.075*sin(t*5+s),0,s*.16);
-      box(suit,0,-tail*.5,0,.28,tail,.103);
+      part('panel',id==='qi'?0x552572:suit,0,-tail*.465,0,.331,tail*1.167,.106);
       box(c,0,-tail+.03,0,.291,.074,.116);
       box(c,s*.13,-tail*.5,0,.028,tail,.113);
       if(tail>.3)box(white,s*.06,-tail+.123,-.053,.137,.026,.023,0,0,s*.54);
@@ -144,22 +152,34 @@ export function actor(b,f,t,x,y,z,yaw){
     const pitch=guard?-1.06:hit?.68:state==='Victory'?-2.72:run?step*s:boxing?-.32+ready:lead?
       -.22-1.23*swing+(sword?-1.75:.8)*wind:-.36+.68*strike-.53*wind;
     b.push(s*(tank?.42:.35),.632+breath,0,pitch,lead?-slash*.44:0,s*(.16+.4*swing));
-    ball(tank||cloth===white||id==="xuan"?cloth:c,0,-.017,0,.33,.331,.356);
-    rod(cloth,0,-.18,0,.252,.303,.254);
+    part('sleeve',tank||cloth===white||id==='xuan'?cloth:c,0,-.096,0,.34,.509,.35);
+    rod(ink,0,-.22,0,.278,.037,.283);
     rod(white,0,-.265,0,.26,.055,.26);
     box(ink,s*.149,-.04,0,.045,.173,.184);
     for(const k of sides)box(white,s*.172,-.035,k*.033,.015,.111,.018,k*.58);
     box(white,s*.172,-.079,0,.016,.015,.136);
-    b.push(0,-.33,0,guard?-1.62:hit?-.3:run?-1:boxing?-1.78+ready:lead?-.69+.6*swing:-1.03);
-    rod(steel,0,-.16,0,.218,.34,.227);
+    const elbow=guard?-1.62:hit?-.3:run?-1:boxing?-1.78+ready:
+      casting&&lead?-1.38+1.15*swing:lead?-.69+.6*swing:-1.03;
+    b.push(0,-.33,0,elbow);
+    part('sleeve',id==='qi'||id==='xuan'?skin:steel,0,-.133,0,.24,.411,.255);
+    box(suit,s*.094,-.172,.036,.074,.179,.179);
+    box(c,s*.134,-.179,.046,.017,.102,.109);
     rod(c,0,-.267,0,.237,.08,.232);
     b.push(0,-.345,0);
-    const fist=id==='fu'?.316:.207;
-    ball(ink,0,0,0,fist,fist,fist);
+    const fist=id==='fu'?.321:.207;
+    part('knuckle',ink,0,0,0,fist,fist,fist);
+    if(id==='fu'){
+      part('rim',c,s*.154,0,.012,.208,.206,.343,0,PI/2);
+      part('rim',gold,s*.166,0,.012,.139,.141,.321,0,PI/2);
+    }
     ball(ink,-s*fist*.36,0,fist*.255,.105,.128,.098);
     for(let j=-1;j<=1;j++)box(id==='fu'?c:steel,s*fist*.402,-.029,j*fist*.247,.086,fist*.55,fist*.213);
     if(id==='fu'){
-      box(c,0,-.092,.02,.244,.103,.218);
+      part('knuckle',c,0,-.096,.019,.305,.161,.277);
+      for(const k of sides){
+        box(ink,k*.065,-.165,.036,.035,.042,.173);
+        box(gold,k*.065,-.19,.061,.018,.018,.079);
+      }
       box(gold,s*.174,-.007,0,.044,.071,.198);
       part('light',0xffd777,s*.196,-.001,0,.012,.027,.18);
     }
@@ -182,6 +202,12 @@ export function actor(b,f,t,x,y,z,yaw){
     }else if(tank&&s===1){
       b.push(0,0,.16,.95);
       box(steel,0,0,0,.766,1.19,.174);
+      for(const k of sides){
+        box(0x6f7979,k*.332,0,.114,.072,.902,.039);
+        for(let i=0;i<4;i++)box(k>0?gold:0xc48123,k*.184,-.199+i*.115,.146,.038,.049,.025);
+        box(0x1e2833,0,k*.524,.171,.402,.073,.037);
+        part('light',0xffcb41,0,k*.525,.2,.267,.018,.032);
+      }
       box(suit,0,0,.103,.66,1.07,.084);
       for(const a of sides){
         box(gold,0,a*.37,.152,.485,.064,.04);
@@ -192,6 +218,7 @@ export function actor(b,f,t,x,y,z,yaw){
       box(0xdcc179,0,-.11,.158,.291,.032,.038);
       b.pop();
     }else if(id==='min'&&s===1){
+      b.push(.046,0,.102,-pitch-elbow-.48);
       box(0x77412b,0,.035,.087,.505,.131,.396,.27);
       box(white,0,.083,.102,.478,.092,.369,.27);
       for(const a of sides){
@@ -199,11 +226,14 @@ export function actor(b,f,t,x,y,z,yaw){
         box(gold,a*.125,.157,.112,.194,.021,.31,.27,0,a*.17);
         box(0x184552,a*.125,.171,.116,.16,.016,.263,.27,0,a*.17);
       }
-    }else if(['qi','chi','xuan','yun'].includes(id)&&lead){
-      for(let j=0;j<4;j++){
-        const a=t*2+j*PI/2;
-        part(id==='yun'?'ball':'gem',c,.19*cos(a),.325+.08*sin(2*a),.19*sin(a),.1,id==='yun'?.11:.28,.12,a);
-      }
+      part('rim',0x26edff,0,.396,.061,.264,.261,.212,0,t*.73);
+      part('gem',c,0,.396,.061,.151,.21,.124,0,t*1.11);
+      b.pop();
+    }else if(casting&&lead){
+      // Keep the palm projection on the outer side of the elbow, not in the forearm.
+      b.push(-.088,0,.058,-pitch-elbow,0,.16);
+      talisman(b,id,c,t);
+      b.pop();
     }
     b.pop();b.pop();b.pop();
   }

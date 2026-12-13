@@ -1,3 +1,4 @@
+import {locations} from '../astra/locations.mjs';
 import {showModel} from "../astra/showcase.mjs";
 import {depthPreview,largeHeads,pilotFor} from "./depth.mjs";
 import {faceTile} from "./portrait.mjs";
@@ -103,19 +104,38 @@ if(camera.astra&&!alphaMode){
   const maps=$("map-select"),sceneButton=document.createElement("button");
   sceneButton.id="vista";
   $("battle").append(sceneButton);
-  maps.add(new Option("新竹迎曦門","ch2_stage01"));
-  if(urlParams.get("map")==="ch2_stage01")maps.value="ch2_stage01";
+  for(const [map,[name]] of Object.entries(locations)){
+    if(!Array.from(maps.options).some(o=>o.value===map))maps.add(new Option(name,map));
+  }
+  const initial=urlParams.get("map");
+  if(Object.hasOwn(locations,initial))maps.value=initial;
+  const switcher=document.createElement("nav"),name=document.createElement("strong");
+  switcher.id="locations";
+  switcher.setAttribute("aria-label","切換俯瞰場景");
+  const cycle=(delta,label,arrow)=>{
+    const button=document.createElement("button");
+    button.type="button";button.textContent=arrow;button.setAttribute("aria-label",label);
+    button.onclick=()=>{
+      maps.selectedIndex=(maps.selectedIndex+delta+maps.length)%maps.length;
+      maps.dispatchEvent(new Event("change"));button.blur();
+    };
+    return button;
+  };
+  switcher.append(cycle(-1,"上一個場地","‹"),name,cycle(1,"下一個場地","›"));
+  $("battle").append(switcher);
+  let debugBefore=false;
   const setVista=value=>{
-    const gate=maps.value==="ch2_stage01";
-    sceneButton.hidden=!gate;
-    camera.astra.vista=paused=gate&&value;
-    sceneButton.textContent=paused?"進入戰鬥  ›":"俯瞰迎曦門";
+    if(value&&!paused)debugBefore=$("debug").checked;
+    if(!value&&paused)$("debug").checked=debugBefore;
+    camera.astra.vista=paused=value;
+    name.textContent=locations[maps.value][0];
+    sceneButton.textContent=paused?"進入戰鬥  ›":"俯瞰場地";
     document.body.classList.toggle("vista",paused);
     if(paused){$("debug").checked=false;document.querySelector(".lab-settings").open=false;}
     input.clear();
   };
   sceneButton.onclick=()=>{setVista(!paused);sceneButton.blur();};
-  maps.addEventListener("change",()=>setVista(false));
+  maps.addEventListener("change",()=>setVista(paused));
   setVista(urlParams.get("vista")==="1");
 }
 

@@ -1,3 +1,4 @@
+import {tailored} from './wardrobe.mjs';
 import * as T from './build/three.module.min.js';
 
 // Model-space profiles. The neck, sleeve and wrist joints stay on the same
@@ -31,7 +32,8 @@ function bevel(){
   return g;
 }
 export function sculpt(add){
-  const satin=new T.MeshPhongMaterial({specular:0x24222b,shininess:22});
+  tailored(add);
+  const satin=new T.MeshPhongMaterial({specular:0x373441,shininess:28});
   const soft=new T.MeshLambertMaterial();
   add('face',profile([[0,-.5],[.16,-.475],[.33,-.392],[.454,-.25],[.498,-.08],[.5,.14],[.44,.31],[.31,.446],[0,.5]],24),24,soft);
   add('coat',profile([[0,-.5],[.47,-.5],[.48,-.41],[.43,-.27],[.461,.01],[.52,.24],[.5,.36],[.36,.48],[0,.5]]),24,soft);
@@ -69,7 +71,8 @@ export function portrait(b,id,hair,c,girl,t,pose){
     if(long)lock(hair,s*.341,-.156,.045,.157,.93,.153,.08,s*.47,s*.09);
     // Eyes and rims follow the cheek tangent, with a separate nose bridge.
     b.push(s*.138,.004,.314,0,s*.397);
-    round(0xf78d70,0,-.08,.001,.131,.051,.02);
+    round(girl?0xf48f7e:0xf39f7e,0,-.08,.001,.121,.043,.02);
+    if(girl&&!blink)round(hair,s*.051,.054,.012,.062,.019,.019,0,0,s*.61);
     if(blink){
       round(ink,0,.009,.023,.127,.021,.02,0,0,hurt?s*.23:0);
     }else{
@@ -104,6 +107,11 @@ export function portrait(b,id,hair,c,girl,t,pose){
     for(let i=0;i<4;i++)lock(hair,s*(.305+.018*i),.116,-.118+i*.079,.137,.5-i*.024,.173,.21,s*.39,s*.27);
   }
   round(0xe99567,0,-.06,.33,.049,.053,.048);
+  if(id==='xuan'||id==='chi'||id==='yun'){
+    for(const s of sides)for(let j=0;j<3;j++){
+      lock(j%2?0x422535:hair,s*(.318+.022*j),-.275,.046+j*.046,.119,.95-.08*j,.131,.158+.063*Math.sin(t*3+j),s*.391,s*.096);
+    }
+  }
   if(glasses)trim(frame,0,.032,.39,.071,.019,.019);
   if(hurt||focus)round(0x85372a,0,-.144,.313,.104,hurt?.073:.018,.016);
   else p('smile',0x8a372c,0,-.142,.312,.139,.12,.113);
@@ -116,9 +124,19 @@ export function portrait(b,id,hair,c,girl,t,pose){
     if(!long&&id!=='min'&&id!=='qi')lock(hair,x,.401-.005*i*i,-.085,.216,.386,.247,id==='fu'?2.63:2.04,x*1.78,-i*.18+.16);
     lock(i%4?hair:streak,x,.344-.006*i*i,.099,.189,.467,.183,-1.06,x*1.5,sweep);
   }
-  if(id==='qi')round(hair,0,.247,-.011,.849,.601,.855);
+  if(id==='qi'){
+    round(hair,0,.266,-.013,.849,.591,.847);
+    for(let j=-4;j<=4;j++)lock(j%3?hair:0x2d243b,j*.072,.283,.296-j*j*.008,.156,.356,.124,-.22,j*.095,.53);
+  }
+  if(id==='xiang'||id==='fu'){
+    for(let j=-3;j<=3;j++){
+      lock(j%3?hair:0x282135,j*.079,.434-.009*j*j,.099,.15,.381,.13,-1.68,j*.121,id==='fu'?-.42:.27);
+    }
+  }
   if(id==='sheng'){
-    for(const s of sides)round(hair,s*.197,.369,.109,.456,.328,.574,-.22,0,-s*.3);
+    for(const s of sides)for(let i=0;i<5;i++){
+      lock(i%2?0x372428:hair,s*(.052+i*.049),.332+.041*Math.sin(i),.211-i*.046,.223,.431,.23,-.71,s*.37,s*1.14);
+    }
   }
   if(id==='xuan'||id==='bike_admin'){
     round(0x312948,0,.39,-.01,.896,.55,.855);

@@ -1,3 +1,4 @@
+import {precinct} from './precincts.mjs';
 import {gateDetail} from "./east-gate.mjs";
 import {landmarks} from "./districts.mjs";
 // Hsinchu campus dioramas share the same playable footprint.
@@ -12,7 +13,9 @@ export function campus(b,scene,map,label){
   const n=districts.indexOf(map);
   const zone=map?.startsWith('ch2')?Number(map.slice(-1)):0;
   const lab=zone>=5;
-  label.visible=!zone;
+  label.visible=!zone&&n!==3;
+  const signs=[[4.78,-9.63],[4.16,-11.6],[4.67,-7.18],[4,-10],[8.19,-13.4],[3.8,-7.86]];
+  label.position.set(0,...(signs[n]??signs[0]));
   const index=n>=0?n:lab?4+Number(map.slice(-1))%2:0;
   const wall=walls[index];
   const part=b.part.bind(b), box=part.bind(null,'box');
@@ -23,15 +26,14 @@ export function campus(b,scene,map,label){
   label.material.map.needsUpdate=true;
   b.reset();
   scene.background.set(lab?0x345278:zone===4?0x88b9ad:index===3?0xffd1a9:0x95d9fa);
-  scene.fog.color.set(lab?0xc7d6ef:0xffeed2);
+  scene.fog.color.set(lab?0x596a8d:0xffeed2);
   if(zone===1){
     gateDetail(b);
     scene.background.set(0xb5d5e4);scene.fog.color.set(0xcfd9d4);
     return;
   }
-  box(0x84a162,0,-.2,0,110,.26,90);
-  for(let i=0;i<19;i++)part('cone',0x75929c,-70+i*8,4,-40-rand()*15,32,10+rand()*23,35);
-  box(0x817974,0,-.098,0,29,.16,18);
+  box(zone===2?0x26778c:lab?0x253344:0x74924c,0,-.33,0,142,.31,142);
+  box(0x817974,0,-.098,0,29,.16,17.1);
   for(const side of [-1,1]){
     for(const k of [0,.14]){
       box(k?stone:roof,0,.003,side*(2.95+k),19.6,.005,k?.045:.18);
@@ -39,58 +41,28 @@ export function campus(b,scene,map,label){
     }
     box(0xb3a391,side*8,-.015,-11,4,.05,10);
   }
-  for(const r of [2.25,2.38])part('ring',0xffeba6,0,.008,0,r,r,.12,-Math.PI/2);
-  for(let i=0;i<3;i++){
+  if(!zone&&index!==3)for(const r of [2.25,2.38])part('ring',0xffeba6,0,.008,0,r,r,.12,-Math.PI/2);
+  if(!zone&&index!==3)for(let i=0;i<3;i++){
     b.push(0,0,0,0,i*2*Math.PI/3);
     box(0xa59680,0,.006,-.78,2.78,.01,.17);
     b.pop();
   }
-  // Colonnades, clerestory windows and a clock tower
-  function wing(x,z,a,count){
-    b.push(x,0,z,0,a);
-    const length=count*2.4, stories=2+(index%3);
-    box(wall,0,stories*1.32,0,length,stories*2.64,4);
-    for(let i=0;i<stories;i++){
-      box(stone,0,i*2.64+.18,2,length+.2,.28,.48);
-      for(let j=0;j<count;j++){
-        const wx=(j-(count-1)/2)*2.4,wy=i*2.64+1.5;
-        box(glass,wx,wy,2.02,1.67,1.91,.12);
-        box(0x70adc5,wx,wy+.62,2.1,1.56,.42,.07);
-        box(stone,wx,wy,2.12,.076,1.95,.09);
-        box(stone,wx-1.16,wy-.24,2.25,.22,2.65,.37);
-        box(stone,wx,wy+.35,2.12,1.7,.08,.09);
+  if(zone)landmarks(b,zone);
+  else precinct(b,index,wall);
+  if(zone===2||zone===3||zone===4||n===3){
+    // Side ground cover prevents hard edges beyond the battle apron.
+    for(const s of [-1,1])for(let i=0;i<17;i++){
+      const x=s*(15.57+rand()*3),z=-11+i*.997;
+      if(zone===2){
+        part('rod',roof,x,.54,z,.53,1.24,.53);
+        part('wood',0xb5865d,s*16.44,.024,z,4.075,.149,1.02);
+      }else{
+        part('ball',i%2?0x54722f:0x6c873b,x,.325,z,2.49,1.47,2.09);
+        if(i%3===0)part('ball',index===3?0xfab39c:0xd0bf69,x-.32,.907,z,.72,.47,.65);
       }
     }
-    box(roof,0,stories*2.64,0,length+.9,.42,5.3);
-    box(stone,0,stories*2.64-.27,0,length+.45,.18,4.8);
-    b.pop();
   }
-  if(zone)landmarks(b,zone);
-  else {
-  wing(0,-16,0,16);
-  for(const s of [-1,1])wing(22*s,-5,-s*Math.PI/2,12);
-  box(wall,0,4.6,-12,5,9.25,4);
-  box(glass,0,1.9,-9.94,3.7,3.8,.2);
-  for(let j=-2;j<=2;j++)box(stone,j*.87,1.9,-9.79,.09,3.8,.1);
-  for(const y of [3.9,5.3,9.3])box(stone,0,y,-12,5.65,.32,4.94);
-  for(const s of [-1,1])box(stone,s*2.15,2,-9.63,.41,4,.6);
-  part('rod',roof,0,7.34,-9.85,3.26,.28,3.26,Math.PI/2);
-  part('rod',stone,0,7.34,-9.68,2.9,.17,2.9,Math.PI/2);
-  for(let i=0;i<12;i++){
-    b.push(0,7.34,-9.55,0,0,i*Math.PI/6);
-    box(roof,0,1.15,0,.1,.23,.05);
-    if(i===2||i===10)box(roof,0,.45,0,.12,i===2?.9:1.32,.07);
-    b.pop();
-  }
-  part('cone',roof,0,10.8,-12,7.3,2.9,7.3,0,.35);
-  part('rod',0xffbd38,0,12.6,-12,.14,2,.14);
-  }
-  if(index===1&&!zone){
-    for(let i=-15;i<=15;i++)box(i%2?0xa43623:stone,i*.85,3,-12,.85,.24,3,.28);
-  }
-  if(index===2&&!zone)for(let i=-6;i<=6;i++){
-    if(Math.abs(i)>1)part('rod',stone,i*1.9,3.3,-10,.74,6.6,.74);
-  }
+  if(n===3||zone)return;
   if(!lab)for(const s of [-1,1])for(let i=0;i<4;i++){
     const x=s*(3.7+i*3.9);
     box(stone,x,.22,-5.5,3.45,.44,1);
