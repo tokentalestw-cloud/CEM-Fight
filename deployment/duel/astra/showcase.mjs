@@ -24,7 +24,7 @@ function createStage(){
     state.closeup=active;
     zoom.textContent=active?'看全身':'看細節';
     zoom.setAttribute('aria-pressed',String(active));
-    camera.zoom=active?1.69:1;
+    camera.zoom=active?2.21:1;
     camera.updateProjectionMatrix();
   };
   closeup(false);
@@ -52,8 +52,8 @@ function createStage(){
       camera.right=camera.top*w/h;camera.left=-camera.right;camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
     }
-    const focus=state.closeup?1.81:home?1.28:1.12;
-    camera.position.set(0,focus+(home?1.82:1.18),8);camera.lookAt(0,focus,0);
+    const focus=state.closeup?2.044:home?1.28:1.12;
+    camera.position.set(0,focus+(home?1.82:state.closeup?.231:.72),8);camera.lookAt(0,focus,0);
     batch.reset();
     const ids=home?['xiang','fu','yun','qi']:[state.id];
     for(const [slot,id] of ids.entries()){
@@ -61,8 +61,8 @@ function createStage(){
       const m=profiles[id]?.moves[state.action];
       const age=m?Math.floor((now-state.start)*.033)%Math.max(56,m.end+20):0;
       const active=m&&age<m.end;
-      const yaw=state.angle+(home?[-.43,.32,-.5,.5][slot]:-.44)+(reduced?0:.19*Math.sin(t*.74+slot));
-      const f={id,slot,age,state:active?'Attack1':'Idle',move:active?m:null};
+      const yaw=state.angle+(home?[-.43,.32,-.5,.5][slot]:.44)+(reduced?0:.19*Math.sin(t*.74+slot));
+      const f={id,slot,age,showcase:!home,state:active?'Attack1':'Idle',move:active?m:null};
       actor(batch,f,t,x,0,z,yaw);
       batch.part('ring',tone(id),x,0,z,.61,.61,.6,-Math.PI/2);
       batch.part('contact',0x061429,x,.008,z,.61,.56,1,-Math.PI/2);

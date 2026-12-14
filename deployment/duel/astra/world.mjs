@@ -275,7 +275,10 @@ export class World{
     for(const f of game.players){
       const old=previous?.[f.slot],x=X(mix(old?.x,f.x,alpha)),y=mix(old?.z,f.z,alpha)/48,z=Z(mix(old?.y,f.y,alpha));
       const slot=f.slot;
-      const yaw=(f.face||1)*PI/2-((/Run|Walk/.test(f.state))?clamp(f.vy/265,-1,1)*f.face:0);
+      // An open stance shows the face and lead shoulder at rest. Align
+      // with the strike axis during windup, independent of camera orbit.
+      const stance=!f.enemyArt&&f.state==='Idle'?.44:0;
+      const yaw=(f.face||1)*(PI/2-stance)-((/Run|Walk/.test(f.state))?clamp(f.vy/265,-1,1)*f.face:0);
       const last=this.yaws[slot]??yaw;
       this.yaws[slot]=last+Math.atan2(sin(yaw-last),cos(yaw-last))*(1-Math.exp(-dt*(f.move?54:24)));
       actor(b,f,t,x,y,z,this.yaws[slot]);

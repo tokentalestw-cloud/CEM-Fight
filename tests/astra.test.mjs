@@ -124,3 +124,50 @@ test('Tailored surfaces remain finite across full and low detail swaps',()=>{
     assert.equal(scene.items.jogger.count,4);
   }
 });
+
+test('Roster identities stay independent during blink, hit and attack on both render paths',()=>{
+  const scene=new Batch(new Scene(),true);
+  const ids=['fu','sheng','xiang','qi','xuan','chi','min','wei','yun'];
+  for(const lean of [false,true,false]){
+    scene.lighting(lean?{name:'light'}:null);
+    for(const [state,time,phase] of [['Idle',0,0],['Idle',4,1],['Guard',0,2],['HitStun',0,3]]){
+      scene.reset();
+      for(const id of ids)actor(scene,{id,state,slot:0},time,0,0,0,.523);
+      const {face,badge,neck}=scene.items;
+      assert.equal(scene.depth,0);
+      assert.equal(face.count,9);
+      assert.equal(neck.count,9);
+      assert.equal(badge.count,19); // 18 sleeves and the crest on the front of the shield
+      for(const [index,id] of ids.entries()){
+        assert.equal(scene.items['hair_'+id].count,1);
+        assert.equal(face.geometry.attributes.cell.getX(index),4*index+phase);
+      }
+    }
+  }
+});
+
+test('Short and tall outfits turn and fall about a common foot origin without scaling physics',()=>{
+  const rig=new Batch(new Scene(),true);
+  for(const id of ['fu','sheng','xiang','qi','xuan','chi','min','wei','yun']){
+    for(const state of ['Idle','Run','Guard','Knockdown','GetUp','HitStun','Launch']){
+      const f=Object.freeze({id,state,age:6,slot:0,hp:200});
+      const pose=yaw=>{
+        rig.reset();actor(rig,f,0,0,0,0,yaw);
+        assert.equal(rig.depth,0);
+        const heights=[];
+        for(const key of ['face','neck','shoe']){
+          const part=rig.items[key];
+          assert.ok(part.instanceMatrix.array.every(Number.isFinite));
+          for(let i=0;i<part.count;i++)heights.push(part.instanceMatrix.array[16*i+13]);
+        }
+        return heights;
+      };
+      const left=pose(-Math.PI/2),right=pose(Math.PI/2);
+      assert.deepEqual(left,right);
+      if(state==='Idle'){
+        assert.ok(left[0]>2&&left[0]<2.3);
+        assert.ok(Math.abs(Math.min(...left.slice(2)))<.065);
+      }
+    }
+  }
+});

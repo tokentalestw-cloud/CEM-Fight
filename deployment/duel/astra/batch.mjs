@@ -1,3 +1,5 @@
+import {bindFabric,useFabric} from './fabrics.mjs';
+import {simpleCuts} from './coiffure.mjs';
 import {architecturalParts} from './surfaces.mjs';
 import {sculpt} from './sculpt.mjs';
 import {ambientTexture} from "./materials.mjs";
@@ -13,6 +15,7 @@ export class Batch {
     this.items={};
     const solid=new T.MeshLambertMaterial({flatShading:true}),bright=new T.MeshBasicMaterial();
     const add=(name,geometry,max,material=solid)=>{
+      if(animated)material=bindFabric(name,geometry,max,material);
       const m=new T.InstancedMesh(geometry,material,max);
       m.count=0;
       m.userData.original=material;
@@ -44,8 +47,11 @@ export class Batch {
     this.stack[this.depth+1].multiplyMatrices(this.stack[this.depth],transform.matrix);
     this.depth++;
   }
+  stretch(x,y,z){
+    this.stack[this.depth].scale(transform.scale.set(x,y,z));
+  }
   pop(){this.depth--;}
-  part(kind,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+  part(kind,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,tile=-1,mirror=1){
     const mesh=this.items[kind],i=mesh.count;
     if(i>=mesh.instanceMatrix.count)return;
     transform.position.set(x,y,z);
@@ -54,12 +60,20 @@ export class Batch {
     transform.updateMatrix();
     transform.matrix.premultiply(this.stack[this.depth]);
     mesh.setMatrixAt(i,transform.matrix);
+    const a=mesh.geometry.attributes.pattern;
+    if(a&&(a.getX(i)!==tile||a.getY(i)!==mirror)){
+      a.setXY(i,tile,mirror);a.needsUpdate=true;
+    }
     mesh.setColorAt(i,color.set(c));
     mesh.count++;
   }
   lighting(fast){
     for(const m of Object.values(this.items)){
-      if(!m.castShadow)continue;
+      if(!m.castShadow||useFabric(m))continue;
+      if(m.userData.original.userData.lite){
+        m.material=fast?m.userData.original.userData.lite:m.userData.original;
+        continue;
+      }
       if(m.userData.original.map){
         if(fast)m.userData.unlit??=new T.MeshBasicMaterial({map:m.userData.original.map,color:0xe2dfd8});
         m.material=fast?m.userData.unlit:m.userData.original;
@@ -73,7 +87,7 @@ export class Batch {
     if(!this.lightweight){
       const bulb=new T.SphereGeometry(.5,7,5);
       this.lightweight=this.items.trim?{
-        round:bulb,trim:this.items.box.geometry,rim:new T.TorusGeometry(.5,.045,4,13),
+        ...simpleCuts(),round:bulb,trim:this.items.box.geometry,rim:new T.TorusGeometry(.5,.045,4,13),
         knuckle:bulb,jogger:this.items.rod.geometry,sleeve:bulb,
         shoe:bulb,hood:bulb,panel:this.items.box.geometry,
         lock:revolve([[0,-.5],[.42,-.06],[.452,.26],[0,.5]],6),
@@ -82,6 +96,11 @@ export class Batch {
     }
     for(const key in this.lightweight){
       const m=this.items[key];
+      if(useFabric(m)&&!this.lightweight[key].attributes.pattern){
+        const low=this.lightweight[key].clone();
+        bindFabric(key,low,m.instanceMatrix.count,m.userData.original);
+        this.lightweight[key]=low;
+      }
       m.userData.full??=m.geometry;
       m.geometry=fast?this.lightweight[key]:m.userData.full;
     }

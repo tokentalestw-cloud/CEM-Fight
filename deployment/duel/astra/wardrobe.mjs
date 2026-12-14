@@ -30,10 +30,34 @@ function pattern(lines,segments,cut){
   }
   return g;
 }
+// Two nested triangles and the lab mark are drawn once into a sleeve decal.
+function patch(){
+  if(typeof document==='undefined')return null;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=192;
+  const g=canvas.getContext('2d');
+  g.fillStyle='#f4e7d4';g.strokeStyle='#2c2833';g.lineJoin='round';
+  const emblem=new Path2D('M96 7 L186 171 Q192 182 181 182 L11 182 Q1 182 6 171 Z');
+  g.lineWidth=7;g.fill(emblem);g.stroke(emblem);
+  g.fillStyle='#242634';g.fill(new Path2D('M96 34 L150 132 L42 132 Z M68 117 L124 117 L96 65 Z'));
+  g.fill(new Path2D('M74 97 L117 97 L108 109 L84 109 Z'));
+  g.font='bold italic 25px sans-serif';g.textAlign='center';
+  g.fillText('CEM LAB',96,163);
+  const tex=new T.CanvasTexture(canvas);
+  tex.colorSpace=T.SRGBColorSpace;
+  return tex;
+}
 export function tailored(add){
+  const badge=new T.MeshLambertMaterial({map:patch(),alphaTest:.45});
+  badge.userData.lite=new T.MeshBasicMaterial({map:badge.map,alphaTest:.45});
+  add('badge',new T.PlaneGeometry(),48,badge);
   const cloth=new T.MeshPhongMaterial({vertexColors:true,specular:0x181926,shininess:15});
   const enamel=new T.MeshPhongMaterial({vertexColors:true,specular:0x484d5c,shininess:36});
   const fold=(i,a)=>[.012*sin(4*a+i),.032*cos(a*2+i*2),.011*cos(3*a+i),.92+.08*sin(5*a+i)];
+  add('neck',pattern([
+    [-.54,0,0,0,.45],[-.47,.79,.727,-.023,.74],[-.24,.535,.501,0,.89],
+    [.011,.458,.45,0,.917],[.244,.49,.5,0,.61],[.5,.54,.53,0,.42],[.5,0,0,0,.36]
+  ],16),24,cloth);
   add('jogger',pattern([
     [-.5,0,0,0,.3],[-.47,.34,.39,.08,.6],[-.37,.433,.43,.061,.93],
     [-.29,.399,.41,.044,.66],[-.201,.484,.48,.033,1],[-.105,.423,.422,0,.64],
@@ -61,7 +85,7 @@ export function tailored(add){
   add('knuckle',pattern([
     [-.5,0,0,0,.4],[-.41,.36,.371,0,.7],[-.233,.493,.47,.03,1],[.197,.481,.5,0,1],
     [.39,.417,.393,0,.89],[.5,0,0,0,.6]
-  ],10),96,enamel);
+  ],10),192,enamel);
 }
 
 // Stationary fittings use body coordinates. Carried effects live at the hand,
@@ -77,8 +101,8 @@ export function fittings(b,id,t,c){
       orb(brass,s*.118,.526,.27,.018,.051,.02);
     }
   }
-  if(['min','chi','qi'].includes(id)){
-    box(leather,-.016,.446,.284,.08,.741,.039,0,0,-.817);
+  if(['min','chi'].includes(id)){
+    box(leather,-.016,.446,.284,.057,.741,.034,0,0,-.817);
     box(brass,-.08,.383,.314,.101,.117,.026,0,0,-.817);
     box(leather,-.08,.383,.336,.071,.083,.022,0,0,-.817);
     const x=.175;
@@ -146,5 +170,72 @@ export function talisman(b,id,c,t){
       b.pop();
     }
     p('rim',c,0,y,0,.366,.366,.108,.6,a);
+  }
+}
+
+// Distinctive reference details, attached to the collar and the belt rather
+// than the head. The headphone cups stay against the chest during a turn.
+export function uniform(b,id,c){
+  const p=b.part.bind(b),box=p.bind(null,'trim');
+  if(id==='xiang'){
+    p('rim',navy,0,.762,.019,.641,.531,1.32,Math.PI/2);
+    for(const s of pair){
+      b.push(s*.154,.723,.216,-.34,s*.601,-s*.18,.806);
+      p('rod',0x13111b,0,0,0,.308,.138,.308,Math.PI/2);
+      p('rod',0x536c88,0,0,.073,.269,.047,.269,Math.PI/2);
+      p('rod',0x101624,0,0,.103,.241,.039,.241,Math.PI/2);
+      p('rim',0x16b4f8,0,0,.123,.205,.207,.245);
+      for(const k of pair)box(0x69efff,k*.024,.003,.129,.011,.096,.012,0,0,k*.501);
+      box(0x69efff,0,-.029,.129,.086,.011,.013);
+      b.pop();
+    }
+  }
+  if(id==='qi'){
+    box(0x292038,0,.561,.272,.083,.23,.019,0,0,.13);
+    p('gem',navy,0,.683,.29,.13,.158,.06);
+  }
+  if(id==='sheng'){
+    p('panel',0x51462a,0,.427,-.292,.723,.68,.335);
+    box(0x6b7140,0,.464,-.446,.59,.318,.096);
+    box(0x94814a,0,.737,-.326,.44,.071,.174);
+  }
+  if(id==='min'){
+    for(const s of pair)box(0x14747e,s*.161,.746,.132,.168,.229,.077,-.281,s*.33,-s*.463);
+    p('gem',0x89fbff,0,.513,.327,.105,.246,.08);
+    p('rim',brass,0,.514,.313,.118,.257,.26);
+  }
+  for(const s of pair){
+    if(id==='xiang'||id==='qi'||id==='min'||id==='chi'){
+      const trim=id==='xiang'?0x48bfff:id==='qi'?0xefa94b:brass;
+      const base=id==='xiang'?0x182b55:id==='qi'?0x652584:id==='chi'?0x372421:0x1c283c;
+      b.push(s*.294,.147,.06,.074,s*.425,s*.17);
+      p('panel',base,0,-.33,0,.211,.83,.084,0,0,-s*.142);
+      box(trim,s*.068,-.323,.047,.016,.789,.012,0,0,-s*.083);
+      for(const k of pair)box(trim,k*.034,-.605,.051,.015,.143,.018,0,0,k*.431);
+      box(trim,0,-.706,.049,.169,.041,.016,0,0,s*.417);
+      b.pop();
+    }
+    if(id==='qi'||id==='min'||id==='chi'){
+      box(id==='qi'?ivory:navy,s*.083,.685,.201,.168,.174,.088,.28,s*.17,-s*.637);
+      box(id==='qi'?0x69298f:id==='chi'?0x8a5b36:ivory,s*.179,.5,.221,.131,.493,.063,0,s*.37,-s*.42);
+      box(brass,s*.136,.473,.266,.015,.454,.02,0,s*.3,-s*.42);
+    }
+    if(id==='fu'||id==='wei'||id==='yun'||id==='sheng'){
+      box(id==='sheng'?0x4e5234:navy,s*.137,.737,.131,.142,.183,.096,-.39,s*.33,-s*.362);
+
+      box(id==='fu'?0x302c2d:navy,s*.113,.665,.197,.182,.199,.117,.21,s*.34,-s*.336);
+      box(c,s*.206,.644,.168,.108,.209,.139,.133,s*.27,-s*.469);
+      box(0xb9b5a8,s*.137,.741,.173,.022,.023,.013);
+      box(id==='wei'?0x413427:0x192030,s*.198,.64,.239,.029,.195,.016,.05,s*.27,-s*.424);
+    }
+    if(id==='sheng'||id==='chi'||id==='min'){
+      box(leather,s*.259,.488,.195,.098,.509,.097,0,s*.33,-s*.15);
+      box(brass,s*.276,.579,.253,.106,.087,.036,0,s*.33,-s*.15);
+      box(leather,s*.276,.578,.266,.064,.054,.033,0,s*.33,-s*.15);
+    }
+    if(id==='fu'||id==='chi'||id==='wei'||id==='xuan'){
+      box(c,.315*s,.037,.069,.047,.303,.044,0,0,.092*s);
+      box(0x353643,.318*s,.096,.092,.065,.053,.047);
+    }
   }
 }
