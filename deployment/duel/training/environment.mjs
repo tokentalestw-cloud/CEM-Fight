@@ -86,7 +86,7 @@ export class StageAtmosphere {
     if (!Object.hasOwn(stageDepth,stage) || this.stage!==stage) return;
     ctx.save();
     ctx.globalAlpha=.23;
-    ctx.drawImage(this.edge,0,bounds.minY,960,bounds.maxY-bounds.minY);
+    ctx.drawImage(this.edge,bounds.minX,bounds.minY,bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
     ctx.restore();
   }
 

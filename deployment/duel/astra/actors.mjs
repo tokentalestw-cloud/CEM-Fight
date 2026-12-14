@@ -2,41 +2,56 @@ import {outfit} from './fabrics.mjs';
 import {features} from './likeness.mjs';
 import {fittings,talisman,uniform} from './wardrobe.mjs';
 import {portrait} from './sculpt.mjs';
-import {creature,cart} from "./encounter.mjs";
+import {campusActor,campusHuman} from './campus-enemies.mjs';
+import {creature} from "./encounter.mjs";
 const ink=0x11182b, pants=0x243250, steel=0x455772, white=0xf2f2e7, skin=0xffbb88, gold=0xffb522;
-const palette={xiang:0x087afa,fu:0xff6814,sheng:0x799240,wei:0xffcb18,yun:0xf85379,xuan:0x79b941,chi:0xd89632,min:0x12c2cd,qi:0xa04fef,hy:0xa51e3d,bike_admin:0x709bc4};
+const palette={xiang:0x087afa,fu:0xff6814,sheng:0x799240,wei:0xffcb18,yun:0xf85379,xuan:0x79b941,chi:0xd89632,min:0x12c2cd,qi:0xa04fef,hy:0x20e7ed,george:0xffb65f,tr:0xabf2ff,strange_person:0xbfc7ab,bike_admin:0x709bc4};
 export const tone=id=>palette[id]??0xc84556;
 const sides=[-1,1],sat=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>sat(x)**2*(3-2*sat(x));
 const {sin,cos,PI}=Math;
 
 function animal(b,squirrel,step,strike){
-  const c=squirrel?0xaa5525:0xd58439;
-  b.part('ball',c,0,.53,0,.58,.56,1.1);
-  b.part('ball',c,0,.75,.45+strike*.18,.64,.66,.59);
-  b.part('ball',white,0,.64,.71,.43,.25,.36);
-  b.part('ball',ink,0,.69,.86,.16,.12,.15);
+  const c=squirrel?0x8e5b36:0x3c2c26,tan=squirrel?0xc47b36:0xc18a51;
+  b.push(0,0,0,0,0,0,squirrel?.77:1);
+  b.part('round',c,0,.53,0,.51,.55,1.14);
+  b.part('round',tan,0,.473,.247,.495,.469,.57);
+  b.push(0,.779,.443+strike*.187,strike*.49);
+  b.part('round',c,0,0,0,.562,.537,.577);
+  b.part('round',tan,0,-.089,.233,.398,.267,.39);
+  b.part('round',ink,0,-.055,.416,.132,.103,.108);
   for(const s of sides){
-    b.part('cone',c,s*.19,1.06,.46,.22,.38,.2,0,0,-s*.22);
-    b.part('ball',ink,s*.14,.81,.7,.1,.12,.08);
-    for(const j of sides){
-      b.part('rod',c,s*.16,.29,j*.31,.17,.5,.17,step*s*j);
-      b.part('ball',white,s*.16,.09,j*.31-sin(step*s*j)*.24,.22,.17,.27);
-    }
+    b.part('lock',c,s*.192,.199,-.021,.192,.32,.164,PI,0,s*.26);
+    b.part('round',ink,s*.149,.019,.22,.101,.121,.086);
+    b.part('round',white,s*.164,.052,.256,.028,.036,.023);
+    if(!squirrel)b.part('round',tan,s*.125,.12,.22,.098,.061,.066);
   }
-  b.part('ball',c,0,.9,-.58,squirrel?.6:.16,squirrel?1.4:.8,squirrel?.67:.17,-.36,0,step*.21);
+  b.pop();
+  for(const s of sides)for(const j of sides){
+    b.push(s*.157,.486,j*.325,step*s*j);
+    b.part('round',c,0,-.046,0,.199,.387,.294);
+    b.part('rod',tan,0,-.255,0,.127,.361,.143,-j*.145);
+    b.part('round',tan,0,-.418,.055,.157,.15,.249);
+    b.pop();
+  }
+  for(let i=0;i<11;i++){
+    const a=i*.214,r=squirrel?.214+.42*sin(a*1.39):.158-.008*i;
+    const y=.574+(squirrel?.992:.681)*sin(a*.772),z=-.485-(squirrel?.626:.52)*sin(a*1.33);
+    b.part('round',i%2?c:squirrel?0x744325:c,step*.14*sin(a),y,z,r,r+.079,r);
+  }
+  b.pop();
 }
 
 // Local +Z is forward. Rotation is always relative to the parent joint.
 export function actor(b,f,t,x,y,z,yaw){
   const {state='',id,age=0,move:m}=f;
   const c=tone(id),enemy=!!f.enemyArt,animalId=/squirrel|dog/.exec(f.enemyArt??id);
-  const girl=['xuan','chi','yun','wei','tr'].includes(id);
-  const player=Object.hasOwn(features,id);
+  const girl=['xuan','chi','yun','wei'].includes(id);
+  const player=!enemy&&Object.hasOwn(features,id);
   const posing=player&&f.showcase&&state==='Idle';
   const suit=id==='sheng'||id==='xuan'?0x394431:id==='qi'?0x57236a:id==='chi'?0x45302a:id==='yun'?0x3c2530:id==='fu'||id==='wei'?0x232128:ink;
   const cloth=id==='xuan'?0xe7d1a0:id==='qi'||id==='chi'||id==='min'||id==='yun'?white:suit;
-  const hair=id==='hy'||id==='george'?0xbcc4cf:girl?id==='yun'?0x241b20:id==='chi'?0x40251f:0x342021:id==='fu'?0x1b171a:id==='sheng'?0x301e19:id==='min'?0x171416:0x211a20;
+  const hair=girl?id==='yun'?0x241b20:id==='chi'?0x40251f:0x342021:id==='fu'?0x1b171a:id==='sheng'?0x301e19:id==='min'?0x171416:0x211a20;
   const sword=id==='xiang'||id==='wei',tank=id==='sheng';
   const casting=['chi','qi','xuan','yun'].includes(id);
   const run=/Run|Walk|Turn/.test(state), jump=/Jump|AirAttack/.test(state);
@@ -58,7 +73,7 @@ export function actor(b,f,t,x,y,z,yaw){
   const lift=animalId?.52:.91, size=animalId?1:enemy?Math.min(1.26,f.visualScale||1):id==='hy'?1.18:1;
   const crouch=/Landing|JumpStart/.test(state)?.17:guard?.09:0;
   // Lower the pelvis as the feet spread. The support leg extends to the floor.
-  const stride=step+.11+strike*.3;
+  const stride=id==='george'?0:step+.11+strike*.3;
   const hip=lift+.024-(animalId?.26:.57)*down-crouch*.45-.045*wind
     -(animalId?0:.77*(1-cos(stride)))+.09*tuck;
   // Fit the portrait proportions inside the previous standing height.
@@ -69,14 +84,17 @@ export function actor(b,f,t,x,y,z,yaw){
   if(id.startsWith('ch2_')){
     creature(b,id,t,step,strike);b.pop();return;
   }
-  if(id==='george')cart(b,phase);
+  if(campusHuman(id)){
+    campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike});
+    b.pop();return;
+  }
   if(animalId){
     b.push(0,-.48,0);animal(b,animalId[0]==='squirrel',step,strike);b.pop();b.pop();return;
   }
   const part=b.part.bind(b),box=part.bind(null,'trim'),ball=part.bind(null,'round'),rod=part.bind(null,'rod');
   const wear=outfit(b,id);
   const lean=hit?-.36:guard?.13:run?.18:jump?.12: .03+.29*strike-.12*wind+.64*tuck;
-  if(id!=="george")for(const s of sides){
+  for(const s of sides){
     const flex=run?Math.max(0,-s*cos(phase))*.96:jump?s===1?1:.53:crouch*4+wind*.38+1.45*tuck;
     b.push(s*.155,0,s*.062,-s*stride-.53*flex-.79*tuck,run?0:s*.133,s*.153);
     wear('jogger',tank||id==='xuan'?0x394435:player?0x282634:pants,0,-.2,0,.31,.504,.304);

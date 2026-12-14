@@ -1,3 +1,4 @@
+import {bounds,cornered} from "./arena.mjs";
 import {hyBalance} from "./moves.mjs";
 const settings = {
   easy: {reaction: 34, skill: false, guard: false, counter: false},
@@ -12,11 +13,11 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
   const style = f.aiStyle ?? "";
   const x = target.x - f.x;
   const laneOffset = ((f.slot ?? 1) % 3 - 1) * 22;
-  const targetY = Math.max(294, Math.min(456, target.y + (canAttack && (f.aiAttackCooldown ?? 0) <= 0 ? 0 : laneOffset)));
+  const targetY = Math.max(bounds.minY+6, Math.min(bounds.maxY-6, target.y + (canAttack && (f.aiAttackCooldown ?? 0) <= 0 ? 0 : laneOffset)));
   const y = targetY - f.y;
   const absX = Math.abs(x);
   const absY = Math.abs(target.y - f.y);
-  const targetCornered = target.x < 138 || target.x > 822;
+  const targetCornered = cornered(target.x);
   const targetRecovering = wakeOrDownStates.has(target.state) || (target.invul ?? 0) > 4;
   const attackReady = canAttack && (f.aiAttackCooldown ?? 0) <= 0 && !targetRecovering;
   // Direction away from the player toward open center stage (prevents corner body-blocking!)
@@ -57,8 +58,8 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
     if (due && attackReady) {
       if (phase >= 2 && absX > 260 && tick % 5 === 0) {
         // Phase 2/3 Blink teleport reposition (with safe offset, never on top of player)
-        f.x = Math.max(120, Math.min(840, target.x + (target.x > 480 ? -165 : 165)));
-        f.y = Math.max(305, Math.min(445, target.y));
+        f.x = Math.max(bounds.minX+72, Math.min(bounds.maxX-72, target.x + (target.x > 480 ? -165 : 165)));
+        f.y = Math.max(bounds.minY+17, Math.min(bounds.maxY-17, target.y));
         f.face = target.x >= f.x ? 1 : -1;
         action = "attack";
       } else if (absX < 185 && absY < 52) {
@@ -98,8 +99,8 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
         action = "skill2"; // Timed crystal shield
       } else if (isAssassin && absX > 155 && absX < 340 && f.cooldown.skill1 === 0 && tick % 4 === 0) {
         // Leopard Cat Assassin: shadow-step behind player then strike!
-        f.x = Math.max(96, Math.min(864, target.x - Math.sign(x || 1) * 96));
-        f.y = Math.max(300, Math.min(448, target.y));
+        f.x = Math.max(bounds.minX+48, Math.min(bounds.maxX-48, target.x - Math.sign(x || 1) * 96));
+        f.y = Math.max(bounds.minY+12, Math.min(bounds.maxY-14, target.y));
         f.face = target.x >= f.x ? 1 : -1;
         action = "skill1";
       } else if (f.cooldown.skill1 === 0 && absX < range + 55 && absY < 48 && (isRanged || isFlying || tick % 3 === 0)) {

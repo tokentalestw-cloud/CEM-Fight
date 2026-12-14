@@ -1,3 +1,5 @@
+import {campusHuman} from './campus-enemies.mjs';
+import {labCast,labProjectile} from './lab-effects.mjs';
 import {hills,pavingPalette} from './surfaces.mjs';
 import {districtMotion} from "./districts.mjs";
 import {locations} from './locations.mjs';
@@ -112,7 +114,7 @@ export class World{
       const x=X(e.x),z=Z(e.y),y=(e.z??0)/48;
       const big=e.move==='awaken', skill=big||/^skill/.test(e.move);
       const c=tone(id);
-      if(e.kind==='slash'){
+      if(e.kind==='slash'&&!campusHuman(id)&&!f?.enemyArt){
         const ox=f?X(f.x):x,oy=f?f.z/48:y-1;
         if(big&&!e.pulse){
           this.cine=.88;this.slow=.41;
@@ -189,6 +191,10 @@ export class World{
     for(const p of players)if(p.hp>0){
       left=Math.min(left,p.x);right=Math.max(right,p.x);far=Math.min(far,p.y);near=Math.max(near,p.y);
     }
+    // Track the local skirmish instead of pulling out to fit remote stragglers.
+    const reach=clamp(ratio*237,286,452);
+    left=Math.max(left,hero.x-reach); right=Math.min(right,hero.x+reach);
+    far=Math.max(far,hero.y-208); near=Math.min(near,hero.y+208);
     const span=(right-left)/48;
     const mid=X((left+right)/2),z=Z((near+far)/2);
     const zoom=this.reduced?0:this.cine;
@@ -197,14 +203,26 @@ export class World{
     const s=this.framed?1-Math.exp(-dt*7):1;
     this.focus.lerp(vec.set(mid,.99+Math.min(1,hero.z/136),z),s);
     const range=Math.max(d*(1-zoom*.29),span*.57+3.15);
-    const a=.225-zoom*.14;
+    const a=.26+Math.min(.135,(near-far)/1760)-zoom*.11;
     this.cam.lerp(vec.set(-sin(orbit)*range,sin(a)*range,cos(orbit)*range),s);
     camera.position.copy(this.focus).add(this.cam);
     if(!this.reduced){
       camera.position.x+=sin(this.time*110)*this.shake;
       camera.position.y+=cos(this.time*97)*this.shake;
     }
-    camera.lookAt(this.focus);this.framed=true;
+    camera.lookAt(this.focus);
+    // A quick dash or switching the focus after a KO can outpace damping.
+    // Keep a safety inset around the local player in camera space.
+    camera.updateMatrixWorld();
+    vec.set(X(hero.x),.95+hero.z/48,Z(hero.y)).applyMatrix4(camera.matrixWorldInverse);
+    const half=Math.max(0,-vec.z)*Math.tan(camera.fov*PI/360);
+    const dx=vec.x-clamp(vec.x,-half*ratio*.77,half*ratio*.77);
+    const dy=vec.y-clamp(vec.y,-half*.47,half*.49);
+    if(dx||dy){
+      vec.set(dx,dy,0).applyQuaternion(camera.quaternion);
+      camera.position.add(vec);this.focus.add(vec);
+    }
+    this.framed=true;
   }
   draw(game,previous,alpha,dt,ctx,w,h,visibility){
     const {renderer,camera,live:b}=this;
@@ -281,17 +299,29 @@ export class World{
       const yaw=(f.face||1)*(PI/2-stance)-((/Run|Walk/.test(f.state))?clamp(f.vy/265,-1,1)*f.face:0);
       const last=this.yaws[slot]??yaw;
       this.yaws[slot]=last+Math.atan2(sin(yaw-last),cos(yaw-last))*(1-Math.exp(-dt*(f.move?54:24)));
+      if(f.id==='hy'&&!this.professorMap){
+        const mesh=b.items.professor;
+        this.professorMap=new T.TextureLoader().load('/duel/art/hy_portrait.png',texture=>{
+          texture.colorSpace=T.SRGBColorSpace;
+          const mat=mesh.userData.original;
+          mat.color.set(0xfff9f5);mat.map=texture;
+          mat.emissive.set(0xaaaaaa);mat.emissiveMap=texture;mat.needsUpdate=true;
+          mesh.material=mat;
+        });
+      }
       actor(b,f,t,x,y,z,this.yaws[slot]);
       for(let i=0;i<3;i++){
-        const r=(.84-i*.21)/(1+y*.24);
+        const r=(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);
       }
       if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635,.635,1,-PI/2);
       halo(b,f,t,game.tick,x,y,z);
+      if(campusHuman(f.id))labCast(b,f,t,x,y,z);
     }
     for(const p of game.projectiles??[]){
       if(p.delay>0)continue;
       const x=X(p.x),y=(p.z??48)/48,z=Z(p.y);
+      if(labProjectile(b,p,t,x,y,z))continue;
       if(p.kind?.startsWith('skyblade')||p.kind==='floating_blade'){
         b.push(x,y,z,0,0,Math.atan2(p.vz||0,p.vx),p.kind==='skyblade_final'?1.62:1);
         b.part('spark',0x158eff,0,0,0,2,.28,.14);
@@ -309,13 +339,6 @@ export class World{
         for(const s of [-1,1]){
           b.part('spark',0xffdd70,-.25,.39,s*.27,1.4,.17,.18,0,0,-.59);
           b.part('light',0xfffdef,.21,.19,s*.308,.26,.074,.062);
-        }
-        b.pop();
-      }else if(p.kind==='bicycle'){
-        b.push(x,y,z,0,0,t*6);
-        for(const s of [-1,1]){
-          b.part('ring',0x101c26,s*.55,0,0,.39,.39,.5);
-          b.part('rod',0xb33120,s*.3,.2,0,.08,.8,.08,0,0,s*.87);
         }
         b.pop();
       }else{
@@ -338,6 +361,16 @@ export class World{
       const x=480*(vec.x+1),y=480*h/w*(1-vec.y);
       if(f.hp>0)visibility(x/960,y*w/960/h,.055,.34);
       if(f.hp<=0||f===hero)continue;
+      if(Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1){
+        const dir=vec.z>1?-1:1;
+        const sx=clamp(dir*vec.x,-.935,.935),sy=clamp(dir*vec.y,-.62,.54);
+        ctx.save();ctx.translate(480*(1+sx),480*h/w*(1-sy));
+        ctx.rotate(Math.atan2((sy-dir*vec.y)*h/w,dir*vec.x-sx));
+        ctx.fillStyle=f.team===hero.team?'#4eede9':'#ff7950';
+        ctx.strokeStyle='#182035';ctx.lineWidth=2;ctx.beginPath();
+        ctx.moveTo(9,0);ctx.lineTo(-6,-7);ctx.lineTo(-3,0);ctx.lineTo(-6,7);
+        ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();continue;
+      }
       ctx.fillStyle='#10182cbb';ctx.fillRect(x-24,y+6,48,5);
       ctx.fillStyle=f.team===hero.team?'#4eede9':'#ff6146';ctx.fillRect(x-23,y+7,46*f.hp/f.maxHp,3);
     }

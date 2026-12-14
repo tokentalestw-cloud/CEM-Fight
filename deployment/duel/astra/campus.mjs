@@ -33,12 +33,8 @@ export function campus(b,scene,map,label){
     return;
   }
   box(zone===2?0x26778c:lab?0x253344:0x74924c,0,-.33,0,142,.31,142);
-  box(0x817974,0,-.098,0,29,.16,17.1);
+  box(0x817974,0,-.098,0,48,.16,24.1);
   for(const side of [-1,1]){
-    for(const k of [0,.14]){
-      box(k?stone:roof,0,.003,side*(2.95+k),19.6,.005,k?.045:.18);
-      box(k?stone:roof,side*(9.7+k),.003,0,k?.045:.18,.005,6);
-    }
     box(0xb3a391,side*8,-.015,-11,4,.05,10);
   }
   if(!zone&&index!==3)for(const r of [2.25,2.38])part('ring',0xffeba6,0,.008,0,r,r,.12,-Math.PI/2);
@@ -46,6 +42,20 @@ export function campus(b,scene,map,label){
     b.push(0,0,0,0,i*2*Math.PI/3);
     box(0xa59680,0,.006,-.78,2.78,.01,.17);
     b.pop();
+  }
+  // Extend the campus avenue past the old apron. Keep all vertical
+  // landscaping behind the play lanes and away from the tracking camera.
+  if(!zone)for(const side of [-1,1]){
+    for(let i=0;i<6;i++){
+      const x=side*(16.7+3.64*i);
+      box(stone,x,.16,-6.6,3.42,.36,1.61);
+      for(let j=-1;j<=1;j++)part('ball',j===0?0x506c32:0x728847,x+1.05*j,.79,-6.64,1.79,1.19,1.69);
+      part('rod',roof,x,1.83,-7.6,.19,3.66,.19);
+      part('light',0xffe0a9,x,3.68,-7.6,.39,.64,.39);
+      box(roof,x,4.04,-7.6,.59,.11,.59);
+      box(wall,x,3.5,-23,3.61,7,5);
+      for(let j=0;j<3;j++)box(glass,x,1.5+j*2,-20.45,3.05,1.32,.15);
+    }
   }
   if(zone)landmarks(b,zone);
   else precinct(b,index,wall);

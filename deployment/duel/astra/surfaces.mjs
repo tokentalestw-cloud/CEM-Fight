@@ -118,7 +118,7 @@ export function pavingPalette(surface){
     const kind=map==='ch2_stage02'?'wood':/^ch2_stage0[56]$/.test(map)?'tech':'stone';
     if(!cache[kind]){
       cache[kind]=paint(kind);
-      cache[kind].repeat.set(kind==='tech'?7:5,kind==='tech'?4:3);
+      cache[kind].repeat.set(kind==='tech'?12:8,kind==='tech'?6:4);
     }
     surface.material.map=cache[kind];
   };

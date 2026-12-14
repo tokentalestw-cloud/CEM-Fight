@@ -64,12 +64,18 @@ export function creature(b,id,t,step,attack){
 }
 
 export function cart(b,phase){
-  b.part('box',0x207d91,0,-.42,.06,1.46,.56,2.23);
+  b.part('trim',0x118488,0,-.42,.06,1.46,.56,2.23);
+  b.part('trim',steel,0,-.517,1.196,1.375,.239,.151);
+  b.part('trim',0x162437,0,-.372,1.202,.719,.256,.091);
+  b.part('round',0x18868c,0,-.098,.789,1.412,.409,.91);
   b.part('box',cream,0,-.18,.86,1.38,.37,.66);
   for(const s of sides){
-    b.part('light',0xffffaf,s*.45,-.2,1.2,.31,.14,.04);
+    b.part('round',steel,s*.49,-.21,1.19,.303,.303,.119);
+    b.part('round',0xffffaf,s*.49,-.21,1.241,.209,.209,.097);
     for(const j of sides){
-      b.part('rod',steel,s*.71,-.61,j*.667,.62,.24,.62,0,0,PI/2);
+      b.part('rod',0x182132,s*.71,-.61,j*.667,.62,.24,.62,0,0,PI/2);
+      b.part('rod',steel,s*.821,-.61,j*.667,.436,.032,.436,0,0,PI/2);
+      b.part('rim',cream,s*.84,-.61,j*.667,.386,.386,.386,0,PI/2);
       b.part('box',cream,s*.84,-.61,j*.667,.05,.28,.28,phase);
     }
   }

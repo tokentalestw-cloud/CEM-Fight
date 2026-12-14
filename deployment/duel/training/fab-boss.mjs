@@ -1,5 +1,5 @@
 // Zephyr-X fab crisis: deterministic 60 Hz encounter. Rendering never decides damage.
-const LIMIT={minX:48,maxX:912,minY:288,maxY:462};
+import {bounds as LIMIT} from "./arena.mjs";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const FAB_ATTACKS=Object.freeze({
  wafer:{name:"Wafer 晶圓飛刃",warning:66,damage:26,recovery:125},

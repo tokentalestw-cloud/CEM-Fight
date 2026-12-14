@@ -339,20 +339,20 @@ export class CameraController {
     const base = Math.max(w / 960, h / 500);
 
     // Compute camera framing without allocating filter arrays (always include focus player!)
-    let minX = focusFighter.x, maxX = focusFighter.x, sumY = 0, aliveCount = 0;
+    let minX = focusFighter.x, maxX = focusFighter.x, minY = focusFighter.y, maxY = focusFighter.y, aliveCount = 0;
     for (let i = 0; i < game.players.length; i++) {
       const p = game.players[i];
       if (p !== focusFighter && p.hp <= 0 && game.players.length > 1) continue;
       if (p.x < minX) minX = p.x;
       if (p.x > maxX) maxX = p.x;
-      sumY += p.y;
+      minY = Math.min(minY,p.y); maxY = Math.max(maxY,p.y);
       aliveCount++;
     }
     if (!aliveCount) {
-      minX = focusFighter.x; maxX = focusFighter.x; sumY = focusFighter.y; aliveCount = 1;
+      minX = focusFighter.x; maxX = focusFighter.x; minY = maxY = focusFighter.y; aliveCount = 1;
     }
     const followX = (minX + maxX) * 0.5;
-    const followY = sumY / aliveCount;
+    const followY = (minY + maxY) * .5;
     const spread = Math.max(0, maxX - minX);
     const damping = 1 - Math.exp(-delta * 9);
 
@@ -361,14 +361,14 @@ export class CameraController {
     const highlight = effects.focal?.life ?? 0;
     const desiredZoom = Math.min(1.12, 1 + Math.max(0, 1 - spread / 490) * 0.10 + highlight * 0.16);
     // Guarantee wide fighter separation in 1v1 / Training never crops the player off-screen on 16:9 / 16:10 / 4:3 viewports
-    const requiredWorldW = Math.min(960, Math.max(520, spread + 210));
+    const requiredWorldW = Math.max(520, spread + 210);
     const maxFitZoom = (w / requiredWorldW) / base;
-    const targetZoom = Math.max((w / 960) / base, Math.min(desiredZoom, maxFitZoom));
+    const targetZoom = Math.min(desiredZoom, maxFitZoom, h/base/(maxY-minY+280));
     this.zoom += (targetZoom - this.zoom) * damping;
     const scale = base * this.zoom;
     const clampCam = (v, lo, hi) => (lo > hi ? (lo + hi) * 0.5 : Math.max(lo, Math.min(hi, v)));
     const focalX = aliveCount === 2 && highlight ? followX + (effects.focal.x - followX) * highlight * 0.45 : followX;
-    let nextCamX = clampCam(this.x + (focalX - this.x) * damping, w / 2 / scale, 960 - w / 2 / scale);
+    let nextCamX = clampCam(this.x + (focalX - this.x) * damping, bounds.minX, bounds.maxX);
     // Ironclad invariant: keep the controlled player comfortably inside the horizontal viewport!
     const halfViewW = w / 2 / scale;
     const marginX = Math.min(68, halfViewW * 0.35);
@@ -377,8 +377,8 @@ export class CameraController {
     } else if (focusFighter.x > nextCamX + halfViewW - marginX) {
       nextCamX = focusFighter.x - halfViewW + marginX;
     }
-    this.x = clampCam(nextCamX, halfViewW, 960 - halfViewW);
-    this.y = clampCam(this.y + (followY - 60 - this.y) * damping, h / 2 / scale, 500 - h / 2 / scale);
+    this.x = clampCam(nextCamX, bounds.minX, bounds.maxX);
+    this.y = clampCam(this.y + (followY - 76 - this.y) * damping, focusFighter.y + 60 - h/2/scale, focusFighter.y - 170 + h/2/scale);
     const charScale = (this.characterHeight * h) / base / 166 * (2 / 3);
 
     const shakeAmt = effects.shakeEnabled ? effects.shake : 0;

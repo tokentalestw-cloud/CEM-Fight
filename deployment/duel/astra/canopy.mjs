@@ -32,7 +32,7 @@ export class Grove{
     const n=gate?50:19;
     for(let i=0;i<n;i++){
       const inside=gate&&i>=38;
-      const a=inside?Math.PI+(i-43.5)*.196:i*2*Math.PI/38,r=inside?13.25:24.17;
+      const a=inside?Math.PI+(i-43.5)*.196:i*2*Math.PI/38,r=inside?13.25:29.25;
       const clear={library:8,lawn:7,plum:6,delta:12,materials:9,cafeteria:11,ch2_stage04:5}[map]??5;
       const x=gate?r*Math.sin(a):(i%2?1:-1)*(clear+rand()*(19-clear));
       const z=gate?r*Math.cos(a)-8.5:pink?-9.81-rand()*10:-7.3-rand()*1.93;

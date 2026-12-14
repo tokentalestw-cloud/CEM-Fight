@@ -14,8 +14,10 @@ import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
 import {aiCommand} from "./ai.mjs";
 
+import {bounds,cornered} from "./arena.mjs";
+
 export const STEP = 1 / 60;
-export const bounds = {minX: 48, maxX: 912, minY: 288, maxY: 462};
+export {bounds};
 
 export const COMBAT_STATES = Object.freeze([
   "Idle", "Walk", "RunStart", "RunLoop", "RunStop", "Turn",
@@ -299,9 +301,9 @@ function startMove(f, key, game) {
   if (move.telegraph > 0 && game.telegraphs) {
     const dur = move.telegraph;
     if (move.telegraphKind === "cataclysm_safe_zone") {
-      // Guarantee a reachable, clearly marked SAFE ZONE near arena center
-      const sx = clamp(hero ? hero.x + (hero.x > 480 ? -135 : 135) : 480, 175, 785);
-      const sy = clamp(hero ? hero.y : 376, 315, 435);
+      // Guarantee a reachable, clearly marked SAFE ZONE toward arena center
+      const sx = clamp(hero ? hero.x + (hero.x > 480 ? -135 : 135) : 480, bounds.minX+100, bounds.maxX-100);
+      const sy = clamp(hero ? hero.y : 376, bounds.minY+46, bounds.maxY-46);
       const safe = {kind: "safe", x: sx, y: sy, rx: 88, ry: 46, remaining: dur + 24, duration: dur + 24};
       game.activeSafeZone = safe;
       game.telegraphs.push(safe);
@@ -1000,7 +1002,7 @@ function trainingOpponentInput(a, b, tick, mode) {
   const absX = Math.abs(dx), absY = Math.abs(dy);
   const inRange = absX < 115 && absY < 26;
   const cooling = (b.aiAttackCooldown ?? 0) > 0;
-  const targetCornered = a.x < 138 || a.x > 822;
+  const targetCornered = cornered(a.x);
   const guarding = mode === "guard" ||
     (mode === "random" && (((Math.imul((tick / 40) | 0, 2654435761) >>> 0) % 11) < 5));
   if (mode === "guard" || mode === "random" || mode === "counter") {

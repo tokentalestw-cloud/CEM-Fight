@@ -34,10 +34,26 @@ function bevel(){
   }
   return g;
 }
+function professorHead(add){
+  // The original HY portrait projected onto the curved front of the head.
+  // Keep the nape and ears solid even before the portrait finishes decoding.
+  const professor=profile([[0,-.5],[.17,-.465],[.33,-.388],[.47,-.21],[.5,.11],[.42,.37],[0,.5]],36);
+  const {position,uv}=professor.attributes;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    const nose=Math.exp(-x*x*166-(y+.063)**2*230);
+    if(z>0)position.setZ(i,z+nose*.053);
+    uv.setXY(i,(127+68*x-5*y)/218,1-(53-92*y)/218);
+  }
+  professor.computeVertexNormals();
+  const material=new T.MeshLambertMaterial({color:0xffcca5});
+  add('professor',professor,2,material);
+}
 export function sculpt(add){
   tailored(add);
   const satin=new T.MeshPhongMaterial({specular:0x373441,shininess:28});
   const soft=new T.MeshLambertMaterial();
+  professorHead(add);
   faceMesh(add);
   styles(add);
   const path=[];
@@ -73,7 +89,7 @@ export function portrait(b,id,hair,c,girl,t,pose){
   const blink=down>.7||hurt||((t+slot*.63)%4.1>3.98);
   const brow=focus?.385:girl?.095:id==='xiang'?.199:.135;
   const p=b.part.bind(b),round=p.bind(null,'round'),trim=p.bind(null,'trim'),lock=p.bind(null,'lock');
-  const glasses=!girl||id==='yun', silver=id==='qi'||id==='yun';
+  const glasses=(!girl&&id!=='bike_admin'&&id!=='strange_person')||id==='yun', silver=id==='qi'||id==='yun';
   const frame=id==='qi'?0xd3c9ce:silver?0xaf9483:0x19151a;
   const long=girl&&id!=='tr';
   const player=Object.hasOwn(features,id);

@@ -38,8 +38,8 @@ function masonry(stone){
 
 export function ground(scene){
   const map=masonry(false);
-  map.repeat.set(3.75,2.2);
-  const mesh=new T.Mesh(new T.PlaneGeometry(29,17),new T.MeshLambertMaterial({map}));
+  map.repeat.set(6.21,3.1);
+  const mesh=new T.Mesh(new T.PlaneGeometry(48,24),new T.MeshLambertMaterial({map}));
   mesh.rotation.x=-Math.PI/2;
   mesh.receiveShadow=true;scene.add(mesh);
   return mesh;
