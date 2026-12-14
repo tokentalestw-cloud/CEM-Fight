@@ -7,8 +7,8 @@ import aiohttp
 BASE = os.getenv("CEM_TEST_URL", "http://localhost:3000")
 
 
-async def receive(client, match):
-    async with asyncio.timeout(25):
+async def receive(client, match, timeout=25):
+    async with asyncio.timeout(timeout):
         while True:
             event = await client.receive_json()
             if match(event):
@@ -35,6 +35,9 @@ async def run():
             await second.send_json({"type": "join", "character": "yun", "code": room["code"]})
             await receive(second, lambda e: e["type"] == "room")
             await receive(first, lambda e: e["type"] == "state")
+            # Keep draining the other socket during combat so that aiohttp services
+            # its heartbeat, including when the chase crosses the wider arena.
+            spectator = asyncio.create_task(receive(second, lambda e: e.get("winner") == 0, 85))
             guard = asyncio.create_task(hold(second, guard=True))
             attack = asyncio.create_task(hold(first, x=1, attackTap=True))
             try:
@@ -48,19 +51,20 @@ async def run():
                         hero, foe = finish["fighters"]
                         dx, dy = foe["x"] - hero["x"], foe["y"] - hero["y"]
                         await first.send_json({"type": "input",
-                            "x": (1 if dx > 0 else -1) if abs(dx) > 62 else 0,
+                            "x": (1 if dx > 0 else -1) if abs(dx) > 62 or dx * hero["facing"] < 0 else 0,
                             "y": (1 if dy > 0 else -1) if abs(dy) > 9 else 0,
                             "attackTap": abs(dx) < 114 and abs(dy) < 25})
                         finish = await receive(first, lambda e: e["type"] == "state")
                 assert finish["winner"] == 0
                 assert finish["fighters"][1]["hp"] == 0
-                await receive(second, lambda e: e.get("winner") == 0)
+                assert (await spectator)["fighters"][1]["hp"] == 0
                 await second.close()
                 await receive(first, lambda e: e["type"] == "left")
             finally:
                 guard.cancel()
                 attack.cancel()
-                await asyncio.gather(guard, attack, return_exceptions=True)
+                spectator.cancel()
+                await asyncio.gather(guard, attack, spectator, return_exceptions=True)
     print("PASS two clients: room, movement, attack, guard, KO, disconnect")
 
 
