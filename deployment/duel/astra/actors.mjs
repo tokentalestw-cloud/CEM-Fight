@@ -81,12 +81,12 @@ export function actor(b,f,t,x,y,z,yaw){
   const height=player?1.157:1, width=player?(tank?.895:girl?.711:.784):1;
   b.push(x,y+hip*height*size,z,roll,yaw,0,size);
   if(player)b.stretch(width,height,.779);
-  if(id.startsWith('ch2_')){
-    creature(b,id,t,step,strike);b.pop();return;
-  }
   if(campusHuman(id)){
     campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike});
     b.pop();return;
+  }
+  if(id.startsWith('ch2_')){
+    creature(b,id,t,step,strike);b.pop();return;
   }
   if(animalId){
     b.push(0,-.48,0);animal(b,animalId[0]==='squirrel',step,strike);b.pop();b.pop();return;

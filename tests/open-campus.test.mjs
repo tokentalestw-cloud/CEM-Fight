@@ -64,3 +64,40 @@ test('Unscripted HY AI casts both cells, marked papers and CV using real project
   }
   assert.deepEqual([...kinds].sort(),['cell18650','coincell','cvcurve','paper']);
 });
+
+import {profiles} from '../deployment/duel/training/moves.mjs';
+import {districtCast,districtShot} from '../deployment/duel/astra/skills.mjs';
+
+test('Second chapter projectile variants originate at physics centers in both directions, with a suited director',()=>{
+  const b=new Batch(new Scene(),true);
+  const kinds=new Set();
+  for(const [id,profile] of Object.entries(profiles)){
+    if(!id.startsWith('ch2_'))continue;
+    for(const move of Object.values(profile.moves))for(const face of [-1,1]){
+      const f={id,move,face,age:move.start,state:'Skill1',slot:1,enemyArt:id};
+      b.reset();
+      actor(b,f,.5,0,0,0,1);
+      if(id==='ch2_boss_zephyr_x')assert.equal(b.items.coat.count,1);
+      districtCast(b,f,.5,0,0,0);
+      assert.equal(b.depth,0);
+      for(const spec of move.projectiles??(move.projectile?[move.projectile]:[])){
+        const {kind}=spec;
+        kinds.add(kind);
+        b.reset();
+        assert.ok(districtShot(b,{kind,id,vx:face*spec.speed},.51,3,1,-2),kind);
+        assert.equal(b.depth,0);
+        let count=0;
+        for(const mesh of Object.values(b.items)){
+          for(let i=0;i<mesh.count;i++){
+            const matrix=mesh.instanceMatrix.array.subarray(i*16,i*16+16);
+            assert.ok(matrix.every(Number.isFinite));
+            assert.ok(Math.hypot(matrix[12]-3,matrix[13]-1,matrix[14]+2)<1.6,kind);
+            count++;
+          }
+        }
+        assert.ok(count>1);
+      }
+    }
+  }
+  assert.equal(kinds.size,10);
+});

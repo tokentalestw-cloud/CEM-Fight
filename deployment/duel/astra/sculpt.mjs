@@ -144,7 +144,7 @@ export function portrait(b,id,hair,c,girl,t,pose){
   if(!player){
     if(hurt||focus)round(0x85372a,0,-.144,.313,.104,hurt?.073:.018,.016);
     else p('smile',0x8a372c,0,-.142,.312,.139,.12,.113);
-    const streak=id==='hy'||id==='george'?0xd4d6e4:0x2b263b;
+    const streak=id==='ch2_boss_zephyr_x'||id==='george'?0xd4d6e4:0x2b263b;
     for(let i=-4;i<=4;i++){
       const x=i*.078,sweep=i<0?-.57:.4;
       lock(i===2||i===-3?streak:hair,x,.31-.004*i*i,.264-x*x*1.34,.168,.32+.107*Math.cos(i*3),.157,-.41,x*1.59,sweep);

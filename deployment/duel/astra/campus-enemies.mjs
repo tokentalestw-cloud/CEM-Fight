@@ -6,6 +6,7 @@ import {bicycle,cell,paper} from './lab-effects.mjs';
 const sides=[-1,1],{PI,sin,cos}=Math;
 const ink=0x191928,white=0xf9fcff,steel=0x565c70,skin=0xfab995;
 const outfits={
+  ch2_boss_zephyr_x:[0x232331,0xd7def3,0x272630,0x9997a4],
   hy:[white,0x9584c4,0x292636,0x36201c],
   george:[0xe6d6c6,0xd4c1ad,0x3d3d48,0xdfdcd5],
   tr:[0x232131,0x00665e,0x282638,0x19131b],
@@ -36,6 +37,7 @@ function professor(b,t,strike,run){
 
 export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
   const {id,move:m,age=0,face=1}=f;
+  const executive=id==='ch2_boss_zephyr_x';
   const hy=id==='hy',tr=id==='tr',geo=id==='george',admin=id==='bike_admin',stray=id==='strange_person';
   const [coat,shirt,pants,hair]=outfits[id];
   const p=b.part.bind(b),box=p.bind(null,'trim'),orb=p.bind(null,'round');
@@ -53,7 +55,7 @@ export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
     const knee=run?.93*Math.max(0,-s*cos(phase)):.16+wind*.22;
     b.push(s*.127,0,s*.051,-s*stride-.52*knee,0,s*.145);
     p('jogger',pants,0,-.202,0,.288,.518,.308);
-    if(!tr)box(pants,s*.119,-.234,0,.094,.195,.199);
+    if(!tr&&!executive)box(pants,s*.119,-.234,0,.094,.195,.199);
     b.push(0,-.406,0,knee);
     p('jogger',pants,0,-.188,0,.225,.468,.243);
     p('shoe',hy?0x46415d:stray?0xbfaf9a:ink,0,-.413,.055,.228,.183,.425,-knee*.4);
@@ -81,6 +83,18 @@ export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
     box(white,.192,.457,.212,.13,.118,.035);
     for(let i=0;i<3;i++)box(i===2?0x675494:ink,.16+i*.03,.543,.217,.017,.09,.024);
   }
+  if(executive){
+    // Original fab director with suit, tie, lapel pin, cuffs and badge.
+    box(0x752136,0,.483,.245,.059,.441,.033);
+    box(0x8c2642,0,.688,.253,.091,.091,.046,0,0,PI/4);
+    for(const s of sides){
+      box(coat,s*.123,.256,.223,.222,.519,.069,0,.37*s,.18*s);
+      box(0x363545,s*.128,.537,.244,.112,.413,.042,0,.32*s,-.392*s);
+      box(coat,s*.175,.054,-.131,.323,.45,.148,.09,0,s*.18);
+    }
+    orb(0xedb35c,.174,.554,.282,.053,.053,.018);
+    for(let j=0;j<3;j++)orb(0xb09360,0,.12+j*.084,.271,.029,.029,.018);
+  }
   if(geo)for(let j=0;j<7;j++)p('rod',0x985856,0,.216+.067*j,0,.607,.011,.486);
   for(const s of sides){
     box(coat,s*.172,.502,.205,.101,.445,.071,0,.24*s,.271*s);
@@ -96,6 +110,10 @@ export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
   if(hy)professor(b,t,strike,Math.abs(step));
   else {
     portrait(b,id,hair,shirt,tr,t,{hurt:hit,down,focus:m,slot:f.slot});
+    if(executive){
+      for(let j=-3;j<=3;j++)p('lock',0xbcbac0,j*.091,.4,.07,.196,.67,.196,1.24,j*.13,-.45);
+      for(const s of sides)box(0x383441,.137*s,.014,.363,.2,.081,.022,0,.397*s);
+    }
     if(admin){
       orb(0x262d48,0,.367,-.027,.909,.587,.912);
       box(ink,0,.277,.427,.761,.071,.522,-.084);
@@ -115,6 +133,7 @@ export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
     b.push(0,-.305,0,-bend);
     p('sleeve',geo||admin?skin:coat,0,-.132,0,.172,.34,.187);
     p('rod',hy?0xd9e3f6:steel,0,-.272,0,.17,.05,.17);
+    if(executive)box(white,0,-.298,0,.16,.05,.173);
     orb(skin,0,-.361,0,.164,.206,.17);
     if(hy&&!lead)paper(b,0,-.45,.082,.74);
     if(hy&&lead&&(!m||age<m.start))cell(b,0,-.467,.063,m?.vfxKind==='battery',.53);

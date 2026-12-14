@@ -6,7 +6,7 @@ import {locations} from './locations.mjs';
 import {Grove} from './canopy.mjs';
 import {ground} from './materials.mjs';
 import {gateModel,traffic} from './east-gate.mjs';
-import {halo,castObject} from "./skills.mjs";
+import {halo,castObject,districtShot,districtCast} from "./skills.mjs";
 import {factoryWarnings} from "./encounter.mjs";
 import * as T from './build/three.module.min.js';
 import {Batch,vertexLighting} from './batch.mjs';
@@ -316,12 +316,13 @@ export class World{
       }
       if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635,.635,1,-PI/2);
       halo(b,f,t,game.tick,x,y,z);
-      if(campusHuman(f.id))labCast(b,f,t,x,y,z);
+      if(f.id.startsWith("ch2_"))districtCast(b,f,t,x,y,z);
+      else if(campusHuman(f.id))labCast(b,f,t,x,y,z);
     }
     for(const p of game.projectiles??[]){
       if(p.delay>0)continue;
       const x=X(p.x),y=(p.z??48)/48,z=Z(p.y);
-      if(labProjectile(b,p,t,x,y,z))continue;
+      if(labProjectile(b,p,t,x,y,z)||districtShot(b,p,t,x,y,z))continue;
       if(p.kind?.startsWith('skyblade')||p.kind==='floating_blade'){
         b.push(x,y,z,0,0,Math.atan2(p.vz||0,p.vx),p.kind==='skyblade_final'?1.62:1);
         b.part('spark',0x158eff,0,0,0,2,.28,.14);

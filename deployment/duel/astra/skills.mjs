@@ -80,3 +80,85 @@ export function castObject(b,p,t,x,y,z,c){
   b.part('mist',c,0,0,0,1.31,.85,.85);
   b.pop();
 }
+
+// Chapter two special attacks use the same sources as the damage resolver.
+// A crystal shard and a semiconductor disc share a flight profile, not art.
+export function districtShot(b,p,t,x,y,z){
+  const phase=t*9,kind=p.kind;
+  if(!p.id?.startsWith('ch2_'))return false;
+  const part=b.part.bind(b);
+  b.push(x,y,z,0,p.vx<0?PI:0);
+  switch(kind){
+    case 'claw_wave':case 'wind_blade':
+      for(let i=-6;i<=6;i++){
+        const a=i*.196;
+        part('spark',kind==='claw_wave'?0xff805d:p.id.includes('kite')?0xffcd69:0x92ffea,
+          .71*cos(a)-.5,.71*sin(a),0,.24-.019*Math.abs(i),.331,.092,0,0,a);
+      }
+      break;
+    case 'mud_glob':
+      part('round',0x885133,0,0,0,.741,.684,.701);
+      for(let i=1;i<5;i++)part('ball',0xba724a,-i*.2,sin(phase+i)*.21,0,.34/i,.34/i,.34/i);
+      break;
+    case 'persimmon_disc':
+      part('round',0xfe6f0d,0,0,0,.85,.52,.865,phase);
+      for(let i=0;i<4;i++)part('gem',0xb0cf18,0,.25*cos(phase),.25*sin(phase),.15,.09,.73,phase,i*PI/4);
+      break;
+    case 'prism_feather':case 'tea_wave':case 'blossom_orb':
+      for(let i=0;i<7;i++){
+        const a=i*PI*2/7+phase,feather=kind==='prism_feather';
+        const c=feather?[0x1359da,0x0abf67,0xdc241c,0xf8c125][i%4]:kind==='tea_wave'?0x9bca26:0xffecfb;
+        part('gem',c,feather?i*.165-.49:cos(a)*.31,feather?.079*sin(i):sin(a)*.31,0,.358,.611,.133,0,0,feather?.71:a-PI/2);
+      }
+      part('spark',0xffbc21,0,0,0,.249,.256,.22);
+      break;
+    case 'drone_bolt':case 'laser_beam':{
+      const d=kind==='laser_beam'?2.23:.95;
+      part('light',0xffbfee,-d*.31,0,0,d,.08,.096);
+      part('mist',0xb837ff,-d*.31,0,0,d*1.18,.47,.51);
+      part('spark',0xff7ad4,0,0,0,.78,.196,.205);
+      break;
+    }
+    case 'wafer_disc':
+      if(p.id.includes('chimera')){
+        part('gem',0x829aff,0,0,0,1.49,.477,.451,phase);
+        part('spark',0xbfeaff,0,.081,.085,1.314,.186,.17,phase);
+      }else{
+        b.push(0,0,0,.31+cos(phase)*.393,phase,.47);
+        part('rod',0x6981c4,0,0,0,1.06,.072,1.06);
+        part('ring',0x77fbff,0,0,0,.54,.54,.8,PI/2);
+        for(let i=-3;i<=3;i++)for(const s of [-1,1])part('light',i%2?0xefb7fb:0x8ef3ff,
+          i*.129,s*.04,0,.014,.012,Math.sqrt(1-(i*.26)**2));
+        b.pop();
+      }
+      break;
+    default:b.pop();return false;
+  }
+  b.pop();return true;
+}
+
+export function districtCast(b,f,t,x,y,z){
+  const m=f.move;
+  if(!m)return;
+  const k=Math.max(0,Math.min(1,f.age/m.start,(m.end-f.age)/9));
+  const reach=m.box[1]/48,kind=m.vfxKind;
+  if(!k)return;
+  b.push(x,y,z,0,f.face===1?0:PI);
+  if(kind==='root_spike'||kind==='ground_shockwave'){
+    for(let j=0;j<8;j++){
+      const h=Math.max(.01,Math.min(k,(f.age-m.start+8-j)/5)),u=j/8;
+      b.part(kind==='root_spike'?'cone':'gem',kind==='root_spike'?0x94652f:0x696561,u*reach,.44*h,.35*cos(j*3),.397,h*1.59,.48,0,0,-.37);
+    }
+  }else if(kind==='heal_wave'||kind==='crystal_shield'||kind==='storm_cataclysm'){
+    for(let j=0;j<8;j++){
+      const a=j*PI/4+t*3;
+      b.part('gem',kind==='heal_wave'?0x58ef96:0xb9acff,k*cos(a),.93+.44*sin(a*2),k*sin(a),.197,.71*k,.179);
+    }
+  }else if(kind==='noodle_snare'){
+    for(let j=0;j<19;j++)b.part('round',0xffdf99,reach*k*j/19,.51+.2*sin(j*.66+t*8),0,.35,.103,.13,0,0,.52*cos(j*.66+t*8));
+  }else if(/slash|cyclone/.test(kind)){
+    for(let j=-6;j<=6;j++)b.part('spark',kind==='shadow_slash'?0xc1a1ff:0x8de8ff,
+      k*reach*(.82-j*j*.011),1+j*.135,0,.144,.401,.071,0,0,j*.194);
+  }
+  b.pop();
+}
