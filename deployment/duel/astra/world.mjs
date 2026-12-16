@@ -1,3 +1,4 @@
+import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
 import {labCast,labProjectile} from './lab-effects.mjs';
 import {hills,pavingPalette} from './surfaces.mjs';
@@ -66,6 +67,7 @@ export class World{
     this.hills=hills(scene);this.surface=pavingPalette(this.paving);
     this.stage=new Batch(scene);
     this.live=new Batch(scene,true);
+    this.live.cast=new BlenderCast(scene);
 
     this.fast=vertexLighting(sun,flash,scene.fog);
     const arc=ribbon();

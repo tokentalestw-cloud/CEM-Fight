@@ -105,7 +105,7 @@ export class Batch {
       m.geometry=fast?this.lightweight[key]:m.userData.full;
     }
   }
-  reset(){for(const mesh of Object.values(this.items))mesh.count=0;}
+  reset(){this.cast?.reset();for(const mesh of Object.values(this.items))mesh.count=0;}
   finish(){
     for(const m of Object.values(this.items)){
       m.visible=m.count>0;

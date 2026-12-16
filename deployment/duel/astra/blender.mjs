@@ -1,0 +1,137 @@
+// Skinned Blender cast. No combat state or gameplay clocks live in this layer.
+import * as T from './build/three.module.min.js';
+import {GLTFLoader} from './build/GLTFLoader.mjs';
+import {clone} from './build/SkeletonUtils.mjs';
+
+const sources=new Map(), loader=new GLTFLoader();
+export function loadResearcher(id){
+  if(!sources.has(id)){
+    const request=loader.loadAsync('/duel/art/researchers/'+id+'.glb').then(({scene})=>{
+      scene.traverse(o=>{
+        if(!o.isSkinnedMesh)return;
+        const m=o.material;
+        const face=m.name.endsWith('portrait');
+        // The drawings already contain most of the light and skin shadows.
+        o.material=new T.MeshLambertMaterial({
+          map:m.map,vertexColors:!!o.geometry.attributes.color,side:T.DoubleSide,
+          emissiveMap:m.map,emissive:face?0xc1b3ac:m.map?0x716f75:0x000000,
+          color:face?0xc8bcb8:m.map?0xe6e6e6:0xffffff
+        });
+        o.frustumCulled=false;
+        o.castShadow=true;
+      });
+      return scene;
+    });
+    sources.set(id,request);
+  }
+  return sources.get(id);
+}
+
+const delta=new T.Quaternion(), angles=new T.Euler();
+class Rig {
+  constructor(source){
+    this.root=clone(source);
+    this.root.updateMatrixWorld(true);
+    this.joints={};
+    this.root.traverse(o=>{
+      if(!o.isBone)return;
+      const world=o.getWorldQuaternion(new T.Quaternion());
+      this.joints[o.name]={bone:o,post:world,pre:o.quaternion.clone().multiply(world.clone().invert())};
+    });
+    this.origin=this.joints.Pelvis.bone.position.clone();
+  }
+  rotate(name,x,y=0,z=0){
+    const {bone,pre,post}=this.joints[name];
+    delta.setFromEuler(angles.set(x,y,z,'YXZ'));
+    bone.quaternion.copy(pre).multiply(delta).multiply(post);
+  }
+  apply(f,t,x,y,z,yaw,m){
+    const {step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}=m;
+    const {id}=f,sword=id==='xiang'||id==='wei',boxer=id==='fu',tank=id==='sheng';
+    const hurt=hit?Math.max(0,1-f.age/16):0,breath=.018*Math.sin(3*t+(f.slot??0));
+    const action=wind+strike, idle=!(action||guard||run||jump||down||tuck||hit);
+    const spread=posing?.194:.195+strike*.142;
+    const bend=(posing?.035:.114)+crouch*2.5+tuck*.89+wind*.23+strike*.25;
+    const stride=step+(posing?-.097:.19)+strike*.34;
+    const lean=run?.183:jump?.1:0;
+    this.root.visible=true;
+    this.root.position.set(x,y,z);
+    this.root.rotation.y=yaw;
+    // The pelvis translates in the exported Y-up armature.
+    const pelvis=this.joints.Pelvis.bone;
+    pelvis.position.copy(this.origin);
+    const sink=.453*(1-Math.cos(stride-bend))+.479*(1-Math.cos(stride+bend));
+    pelvis.position.y+=-.764*down-sink-.916*(1-Math.cos(spread))+.21*tuck;
+    this.rotate('Pelvis',roll,slash*.28);
+    this.rotate('Spine',lean+breath+.21*bend+.16*strike-.35*hurt,slash*(boxer?.6:.84),-.062*step);
+    this.rotate('Head',-lean*.6-breath*.54-.12*bend-.18*hurt,-slash*.57+(posing?-.16:0),.046*step);
+    for(const s of [-1,1]){
+      const l=s>0?'_L':'_R',lead=s<0,dir=s*stride;
+      const knee=run?Math.max(0,-s*Math.cos(phase))*.94:0;
+      const rise=jump?(lead?.73:.29):0;
+      this.rotate('Thigh'+l,dir-bend-.34*knee-rise,0,s*spread);
+      this.rotate('Calf'+l,2*bend+knee+rise*1.42);
+      this.rotate('Foot'+l,-dir-bend-knee*.28+rise*.38,s*(posing?.31:.16),-s*spread);
+      this.rotate('Hem'+l,Math.max(.01,dir*.74)+(run?.32:0)+breath*2,0,s*(spread+.07));
+      const punch=boxer&&(f.state==='Attack2'?!lead:lead);
+      const striking=punch||sword&&(lead||id==='wei')||!boxer&&!sword&&!lead;
+      const cast=!sword&&!boxer&&!tank&&!lead;
+      let upper=(posing?.176:.092)-s*step*.76+breath;
+      let elbow=posing?-.245:-.649;
+      let out=posing?.216:.207;
+      if(cast){upper+=.121;elbow-=1.31}
+      if(id==='min'&&lead)elbow-=.46;
+      if(idle&&sword&&!posing){upper+=lead?.13:-.175;elbow-=lead?.05:.42}
+      if(idle&&boxer&&!posing){upper+=.14;elbow-=1.12}
+      if(guard||tuck){upper=-.68;elbow=-1.42;out=.19}
+      if(jump){upper+=s*.48;out+=.42}
+      if(hit){upper+=hurt*.62;out+=hurt*.36}
+      if(down){upper*=1-down;elbow*=1-down;out+=down*.52}
+      if(striking){
+        upper+=wind*(sword?-1.03:.46)-strike*1.49;
+        elbow=elbow*(1-action)-wind*1.09-strike*.16;
+        out+=wind*.77+strike*.083;
+      }else{
+        upper+=.47*strike-.42*wind;
+        elbow-=.56*action;
+      }
+      this.rotate('Upper'+l,upper,-s*(.04+.19*strike),s*out);
+      this.rotate('Fore'+l,elbow,-s*(guard?.4:.07),-s*.04);
+      this.rotate('Hand'+l,.05);
+      // Equipment rotates at the grip, not the centre of the blade.
+      this.rotate('Gear'+l,-upper-elbow-.05+(sword?.771*(1-action)-.82*wind+.05*strike:cast?-.25:0),
+        sword?s*(.13+.76*wind-.63*strike):0,0);
+    }
+  }
+}
+export class BlenderCast {
+  constructor(scene){
+    this.scene=scene;
+    this.slots=new Map();
+    this.classic=new URLSearchParams(globalThis.location?.search).get('models')==='classic';
+  }
+  reset(){
+    for(const entry of this.slots.values())if(entry.rig)entry.rig.root.visible=false;
+  }
+  pose(f,t,x,y,z,yaw,m){
+    if(this.classic)return false;
+    let entry=this.slots.get(f.slot);
+    if(entry?.id!==f.id){
+      if(entry?.rig){
+        this.scene.remove(entry.rig.root);
+        entry.rig.root.traverse(o=>o.skeleton?.dispose());
+      }
+      entry={id:f.id};
+      this.slots.set(f.slot,entry);
+      loadResearcher(f.id).then(source=>{
+        if(this.slots.get(f.slot)!==entry)return;
+        const rig=entry.rig=new Rig(source);
+        rig.root.visible=false;
+        this.scene.add(rig.root);
+      }).catch(error=>console.warn('Using classic model for '+f.id,error));
+    }
+    if(!entry.rig)return false;
+    entry.rig.apply(f,t,x,y,z,yaw,m);
+    return true;
+  }
+}

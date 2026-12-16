@@ -1,0 +1,34 @@
+# Blender 研究員模型
+
+R01 至 R09 的遊戲資產在 `assets/researchers/<id>.glb`。每人各有一套 19 骨的骨架，分成服裝與配件、立繪布料、臉部三個材質區。選角與戰鬥共用 GLB。只有需要顯示該研究員時才載入，兩個玩家選同一人時會各自控制一套骨架。角色頁可拖曳旋轉，點「看細節」可放大。網址加上 `?models=classic` 可對照舊版 3D。模型尚未載入或載入失敗也會使用舊版。2D 模式及劇情敵人繼續使用既有資產。
+
+## 重建與編輯
+
+在專案根目錄使用 Node.js 和 Blender 4.3.2 執行下列命令。產生器會重寫所選角色的 GLB，請先保留手工修改版。
+
+```sh
+node tools/blender/identity.mjs /tmp/heads.json
+blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/cast.py -- /tmp/heads.json /tmp/CEM-Researchers.blend
+```
+
+命令最後附加角色 ID，例如 `xiang`，可單獨輸出。九人檔以橫列排開，GLB 在位移前匯出。從九人檔手動匯出單一角色時，將該角色的骨架物件位置歸零，選取骨架和子網格，保留蒙皮、頂點色及 UV。模型原點在地面，Blender 的 -Y 方向匯出為 Three.js 的 +Z。骨骼名稱與材質後綴須保留。遊戲的動作由 `deployment/duel/astra/blender.mjs` 依狀態與有效幀即時驅動，沒有把遊戲動作烘焙成 Blender Actions。
+
+## 圖像與限制
+
+- `assets/<id>_portrait.png` 是臉部依據。以近側眼睛、鼻子和嘴唇的像素定位補償斜視角，另一側使用鏡像近似。既有臉部基礎網格、髮束與眼鏡由 identity.mjs 取得，服裝、四肢、裝備和骨架由 Blender Python 產生。
+- `assets/<id>_idle.png` 對應外衣、袖子、褲管和鞋面。裁片範圍共用 reference.mjs。背部、遠側五官和被遮住的衣物僅能推估，沒有完整正側背圖。表情目前固定，頭髮沒有獨立動力學，長衣擺仍可能在大幅轉身時穿插。
+- GLB 未使用 Draco。匯出器可能提示缺少可選壓縮庫或貼圖材質未用頂點色。以實際 GLB 的色彩、權重、貼圖和引擎展示驗收。
+
+## 驗證
+
+先執行 `CEM_DUEL_CORE=shared PORT=3000 python3 deployment/server.py`。另開終端，以 Playwright 與 Chromium 執行下列命令。
+
+```sh
+node tools/blender/review.cjs /tmp/lineup.jpg
+node tools/blender/review.cjs /tmp/views.jpg xiang
+CEM_BLENDER_SHOT=/tmp/attack.jpg node tests/browser-blender.cjs
+CHROMIUM_PATH=/usr/bin/chromium node tests/browser-astra.cjs
+CHROMIUM_PATH=/usr/bin/chromium node tests/browser-live-release.cjs
+```
+
+第一組工具以遊戲模型和選角燈光輸出對照圖。測試會檢查九個模型在 18 個狀態的骨架矩陣、待機接地、出手位移、同角色雙實例及訓練場傷害。這些數值無法取代人物相似度的視覺審核。

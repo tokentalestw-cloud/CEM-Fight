@@ -15,7 +15,7 @@ const points={
 // For each pattern: top and bottom seams, left and right edges at the two seams.
 // Only the near side is fully visible. Mirror it at the zipper, then fit the
 // shoulder and boot independently so that none of the art crosses joints.
-const patterns={
+export const patterns={
   fu:[[157,354,97,174,82,186],[171,315,52,90,13,63],[438,677,155,213,145,208],[742,815,31,74,16,80]],
   sheng:[[172,334,138,194,100,191],[157,265,66,110,39,90],[436,549,115,158,100,134],[730,810,44,86,20,91]],
   xiang:[[176,345,105,171,78,188],[163,328,71,111,23,74],[438,691,168,216,143,201],[740,814,24,62,11,67]],

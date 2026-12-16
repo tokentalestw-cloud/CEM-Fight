@@ -76,6 +76,7 @@ export function actor(b,f,t,x,y,z,yaw){
   const stride=id==='george'?0:step+.11+strike*.3;
   const hip=lift+.024-(animalId?.26:.57)*down-crouch*.45-.045*wind
     -(animalId?0:.77*(1-cos(stride)))+.09*tuck;
+  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}))return;
   // Fit the portrait proportions inside the previous standing height.
   // Scale above the feet, rotating the whole silhouette about the pelvis.
   const height=player?1.157:1, width=player?(tank?.895:girl?.711:.784):1;

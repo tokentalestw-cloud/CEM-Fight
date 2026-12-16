@@ -1,3 +1,4 @@
+import {BlenderCast} from "./blender.mjs";
 import * as T from './build/three.module.min.js';
 import {Batch} from './batch.mjs';
 import {actor,tone} from './actors.mjs';
@@ -9,6 +10,7 @@ function createStage(){
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
   const view=renderer.domElement, scene=new T.Scene(), camera=new T.OrthographicCamera(-2,2,2,-2,.1,40);
   const batch=new Batch(scene,true);
+  batch.cast=new BlenderCast(scene);
   const rim=new T.DirectionalLight(0x80d6ff,3.5);
   rim.position.set(2,4,-4);
   const key=new T.DirectionalLight(0xffebd3,2.3);
