@@ -31,6 +31,7 @@ def sculpt(vert, poly):
         (735,283,341,-241),(793,261,343,-154),(842,229,322,-62),
         (891,186,323,19),(932,148,317,104),(967,102,302,166),(985,69,288,199),(995,12,251,237)]
     prev=[]
+    start=None
     for j in range(59):
         y=46+949*j/58
         rx,f,b=mix(sections,y)
@@ -61,8 +62,11 @@ def sculpt(vert, poly):
                 px=copysign(rx*.759934+(edge-rx*.759934)*sin((.65-cos(a))*2.41661),x)
                 if cos(a)<0: px=copysign(edge*(.88+.12*cos(cos(a)*1.08)),x)
             row.append(point(x,y,z,(center+px*.972,py)))
+        if j==0:start=row[0]
         prev=band(prev,row)
         if j in (0,58):poly(tuple(row[::1 if j==0 else -1]),2)
+
+    face_range=(start,prev[-1]+1)
 
     # The outer ear curls around a recessed bowl with a raised inner fold.
     # The near rim projects slightly forwards so the lobe meets the jaw.
@@ -178,3 +182,4 @@ def sculpt(vert, poly):
         # Nose pad supports sit behind the inner edges of the wire rims.
         curve([(s*28,496,400),(s*39,515,385),(s*42,534,374)],3.6,'a69280')
     curve([(-30,487,402),(-18,478,408),(0,475,412),(18,478,408),(30,487,402)],5.2,'48353a')
+    return face_range

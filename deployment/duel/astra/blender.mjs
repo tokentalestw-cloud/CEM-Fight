@@ -3,10 +3,26 @@ import * as T from './build/three.module.min.js';
 import {GLTFLoader} from './build/GLTFLoader.mjs';
 import {clone} from './build/SkeletonUtils.mjs';
 
+import {bindExpressionMaterial,expression} from './expressions.mjs';
+
+async function expressionAtlas(){
+  try{
+    const atlas=await new T.TextureLoader().loadAsync('/duel/art/researchers/xiang-expressions.webp');
+    atlas.flipY=false;
+    atlas.colorSpace=T.SRGBColorSpace;
+    return atlas;
+  }catch{
+    console.warn('R03 expressions unavailable, retaining the original smile');
+    return null;
+  }
+}
 const sources=new Map(), loader=new GLTFLoader();
 export function loadResearcher(id){
   if(!sources.has(id)){
-    const request=loader.loadAsync('/duel/art/researchers/'+id+'.glb').then(({scene})=>{
+    const request=Promise.all([
+      loader.loadAsync('/duel/art/researchers/'+id+'.glb'),
+      id==='xiang'?expressionAtlas():null
+    ]).then(([{scene},atlas])=>{
       scene.traverse(o=>{
         if(!o.isSkinnedMesh)return;
         const m=o.material;
@@ -18,6 +34,14 @@ export function loadResearcher(id){
           emissiveMap:m.map,emissive:face?skinLight:m.map?0x716f75:0x000000,
           color:face?0xc8bcb8:m.map?0xe6e6e6:0xffffff
         });
+        if(face)bindExpressionMaterial(o,atlas);
+        // The GLB exporter emits empty targets even for the separate costume
+        // primitives. Avoid allocating four floating-point textures for them.
+        if(id==='xiang' && !o.userData.cemExpression && o.morphTargetDictionary?.Kiai===2){
+          o.geometry.morphAttributes={};
+          delete o.morphTargetInfluences;
+          delete o.morphTargetDictionary;
+        }
         o.frustumCulled=false;
         o.castShadow=true;
       });
@@ -35,6 +59,7 @@ class Rig {
     this.root.updateMatrixWorld(true);
     this.joints={};
     this.root.traverse(o=>{
+      if(o.userData.cemExpression)this.expression=o.morphTargetInfluences;
       if(!o.isBone)return;
       const world=o.getWorldQuaternion(new T.Quaternion());
       this.joints[o.name]={bone:o,post:world,pre:o.quaternion.clone().multiply(world.clone().invert())};
@@ -49,6 +74,7 @@ class Rig {
   apply(f,t,x,y,z,yaw,m){
     const {step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}=m;
     const {id}=f,sword=id==='xiang'||id==='wei',boxer=id==='fu',tank=id==='sheng';
+    if(this.expression)expression(this.expression,f,t,m);
     const hurt=hit?Math.max(0,1-f.age/16):0,breath=.018*Math.sin(3*t+(f.slot??0));
     const action=wind+strike, idle=!(action||guard||run||jump||down||tuck||hit);
     const spread=posing?.194:.195+strike*.142;
@@ -65,7 +91,9 @@ class Rig {
     pelvis.position.y+=-.764*down-sink-.916*(1-Math.cos(spread))+.21*tuck;
     this.rotate('Pelvis',roll,slash*.28);
     this.rotate('Spine',lean+breath+.21*bend+.16*strike-.35*hurt,slash*(boxer?.6:.84),-.062*step);
-    this.rotate('Head',-lean*.6-breath*.54-.12*bend-.18*hurt,-slash*.57+(posing?-.16:0),.046*step);
+    const nod=this.expression?.[2]??0, flinch=this.expression?.[3]??0;
+    this.rotate('Head',-lean*.6-breath*.54-.12*bend-.18*hurt-.066*nod+.049*flinch,
+      -slash*.57+(posing?-.16:0),.046*step+.056*flinch);
     for(const s of [-1,1]){
       const l=s>0?'_L':'_R',lead=s<0,dir=s*stride;
       const knee=run?Math.max(0,-s*Math.cos(phase))*.94:0;

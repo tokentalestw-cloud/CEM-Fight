@@ -370,7 +370,8 @@ def assemble():
     bone('Pelvis',(0,1.081,0),(0,1.239,0))
     bone('Spine',(0,1.239,0),(0,1.888,0),'Pelvis')
     bone('Head',(0,1.888,0),(0,2.33,0),'Spine')
-    head();body()
+    face_range=head()
+    body()
     for s,l in ((1,'L'),(-1,'R')):
         T,K,F,A,B,D,G,H=[name+'_'+l for name in ('Thigh','Calf','Foot','Upper','Fore','Hand','Gear','Hem')]
         x=.125*s
@@ -407,7 +408,11 @@ def assemble():
         for group,value in items.items():
             if value:groups[group].add([index],value,'REPLACE')
     mod=obj.modifiers.new('Pose','ARMATURE');mod.object=rig
+    if face_range:
+        from expressions import build
+        build(obj,*face_range)
     obj.select_set(True)
+    return obj
 
 for index,id in enumerate(data['models']):
     if only and id not in only:continue
@@ -424,10 +429,14 @@ for index,id in enumerate(data['models']):
     rig=bpy.data.objects.new(name,bpy.data.armatures.new(name))
     bpy.context.collection.objects.link(rig)
     rig.data.display_type='STICK'
-    assemble()
+    obj=assemble()
     bpy.ops.export_scene.gltf(filepath=str(art/'researchers'/(id+'.glb')),export_format='GLB',use_selection=True,
-        export_animations=False,export_skins=True,export_vertex_color='MATERIAL',export_all_vertex_colors=False,
+        export_animations=False,export_skins=True,export_morph=True,
+        export_morph_normal=False,export_try_sparse_sk=True,export_vertex_color='MATERIAL',export_all_vertex_colors=False,
         export_image_format='JPEG' if id=='xiang' else 'AUTO', export_jpeg_quality=95)
+    if id=='xiang':
+        from expressions import preview_material
+        preview_material(obj, art/'researchers'/'xiang-expressions.webp')
     if not only:rig.location=((index-4)*1.36,0,0)
 bpy.ops.object.select_all(action='DESELECT')
 for screen in bpy.data.screens:

@@ -42,8 +42,18 @@ node tools/blender/identity.mjs /tmp/r03-identity.json
 blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/cast.py -- /tmp/r03-identity.json /tmp/R03-Xiang.blend xiang
 ```
 
-開啟 `/characters/?fighter=xiang&detail=1` 可以直接旋轉檢查。開啟 `/training/?p1=xiang` 可使用既有戰鬥動作。新頭部使用固定笑容，側面與後腦為美術推估。Blender 檔封裝插畫原檔及服裝圖，遊戲 GLB 匯出時使用 JPEG 品質 95。公開發布之前請確認肖像使用範圍。
+開啟 `/characters/?fighter=xiang&detail=1` 可以直接旋轉檢查。開啟 `/training/?p1=xiang` 可使用既有戰鬥動作。初版頭部使用固定笑容，側面與後腦為美術推估。Blender 檔封裝插畫原檔及服裝圖，遊戲 GLB 匯出時使用 JPEG 品質 95。公開發布之前請確認肖像使用範圍。
 
 ### R03 第二版
 
-追加正面與俯視參考後，改用短瀏海、獨立細圓框和鼻托，依新插畫重新校準瞳孔、眉線、鼻尖和微笑的位置。頸部在 Head 和 Spine 之間分配權重。原本的選角縮圖、動作控制和戰鬥數值維持不變。使用上面的單人重建指令即可產生第二版。前一版保留於本機 Git 分支 `backup/r03-portrait-v1`。
+追加正面與俯視參考後，改用短瀏海、獨立細圓框和鼻托，依新插畫重新校準瞳孔、眉線、鼻尖和微笑的位置。頸部在 Head 和 Spine 之間分配權重。原本的選角縮圖、動作控制和戰鬥數值維持不變。第二版保留於本機 Git 分支 `backup/r03-portrait-v2`。前一版保留於本機 Git 分支 `backup/r03-portrait-v1`。
+
+### R03 第三版 · 戰鬥表情
+
+沿用第二版的肖像、頭髮、眼鏡與骨架。臉部網格新增四個形態鍵。遊戲用同一份 1254 × 1254 WebP 圖集替換眼睛和嘴巴的局部細節。這些表情是依據肖像繪製的演出，沒有使用真人動作捕捉。
+
+- 在 `/characters/?fighter=xiang&detail=1` 點左下「表情」，依序停在微笑、專注、出招、受擊及眨眼。左右拖曳可旋轉，再點一次恢復自動播放。右下可回到全身構圖。
+- 在 `/training/?p1=xiang`，戰鬥表情直接使用狀態、招式時間與模擬幀數。共用材質與圖集，每個角色各自持有形態鍵權重。圖集無法載入時沿用原來的微笑。角色選單與實戰不修改傷害、碰撞或同步資料。
+- Blender 4.3 使用上方指令生成檔案。在材質預覽中選取 `xiang • costume`，進入網格資料的 Shape Keys。滑桿 `Focus` 控制專注，`Blink` 控制閉眼，`Kiai` 控制喊招，`Flinch` 控制受擊。所有值為零時呈現微笑。逐一檢查時將其他值歸零。圖集已打包，標準驅動器會同步材質。遊戲採逐像素遮罩，Blender 使用頂點遮罩，過渡細節略有不同。
+- GLB 內含網格形變和基礎肖像，獨立檢視器不會自動套用遊戲的局部表情材質。發佈時須一併使用 `assets/researchers/xiang-expressions.webp` 及 `deployment/duel/astra/expressions.mjs`。正面插畫的五官位置與圖集互相對應，換圖需要重新對位。
+- 執行 `node --test tests/expressions.test.mjs` 檢查時序和匯出資料。啟動遊戲後用 `node tests/browser-blender.cjs` 驗證同角色多實例、實際攻擊、切換特寫及缺圖回退。

@@ -6,6 +6,9 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
   try{
     const page=await browser.newPage({viewport:{width:932,height:430},isMobile:true,hasTouch:true,deviceScaleFactor:1.5});
     const errors=[];
+    let atlases=0;
+    page.on('response',r=>{if(r.ok()&&r.url().endsWith('/xiang-expressions.webp'))atlases++});
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok()&&r.url().includes('researchers/'))errors.push(r.url())});
     await page.goto(base+'/training/?p1=xiang');
@@ -34,6 +37,19 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
         const meshes=[];
         rig.root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
         if(meshes.length!==3||Object.keys(rig.joints).length!==19)throw Error('Incomplete model '+id);
+        if(id==='xiang'){
+          if(meshes.filter(m=>m.geometry.morphAttributes.position).length!==1)throw Error('Unexpected costume morph targets');
+          if(!rig.expression||rig.expression===peer.expression)throw Error('Shared face');
+          show({...f,state:'Attack1',move:profiles.xiang.moves.Attack1,age:7});
+          show({...f,slot:1,state:'HitHeavy',age:2});
+          if(rig.expression.join()!=='0,0,1,0'||peer.expression.join()!=='0,0,0,1')throw Error('Pose leakage');
+          const atlas=meshes.find(m=>m.userData.cemExpression).material;
+          const shader={uniforms:{},vertexShader:'',fragmentShader:''};
+          atlas.onBeforeCompile(shader);
+          const {width,height}=shader.uniforms.cemAtlas.value.image;
+          if(width!==1254||height!==1254)throw Error('Invalid expression atlas dimensions');
+          show(f);
+        }else if(rig.expression)throw Error('Unexpected face binding '+id);
         const box=new T.Box3().setFromObject(rig.root,true);
         const hand=()=>rig.joints.Hand_R.bone.getWorldPosition(new T.Vector3());
         const start=hand();let travel=0;
@@ -65,6 +81,31 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
       return [game.displayDamage,camera.astra.live.cast.slots.get(0).id,camera.astra.renderer.getContext().getError()];
     });
     assert.ok(result[0]>0);assert.equal(result[1],'xiang');assert.equal(result[2],0);
-    assert.deepEqual(errors,[]);console.log('PASS WebGL and live damage',result);
+    assert.equal(atlases,1);
+    assert.deepEqual(errors,[]);console.log('PASS WebGL, independent faces, one atlas and live damage',result);
+
+    await page.goto(base+'/characters/?fighter=xiang&detail=1');
+    const inspect=page.locator('#figure-expression');
+    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('/xiang.glb')));
+    for(const name of ['微笑','專注','出招','受擊','眨眼','表情']){
+      await inspect.tap();
+      assert.equal(await inspect.innerText(),name+' ›');
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+      if(name==='專注'&&process.env.CEM_FACE_SHOT)await page.screenshot({path:process.env.CEM_FACE_SHOT,quality:95});
+    }
+    await page.tap('#action');
+    assert.equal(await page.getAttribute('#action','aria-pressed'),'true');
+    await page.locator('#roster button').first().tap();
+    assert.equal(await inspect.isVisible(),false);
+    assert.deepEqual(errors,[]);console.log('PASS portrait pose inspection');
+
+    await page.route('**/xiang-expressions.webp',route=>route.abort());
+    await page.goto(base+'/training/?p1=xiang');
+    await page.waitForFunction(()=>window.__cemEngine3?.camera.astra?.live.cast?.slots.get(0)?.rig?.root.visible,null,{timeout:60000});
+    assert.ok(await page.evaluate(()=>{
+      const {rig}=window.__cemEngine3.camera.astra.live.cast.slots.get(0);
+      return !rig.expression&&!!rig.joints.Head;
+    }));
+    console.log('PASS missing atlas fallback');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

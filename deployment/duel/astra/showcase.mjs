@@ -16,8 +16,13 @@ function createStage(){
   const key=new T.DirectionalLight(0xffebd3,2.3);
   key.position.set(-4,5,5);
   scene.add(key,rim,new T.HemisphereLight(0xffffff,0xa4acf8,1.36));
+  const head=new T.Vector3();
   const state={view,id:'xiang',action:null,start:0,angle:0};
   let drag=null,last=-100;
+  const poses=[
+    ['微笑','Idle',0],['專注','Idle',0],['出招','Attack1',profiles.xiang.moves.Attack1.start+2],
+    ['受擊','HitHeavy',3],['眨眼','Idle',0]
+  ];
   const zoom=document.createElement('button');
   zoom.id='figure-zoom';
   zoom.type='button';
@@ -26,9 +31,22 @@ function createStage(){
     state.closeup=active;
     zoom.textContent=active?'看全身':'看細節';
     zoom.setAttribute('aria-pressed',String(active));
-    camera.zoom=active?2.21:1;
+    camera.zoom=active?(state.pose>=0?3.58:2.21):1;
     camera.updateProjectionMatrix();
   };
+  // Freeze one real pose for inspection, independent of the combat clock.
+  const inspect=document.createElement('button');
+  inspect.type='button';
+  inspect.id='figure-expression';
+  inspect.style.cssText=zoom.style.cssText+'right:auto;left:4%;';
+  state.inspect=inspect;
+  state.selectPose=index=>{
+    state.pose=index;
+    inspect.textContent=(poses[index]?.[0]??'表情')+' ›';
+    inspect.setAttribute('aria-label','切換表情，目前'+(poses[index]?.[0]??'自動播放'));
+    closeup(index>=0||state.closeup);
+  };
+  inspect.onclick=()=>state.selectPose(state.pose===poses.length-1?-1:state.pose+1);
   closeup(false);
   zoom.onclick=()=>closeup(!state.closeup);
   state.zoom=zoom;
@@ -65,7 +83,23 @@ function createStage(){
       const active=m&&age<m.end;
       const yaw=state.angle+(home?[-.43,.32,-.5,.5][slot]:.44)+(reduced?0:.19*Math.sin(t*.74+slot));
       const f={id,slot,age,showcase:!home,state:active?'Attack1':'Idle',move:active?m:null};
-      actor(batch,f,t,x,0,z,yaw);
+      const pose=poses[state.pose];
+      if(pose){
+        f.state=pose[1];
+        f.age=pose[2];
+        f.move=profiles[id].moves[f.state];
+        f.showcase=state.pose!==1;
+      }
+      actor(batch,f,pose?(state.pose===4?1.91:0):t,x,0,z,pose?state.angle+.16:yaw);
+      if(pose && state.closeup){
+        const rig=batch.cast.slots.get(slot)?.rig;
+        if(rig){
+          rig.joints.Head.bone.localToWorld(head.set(0,.093,0));
+          camera.position.copy(head);
+          camera.position.z+=8;
+          camera.lookAt(head);
+        }
+      }
       batch.part('ring',tone(id),x,0,z,.61,.61,.6,-Math.PI/2);
       batch.part('contact',0x061429,x,.008,z,.61,.56,1,-Math.PI/2);
     }
@@ -89,5 +123,9 @@ export function showModel(img,id,action=null){
   if(img.closest('.lobby-identity')){view.style.height='89%';view.style.zIndex='0';}
   if(img.closest('#campaign-fighters')){img.parentElement.style.position='relative';view.style.height='calc(100% - 38px)';view.style.pointerEvents='none';}
   img.after(view);
-  if(img.closest('.portrait-stage'))view.after(display.zoom);
+  display.selectPose(-1);
+  if(img.closest('.portrait-stage')){
+    view.after(display.zoom,display.inspect);
+    display.inspect.hidden=id!=='xiang';
+  }
 }
