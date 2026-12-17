@@ -152,7 +152,11 @@ def head():
         for tri in item['triangles']: poly(tuple(k+i for i in tri),2 if face else 0)
 def body():
     S='Spine'; P='Pelvis'
-    tube(S,0,0,[(1.78,.115,.115),(1.90,.077,.091),(1.985,.078,.088)],skin)
+    if id=='xiang':
+        tube(joint('Head',S,1.906,.14),0,-.012,[(1.785,.111,.107),(1.858,.081,.089),
+             (1.906,.073,.087),(1.949,.078,.094),(1.995,.09,.091)],'c78568')
+    else:
+        tube(S,0,0,[(1.78,.115,.115),(1.90,.077,.091),(1.985,.078,.088)],skin)
     tube(P,0,0,[(1.012,.176,.111),(1.08,.21,.147),(1.213,.204,.136)],trousers)
     width=1.17 if id=='sheng' else .94 if girl else 1
     tube(joint(S,P,1.21,.15),0,0,[(y,x*width,r) for y,x,r in [

@@ -11,7 +11,7 @@ export function loadResearcher(id){
         if(!o.isSkinnedMesh)return;
         const m=o.material;
         const face=m.name.endsWith('portrait');
-        const skinLight=id==='xiang'?0xa69b95:0xc1b3ac;
+        const skinLight=id==='xiang'?0xb6aeac:0xc1b3ac;
         // The drawings already contain most of the light and skin shadows.
         o.material=new T.MeshLambertMaterial({
           map:m.map,vertexColors:!!o.geometry.attributes.color,side:T.DoubleSide,

@@ -43,3 +43,7 @@ blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/ca
 ```
 
 開啟 `/characters/?fighter=xiang&detail=1` 可以直接旋轉檢查。開啟 `/training/?p1=xiang` 可使用既有戰鬥動作。新頭部使用固定笑容，側面與後腦為美術推估。Blender 檔封裝插畫原檔及服裝圖，遊戲 GLB 匯出時使用 JPEG 品質 95。公開發布之前請確認肖像使用範圍。
+
+### R03 第二版
+
+追加正面與俯視參考後，改用短瀏海、獨立細圓框和鼻托，依新插畫重新校準瞳孔、眉線、鼻尖和微笑的位置。頸部在 Head 和 Spine 之間分配權重。原本的選角縮圖、動作控制和戰鬥數值維持不變。使用上面的單人重建指令即可產生第二版。前一版保留於本機 Git 分支 `backup/r03-portrait-v1`。
