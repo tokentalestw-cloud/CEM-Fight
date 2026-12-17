@@ -11,10 +11,11 @@ export function loadResearcher(id){
         if(!o.isSkinnedMesh)return;
         const m=o.material;
         const face=m.name.endsWith('portrait');
+        const skinLight=id==='xiang'?0xa69b95:0xc1b3ac;
         // The drawings already contain most of the light and skin shadows.
         o.material=new T.MeshLambertMaterial({
           map:m.map,vertexColors:!!o.geometry.attributes.color,side:T.DoubleSide,
-          emissiveMap:m.map,emissive:face?0xc1b3ac:m.map?0x716f75:0x000000,
+          emissiveMap:m.map,emissive:face?skinLight:m.map?0x716f75:0x000000,
           color:face?0xc8bcb8:m.map?0xe6e6e6:0xffffff
         });
         o.frustumCulled=false;

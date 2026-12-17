@@ -15,6 +15,8 @@ for (const id of ["idle","action"]) $(id).onclick = () => pose(id);
 try {
   const response = await fetch("/duel/characters");
   if (!response.ok) throw Error();
+  const params = new URLSearchParams(location.search);
+  let initial;
   for (const profile of await response.json()) {
     const button = document.createElement("button");
     button.style.setProperty("--tone",profile.color);
@@ -35,8 +37,10 @@ try {
       pose("idle");
     };
     $("roster").append(button);
+    if (profile.id === params.get("fighter")) initial = button;
   }
-  $("roster").firstElementChild?.click();
+  (initial ?? $("roster").firstElementChild)?.click();
+  if (params.get("detail") === "1") $("figure-zoom")?.click();
 } catch {
   $("status").textContent = "角色資料載入失敗，請重新整理。";
 }

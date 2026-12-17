@@ -13,7 +13,6 @@ bpy.context.preferences.filepaths.save_version = 0
 # Near eye, nose and lips on the *original portrait*, in image pixels.
 # Use the near eye on both sides, undo the turn of the face at the cheek.
 marks = {
-    'xiang': (108,64,129,82,120,96,32, .11),
     'fu': (109,67,130,89,119,100,29, .17),
     'sheng': (112,61,134,77,128,92,34, -.04),
     'qi': (119,64,137,84,127,98,31, .27),
@@ -121,6 +120,10 @@ def joint(upper,lower,y0,extent):
     return bind
 
 def head():
+    if id=='xiang':
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from xiang import sculpt
+        return sculpt(vert,poly)
     ex,ey,nx,ny,mx,my,mw,a=marks[id]
     w,h=materials[2].node_tree.nodes.get('Image Texture').image.size
     for item in data['models'][id]:
@@ -390,7 +393,7 @@ def assemble():
     # but never the white albedo of the neighbouring UV island.
     for poly_ in mesh.polygons:
         for loop in poly_.loop_indices:
-            col.data[loop].color=(1,1,1,1) if poly_.material_index else C[mesh.loops[loop].vertex_index]
+            col.data[loop].color=(1,1,1,1) if poly_.material_index==1 else C[mesh.loops[loop].vertex_index]
     mesh.update()
     obj=bpy.data.objects.new(id+' • costume',mesh)
     bpy.context.collection.objects.link(obj)
@@ -409,7 +412,9 @@ for index,id in enumerate(data['models']):
     girl=id in ('xuan','chi','wei','yun')
     shoulder=.33 if id=='sheng' else .267 if girl else .289
     coat,trim,sleeve,trousers,metal=dyes[id]
-    materials=[material(id+' • dye'),material(id+' • tailoring',id+'_idle.png'),material(id+' • portrait',id+'_portrait.png')]
+    portrait=Path(__file__).resolve().with_name('xiang_front.png') if id=='xiang' else id+'_portrait.png'
+    materials=[material(id+' • dye'),material(id+' • tailoring',id+'_idle.png'),
+               material(id+' • portrait',portrait)]
     W,H=materials[1].node_tree.nodes.get('Image Texture').image.size
     name=f'R{index+1:02}__{id}'
     rig=bpy.data.objects.new(name,bpy.data.armatures.new(name))
@@ -417,7 +422,8 @@ for index,id in enumerate(data['models']):
     rig.data.display_type='STICK'
     assemble()
     bpy.ops.export_scene.gltf(filepath=str(art/'researchers'/(id+'.glb')),export_format='GLB',use_selection=True,
-        export_animations=False,export_skins=True,export_vertex_color='MATERIAL',export_all_vertex_colors=False,export_image_format='AUTO')
+        export_animations=False,export_skins=True,export_vertex_color='MATERIAL',export_all_vertex_colors=False,
+        export_image_format='JPEG' if id=='xiang' else 'AUTO', export_jpeg_quality=95)
     if not only:rig.location=((index-4)*1.36,0,0)
 bpy.ops.object.select_all(action='DESELECT')
 for screen in bpy.data.screens:
@@ -427,7 +433,7 @@ for screen in bpy.data.screens:
             view.shading.type='MATERIAL'
             view.shading.color_type='TEXTURE'
             view.overlay.show_overlays=False
-            view.region_3d.view_distance=8.8
+            view.region_3d.view_distance=2.22 if len(only)==1 else 8.8
             view.region_3d.view_rotation=Euler((radians(85),0,0)).to_quaternion()
             view.region_3d.view_location=Vector((0,0,1.18))
             view.region_3d.view_perspective='ORTHO'

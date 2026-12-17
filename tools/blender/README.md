@@ -32,3 +32,14 @@ CHROMIUM_PATH=/usr/bin/chromium node tests/browser-live-release.cjs
 ```
 
 第一組工具以遊戲模型和選角燈光輸出對照圖。測試會檢查九個模型在 18 個狀態的骨架矩陣、待機接地、出手位移、同角色雙實例及訓練場傷害。這些數值無法取代人物相似度的視覺審核。
+
+## R03 正面肖像版
+
+R03 使用自己獨立的頭部模型。建模入口在 `tools/blender/xiang.py`，使用同目錄下的 1254 × 1254 正面插畫 `xiang_front.png`。插畫由使用者提供的兩張參考照片生成，不含眼鏡，鏡框、鏡腳和鼻橋在 3D 中獨立建模。髮束、耳朵、鼻子、下顎與兩側臉頰由不同截面及曲線塑形。僅對 R03 使用這套建模資料，沿用原有 Head 骨骼、身體、服裝與動作。未將二維肖像改成新圖。其他八位研究員沿用原來的素材。
+
+```sh
+node tools/blender/identity.mjs /tmp/r03-identity.json
+blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/cast.py -- /tmp/r03-identity.json /tmp/R03-Xiang.blend xiang
+```
+
+開啟 `/characters/?fighter=xiang&detail=1` 可以直接旋轉檢查。開啟 `/training/?p1=xiang` 可使用既有戰鬥動作。新頭部使用固定笑容，側面與後腦為美術推估。Blender 檔封裝插畫原檔及服裝圖，遊戲 GLB 匯出時使用 JPEG 品質 95。公開發布之前請確認肖像使用範圍。
