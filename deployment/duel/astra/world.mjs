@@ -1,3 +1,4 @@
+import {arrangeBars,drawBars,OcclusionCue} from './visibility.mjs';
 import {combatScale,forwardSide} from './forward.mjs';
 import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
@@ -40,7 +41,7 @@ function ribbon(){
 
 export class World{
   constructor(canvas){
-    this.renderer=new T.WebGLRenderer({canvas,antialias:!matchMedia('(pointer: coarse)').matches,powerPreference:'high-performance'});
+    this.renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:!matchMedia('(pointer: coarse)').matches,powerPreference:'high-performance'});
     const gl=this.renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
     this.software=!!info && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
     this.renderer.shadowMap.enabled=!this.software;
@@ -81,6 +82,8 @@ export class World{
     this.focus=new T.Vector3();
     this.cam=new T.Vector3();
     this.yaws=[];
+    this.projected=[];
+    if(gl.getContextAttributes()?.stencil)this.cue=new OcclusionCue();
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   get rate(){return this.slow>0&&!this.reduced?.34:1;}
@@ -339,23 +342,27 @@ export class World{
     this.fast.uniforms.density.value=this.scene.fog.density;
     this.fast.uniforms.intensity.value=this.flash.intensity;
     if(this.vista){
+      this.cue?.update(null,false);
       this.lens??=miniatureLens();
       this.lens(renderer,this.scene,camera);
       return;
     }
-    renderer.render(this.scene,camera);
+    let count=0,local=null;
     ctx.save();ctx.scale(w/960,w/960);
     for(const f of game.players){
       vec.set(X(f.x),f.z/48,Z(f.y)).project(camera);
       const x=480*(vec.x+1),y=480*h/w*(1-vec.y);
       const offscreen=Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1;
-      let barY=y;
+      const depth=vec.z;
       if(f.hp>0 && !offscreen){
         const stature=/dog|squirrel/.test(f.enemyArt??f.id)?1.23:2.34;
         const head=vec.set(X(f.x),f.z/48+stature*combatScale,Z(f.y)).project(camera).y;
         const height=Math.max(.04,y*w/960/h-(1-head)/2);
         visibility(x/960,y*w/960/h,.4*height*h/w,height);
-        barY=(1-head)*480*h/w-10;
+        const row=this.projected[count++]??={};
+        row.f=f;row.x=x;row.top=(1-head)*480*h/w;row.bottom=y;
+        row.width=clamp((y-row.top)*.21,9,28);row.depth=depth;
+        if(f===hero)local=row;
       }
       if(f.hp<=0||f===hero)continue;
       if(offscreen){
@@ -368,9 +375,11 @@ export class World{
         ctx.moveTo(9,0);ctx.lineTo(-6,-7);ctx.lineTo(-3,0);ctx.lineTo(-6,7);
         ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();continue;
       }
-      ctx.fillStyle='#10182cbb';ctx.fillRect(x-21,barY,42,5);
-      ctx.fillStyle=f.team===hero.team?'#4eede9':'#ff6146';ctx.fillRect(x-20,barY+1,40*f.hp/f.maxHp,3);
     }
+    const blocked=arrangeBars(this.projected,count,local,960*h/w);
+    this.cue?.update(b.cast.slots.get(hero.slot)?.rig?.root,blocked);
+    renderer.render(this.scene,camera);
+    drawBars(ctx,this.projected,count,local,hero.team,blocked);
     ctx.textAlign='center';ctx.lineWidth=3;ctx.font='italic 900 25px sans-serif';
     for(let i=this.labels.length-1;i>=0;i--){
       const n=this.labels[i];n.life-=dt;
