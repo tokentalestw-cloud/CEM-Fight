@@ -57,3 +57,9 @@ blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/ca
 - Blender 4.3 使用上方指令生成檔案。在材質預覽中選取 `xiang • costume`，進入網格資料的 Shape Keys。滑桿 `Focus` 控制專注，`Blink` 控制閉眼，`Kiai` 控制喊招，`Flinch` 控制受擊。所有值為零時呈現微笑。逐一檢查時將其他值歸零。圖集已打包，標準驅動器會同步材質。遊戲採逐像素遮罩，Blender 使用頂點遮罩，過渡細節略有不同。
 - GLB 內含網格形變和基礎肖像，獨立檢視器不會自動套用遊戲的局部表情材質。發佈時須一併使用 `assets/researchers/xiang-expressions.webp` 及 `deployment/duel/astra/expressions.mjs`。正面插畫的五官位置與圖集互相對應，換圖需要重新對位。
 - 執行 `node --test tests/expressions.test.mjs` 檢查時序和匯出資料。啟動遊戲後用 `node tests/browser-blender.cjs` 驗證同角色多實例、實際攻擊、切換特寫及缺圖回退。
+
+### R03 第四版 · 背面與手部
+
+第四版沿用第三版的肖像和表情。後腦和頸側增加兩層收尖髮束。連帽領口有內襯、褶線和反光滾邊。背部加上肩帶扣具、立體徽章和 CEM LAB 字樣。兩片外套下襬沿用 Hem_L 和 Hem_R，跟隨跑步與攻擊。左右手的指節沿著握柄彎曲，拇指包覆握柄。各指隨手骨一起移動，沒有獨立手指動畫。
+
+3D 戰鬥中，研究員與敵人以腳底為基準縮至原來的 90%。這是客戶端顯示設定，不改變 Blender 檔案尺寸、選角模型、攻擊判定或網路傳輸。前一版保存在本機 `backup/r03-portrait-v3`。

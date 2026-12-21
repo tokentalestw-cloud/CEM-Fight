@@ -149,6 +149,24 @@ def sculpt(vert, poly):
                 x,y,z=hair(arc,.84+t*(.303+.053*sin(i*4.3)),11+sin(i*3.63)*5)
                 row.append(point(x,y,z,(545+sin(i*2.4)*83+side*9,130+65*t)))
             prev=band(prev,row,2,False)
+    # A short second whorl and layered, tapered nape locks. Keep all
+    # roots embedded in the hair cap and clear of the temples and frames.
+    for layer,count in enumerate((33,27)):
+        for i in range(count):
+            a=1.72+(i+.5)*2.84/count
+            start=.43+.145*layer+.042*sin(13*a)
+            end=.905+.111*layer+.035*sin(23*a)+.022*cos(17*a)
+            prev=[]
+            for j in range(10):
+                t=j/9
+                sweep=.22*(1-t)*sin(2*a-.6)+.045*sin(4*t+i*.34)*t
+                row=[]
+                for k in (-1,-.3,.3,1):
+                    arc=a+sweep+k*(.07-.067*t*t)
+                    off=4+sin(t*pi)*19+layer*6+5*(1-abs(k))+5*sin(i*.84)
+                    x,y,z=hair(arc,start+(end-start)*t,off)
+                    row.append(point(x,y,z,(603+124*cos(a*9)+29*k+16*t,91+117*t+8*sin(i))))
+                prev=band(prev,row,2,False)
     # Thin independent frames with a curved bridge, hinge and temple.
     def curve(points,radius,color,closed=False):
         points=list(map(Vector,points))

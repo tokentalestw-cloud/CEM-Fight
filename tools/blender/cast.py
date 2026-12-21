@@ -150,6 +150,70 @@ def head():
                 uv=px/w,1-py/h
             vert((x*.414,2.059+y*.46,z*.435-.005),'Head',(r,g,b),uv)
         for tri in item['triangles']: poly(tuple(k+i for i in tri),2 if face else 0)
+def xiang_hood():
+    # Fabric draped across the shoulder blades. The centre hangs below the
+    # two collar seams. Return the top edge into a deep, dark lining.
+    S='Spine'
+    rows=[(.0,-.115,'102644'),(.08,-.17,'214778'),(.2,-.219,'284f90'),
+          (.32,-.224,'3269a7'),(.44,-.217,'255086'),(.56,-.243,'417bba'),
+          (.65,-.241,'245992'),(.74,-.26,'386caa'),(.83,-.264,'2a60a7'),
+          (.91,-.249,'469eea'),(.94,-.248,'84ccf7'),(1,-.241,'2479d1'),
+          (.97,-.213,'184179'),(.74,-.191,'172d56'),(.7,-.09,'101a34')]
+    n=32
+    for j,(t,z,color) in enumerate(rows):
+        for i in range(n+1):
+            u=i*2/n-1
+            x=u*(.224+.024*sin(pi*t))*(1-.12*u**6)
+            y=1.64+.215*t+(.135-.081*t)*u*u+.009*sin(7*u+t*5)-.042*u**6
+            depth=z+(.128+.027*t)*u*u+.013*sin(12*u+4*t)*sin(t*pi)
+            depth+=u**6*(-.048-depth)*.95
+            vert((x,y,depth),S,color)
+            k=len(V)-1
+            if j and i:poly((k-n-2,k-1,k,k-n-1))
+    # Form a raised shoulder yoke, welt seams and reflective chevrons.
+    for s in (-1,1):
+        line(S,(s*.153,1.686,-.157),(s*.234,1.732,-.11),.043,'285ca1')
+        line(S,(s*.143,1.651,-.153),(s*.192,1.46,-.108),.012,'4480b3')
+        line(S,(s*.174,1.292,-.119),(s*.071,1.245,-.152),.018,'247ac5')
+        for j in range(2):
+            y=1.353+j*.036
+            line(S,(s*.149,y,-.148),(s*.19,y+.022,-.115),.012,'59b8df')
+        box(S,(s*.153,1.485,-.149),(.058,.076,.018),'506079')
+        box(S,(s*.153,1.485,-.16),(.038,.052,.012),'111929')
+        box(S,(s*.153,1.486,-.17),(.041,.012,.007),'8ebfe7')
+    # The small embroidered wordmark on the approved coat back.
+    letters=[['22020020'],['22020020','0121'],['0002112220'],
+             ['020020'],['0002122220','0121'],['00021222211101','11212000']]
+    for i,paths in enumerate(letters):
+        for path in paths:
+            coords=[((2.5-i)*.035-(int(path[j])-1)*.012,1.408+int(path[j+1])*.017,-.175) for j in range(0,len(path),2)]
+            for a,b in zip(coords,coords[1:]):
+                if a!=b:line(S,a,b,.0054,'c6e4ee')
+
+def xiang_gloves(s,x,D):
+    # The handle passes along Z. Four separately curled fingers wrap
+    # around it. The off hand opens slightly at the pinky and ring finger.
+    oval(D,(x+s*.025,.967,.012),(.048,.074,.086),'182035',14)
+    for i in range(4):
+        z=.078-.039*i
+        y=.948+.006*i
+        flex=(.008*i if s>0 else 0)
+        r=.020-.001*i
+        points=[(x+s*.044,y,z),(x+s*.032,y-.036,z),
+                (x-s*.015,y-.041+flex,z),(x-s*.041,y-.012+flex,z),
+                (x-s*.036,y+.012+flex,z)]
+        for j,(a,b) in enumerate(zip(points,points[1:])):
+            col=['293852','394457','222739','181e30'][j]
+            line(D,a,b,r*1.82,col)
+            oval(D,b,(r,r*.97,r*.93),col,8)
+        oval(D,(x+s*.06,y+.014,z),(.017,.022,r*.84),'496185' if i!=3 else '2a4e76',8)
+    thumb=[(x+s*.018,1.01,.063),(x-s*.029,.995,.084),(x-s*.057,.964,.068),(x-s*.056,.943,.032)]
+    for a,b in zip(thumb,thumb[1:]):
+        line(D,a,b,.042,'20273a')
+        oval(D,b,(.024,.023,.021),'2c394d',8)
+    box(D,(x+s*.072,.996,.016),(.012,.034,.103),'224769')
+    box(D,(x+s*.079,.998,.018),(.008,.01,.083),'56c8ff')
+
 def body():
     S='Spine'; P='Pelvis'
     if id=='xiang':
@@ -166,7 +230,9 @@ def body():
     box(P,(0,1.199,.161),(.1,.063,.018),metal)
     box(P,(0,1.199,.174),(.07,.037,.013),black)
     hood=id in ('xiang','fu','wei','yun','xuan','chi')
-    if hood:
+    if id=='xiang':
+        xiang_hood()
+    elif hood:
         oval(S,(0,1.796,-.142),(.254,.127,.135),trim if id not in ('xuan','xiang') else ('386fb7' if id=='xiang' else ivory),24)
     for s in (-1,1):
         if hood:
@@ -242,6 +308,26 @@ def body():
 def tails(s,b):
     length={'xiang':.698,'min':.73,'qi':.745,'chi':.5,'yun':.32,'fu':.27,'xuan':.238,'wei':.19}.get(id)
     if not length:return
+    if id=='xiang':
+        # Twin split panels. The back seam opens into a V with a bound
+        # blue hem. All folds follow the existing left/right hem bones.
+        steps=28
+        for j,t in enumerate((0,.12,.25,.41,.57,.71,.82,.88,.91,.96,.985,1)):
+            for i in range(steps+1):
+                u=i/steps
+                a=.54+(pi-.54+.24*t-.072*t**5)*u
+                fold=(.006+.015*t)*sin(7*pi*u+.58*t)
+                r=.242+.095*t+fold
+                x=s*r*sin(a)
+                z=(.181+.083*t+fold)*cos(a)-t*t*.082
+                y=1.244-length*t+.071*t*sin(a*3+.62)**2+.19*t**3*u**8
+                color=('4dbeff' if j in (9,10) or i in (1,steps-1) else
+                       '2469ad' if j in (8,11) or i in (0,steps) else
+                       '254973' if i in (8,19) else '142339' if fold<-.008 else '1b3051')
+                vert((x,y,z),{b:t,'Pelvis':1-t},color)
+                k=len(V)-1
+                if j and i:poly((k-steps-2,k-steps-1,k,k-1)[::s])
+        return
     for j,t in enumerate((0,.13,.45,.82,.97,1)):
         k=len(V)
         for i in range(17):
@@ -303,6 +389,9 @@ def arms(s,A,B,D):
     glove=id in ('fu','sheng')
     tube(B,x,0,[(1.01,.072,.081),(1.05,.084,.085),(1.103,.076,.081)],black)
     tube(B,x,0,[(1.054,.084,.086),(1.08,.079,.086)],trim)
+    if id=='xiang':
+        xiang_gloves(s,x,D)
+        return
     oval(D,(x,.958,.016),(.093 if glove else .07,.095,.092),black)
     for n in range(4):
         q=.08-n*.04
