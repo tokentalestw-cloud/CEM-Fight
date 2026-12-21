@@ -11,7 +11,7 @@ python3 -m pip install -r requirements.txt
 CEM_DUEL_CORE=shared PORT=3000 python3 deployment/server.py
 ```
 
-在瀏覽器前往 http://localhost:3000/ ，或直接進入 /training/?p1=xiang&p2=fu 。手機橫向使用左搖桿與右側按鍵。拖曳戰場空白處改變鏡頭水平角度，桌面雙擊回正。移動維持場地左右與前後縱深，轉動鏡頭不改變出招方向。角色介紹頁可拖曳模型。
+在瀏覽器前往 http://localhost:3000/ ，或直接進入 /training/?p1=xiang&p2=fu 。手機橫向使用左搖桿與右側按鍵。3D 戰鬥鏡頭鎖在己方出生側，跟隨自己的角色向前看。搖桿向上或 W 前進，向下或 S 後退，左右或 A、D 側移。兩邊玩家的操作都以自己的畫面為準。鏡頭不跟隨拖曳、轉身或敵人換邊而反轉。2D 和除錯模式保留橫向移動。角色介紹頁可拖曳模型。
 
 |鍵盤|動作|
 |---|---|

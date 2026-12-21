@@ -6,10 +6,10 @@ const options={viewport:{width:844,height:390},isMobile:true,hasTouch:true,ignor
 const ids=["fu","sheng","xiang","qi","xuan","chi","min","wei","yun"];
 const maps=["lawn","cafeteria","library","plum","materials","delta"];
 const names=["福哥","阿盛","阿祥","阿棋","小萱","小綺","阿民","薇薇","小雲"];
-const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:9000});
+const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:45000});
 
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox"]});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:["--no-sandbox","--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
  const errors=[];
  const page=async(opts={})=>{
    const p=await browser.newPage({...options,...opts});
@@ -52,9 +52,9 @@ const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:9000});
    assert.equal(matchState.length,mode==="versus"?2:4);
    assert.equal(new Set(matchState).size,mode==="free"?4:2);
    const x=await p.evaluate(()=>window.__cemEngine3.game.players[0].x);
-   await p.keyboard.down("d");
+   await p.keyboard.down("w");
    await wait(p,x=>window.__cemEngine3.game.players[0].x>x+10,x);
-   await p.keyboard.up("d");
+   await p.keyboard.up("w");
    if(art&&i===2)await p.screenshot({path:art+"/four.png"});
    await p.locator("#pause").click();
    const paused=await p.evaluate(()=>window.__cemEngine3.game.tick);
@@ -131,22 +131,34 @@ const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:9000});
   const room=await a.evaluate(()=>window.__cemEngine3.netSession.code);
   await b.locator("#code").fill(room);await b.locator("#join").click();
   await wait(a,()=>window.__cemEngine3.game.players.length===2);
+  for(const [side,p] of [[1,a],[-1,b]]){
+    await wait(p,sign=>window.__cemEngine3?.camera.astra?.side===sign,side);
+    assert.ok(await p.evaluate(sign=>{
+      const world=window.__cemEngine3.camera.astra;
+      return (world.focus.x-world.camera.position.x)*sign>0;
+    },side));
+  }
+  const other=await b.evaluate(()=>window.__cemEngine3.game.players[1].x);
+  await b.keyboard.down("w");
+  await wait(a,old=>window.__cemEngine3.game.players[1].x<old-10,other);
+  await b.keyboard.up("w");
+  console.log("PASS opposite team cameras and mirrored P2 forward");
   const isShared=await a.evaluate(()=>window.__cemEngine3.game.sharedCore);
   const x=await a.evaluate(()=>window.__cemEngine3.game.players[0].x);
-  await a.keyboard.down("d");
+  await a.keyboard.down("w");
   await wait(b,min=>window.__cemEngine3?.game.players[0].x>min,min(x));
-  await a.keyboard.up("d");
+  await a.keyboard.up("w");
   await spliced.close({code:1011,reason:"QA reconnect"});
   for(let attempt=0;attempt<50&&!rejoined;attempt++)await a.waitForTimeout(100);
   assert.equal(rejoined,true,"server must confirm the same room was resumed");
   const after=await a.evaluate(()=>window.__cemEngine3.game.players[0].x);
-  await a.keyboard.down("d");
+  await a.keyboard.down("w");
   await wait(b,min=>window.__cemEngine3?.game.players[0].x>min,min(after));
-  await a.keyboard.up("d");
+  await a.keyboard.up("w");
   const hp=await b.evaluate(()=>window.__cemEngine3.game.players[1].hp);
-  await a.keyboard.down("d");
+  await a.keyboard.down("w");
   await wait(a,()=>{const [x,y]=window.__cemEngine3.game.players;return Math.abs(x.x-y.x)<95;});
-  await a.keyboard.up("d");
+  await a.keyboard.up("w");
   await a.keyboard.press("j");
   await wait(b,hp=>window.__cemEngine3.game.players[1].hp<hp,hp);
   if(process.env.CEM_FULL_KO==="1"){
@@ -159,9 +171,9 @@ const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:9000});
     if(two.invul>5||two.z>45||one.state!=="Idle"&& !["Walk","RunStop"].includes(one.state)){
       await a.waitForTimeout(100);continue;
     }
-    const move=one.x<=two.x?"d":"a";
+    const move=one.x<=two.x?"w":"s";
     if(Math.abs(one.y-two.y)>23){
-      const lane=one.y<two.y?"s":"w";await a.keyboard.down(lane);await a.waitForTimeout(82);await a.keyboard.up(lane);
+      const lane=one.y<two.y?"d":"a";await a.keyboard.down(lane);await a.waitForTimeout(82);await a.keyboard.up(lane);
     }else if(Math.abs(one.x-two.x)>95||one.face*(two.x-one.x)<0){
       await a.keyboard.down(move);await a.waitForTimeout(95);await a.keyboard.up(move);
     }

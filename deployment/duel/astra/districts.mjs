@@ -136,6 +136,23 @@ export function landmarks(b,n){
   }else{
     const energy=n===5?0x3be4ff:0xff4770;
     const boss=n===6;
+    // Machine bays on the reverse approach. Keep the rail below the
+    // camera sightline, including the far ends of the playable lanes.
+    for(let i=-6;i<=6;i++){
+      const x=i*3.8;
+      box(0x293950,x,.47,8.95,3.76,.94,.65);
+      box(0x657d91,x,.97,8.95,3.77,.11,.79);
+      light(energy,x,.68,8.605,2.98,.057,.06);
+      for(const side of pair)box(0x162439,x+side*1.68,.58,8.59,.18,1.17,.21);
+      if(i%2===0){
+        box(0x22334b,x,1.97,13.4,7.52,4,3.3);
+        box(0x516981,x,4,13.4,7.53,.18,3.42);
+        for(let j=-2;j<=2;j++){
+          box(0x131d39,x+1.37*j,2.19,11.72,1.15,2.68,.17);
+          light(energy,x+1.37*j,3.14,11.62,.77,.079,.039);
+        }
+      }
+    }
     for(let i=-6;i<=6;i++){
       const x=i*4;
       part('tech',0x577184,x,5.6,-17,3.981,13,3.98);

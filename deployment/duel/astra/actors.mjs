@@ -43,7 +43,7 @@ function animal(b,squirrel,step,strike){
 }
 
 // Local +Z is forward. Rotation is always relative to the parent joint.
-export function actor(b,f,t,x,y,z,yaw){
+export function actor(b,f,t,x,y,z,yaw,scale=1){
   const {state='',id,age=0,move:m}=f;
   const c=tone(id),enemy=!!f.enemyArt,animalId=/squirrel|dog/.exec(f.enemyArt??id);
   const girl=['xuan','chi','yun','wei'].includes(id);
@@ -70,13 +70,13 @@ export function actor(b,f,t,x,y,z,yaw){
   const dodging=state==='Dodge';
   const roll=tumble?-(.45+smooth(age/22)*PI*2):down?-PI/2*down:dodging?PI*2*smooth(age/15):0;
   const tuck=dodging?sin(PI*age/15)**2:0;
-  const lift=animalId?.52:.91, size=animalId?1:enemy?Math.min(1.26,f.visualScale||1):id==='hy'?1.18:1;
+  const lift=animalId?.52:.91, size=scale*(animalId?1:enemy?Math.min(1.26,f.visualScale||1):id==='hy'?1.18:1);
   const crouch=/Landing|JumpStart/.test(state)?.17:guard?.09:0;
   // Lower the pelvis as the feet spread. The support leg extends to the floor.
   const stride=id==='george'?0:step+.11+strike*.3;
   const hip=lift+.024-(animalId?.26:.57)*down-crouch*.45-.045*wind
     -(animalId?0:.77*(1-cos(stride)))+.09*tuck;
-  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}))return;
+  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,scale}))return;
   // Fit the portrait proportions inside the previous standing height.
   // Scale above the feet, rotating the whole silhouette about the pelvis.
   const height=player?1.157:1, width=player?(tank?.895:girl?.711:.784):1;

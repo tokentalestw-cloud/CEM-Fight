@@ -1,3 +1,4 @@
+import {forwardInput} from '../astra/forward.mjs';
 import {World} from "../astra/world.mjs";
 import {depthPreview,preloadCanopy,canopyPass,castPose} from "./depth.mjs";
 import {preloadHarmonyMotion} from "./visual-motion41.mjs";
@@ -307,6 +308,12 @@ export class CameraController {
     }
   }
 
+  readInput(input,slot,debug){
+    const cmd=input.read();
+    return this.astra && !debug && !this.astra.renderer.getContext().isContextLost()
+      ? forwardInput(cmd,slot) : cmd;
+  }
+
   draw(game, previous, alpha, delta, debug, effects) {
     let ctx = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
@@ -329,7 +336,7 @@ export class CameraController {
       this.updateControlVisibility();
       hud.save();
       hud.scale(w/960,w/960);
-      if(!this.astra.vista)this._drawHud(hud,game,delta,effects.reducedMotion);
+      if(!this.astra.vista)this._drawHud(hud,game,delta,effects.reducedMotion,true);
       drawFabHud(hud,game);
       hud.restore();
       if(this.canvas.dataset.renderer!=="three")this.canvas.dataset.renderer="three";
@@ -923,7 +930,7 @@ export class CameraController {
     ctx.restore();
   }
 
-  _drawHud(ctx, game, delta, reduceStage) {
+  _drawHud(ctx, game, delta, reduceStage, forward=false) {
     const [a] = game.players;
     const time = (game.tick / 60) | 0;
     this.hudUnit=game.mode==="versus"?1:60;
@@ -937,7 +944,9 @@ export class CameraController {
       // Chapter 2 Wave Counter (Stages 2-1 to 2-5) — positioned cleanly below top room bar
       if (game.chapter === 2 && !game.isBossStage && game.soloWaveCount > 1) {
         ctx.fillStyle = this.harmony?.panel ?? "rgba(6, 18, 34, 0.86)";
-        const waveY = this.harmony ? 70 : 44;
+        const waveY = forward ? 76 : this.harmony ? 70 : 44;
+        ctx.save();
+        if(forward)ctx.translate(-328,0);
         ctx.fillRect(352, waveY, 256, 26);
         ctx.strokeStyle = this.harmony?.trim ?? "rgba(116, 224, 255, 0.55)";
         ctx.lineWidth = 1.2;
@@ -946,6 +955,7 @@ export class CameraController {
         ctx.textAlign = "center";
         ctx.font = "800 12px system-ui";
         ctx.fillText(`WAVE ${(game.soloWaveIndex ?? 0) + 1}/${game.soloWaveCount} · ${game.waveLabel || ""}`, 480, waveY + 17, 236);
+        ctx.restore();
         ctx.textAlign = "start";
       }
 
@@ -953,7 +963,7 @@ export class CameraController {
       if (game.chapter === 2 && game.isBossStage && leadEnemy) {
         const pIdx = Math.max(0, Math.min(2, (game.bossPhase ?? 1) - 1));
         const pInfo = CH2_BOSS_ZEPHYR_X.phases[pIdx];
-        drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,pInfo.nameZh);
+        drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,pInfo.nameZh,forward);
 
         if (this.stagePresentation && game.bossIntroTicks===0) this.encounter.banner(ctx,game,reduceStage);
         if (this.stagePresentation && game.bossIntroTicks > 0) {
@@ -984,7 +994,7 @@ export class CameraController {
           ctx.fillText(game.players.slice(2).map(p => `${p.displayName} ${p.hp > 0 ? Math.ceil(p.hp) + " HP" : "已擊退"}`).join("　·　"), 659, 98);
         }
         if(game.isBossStage && leadEnemy){
-          drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,game.hyAlliesCalled?"增援階段":"首領戰");
+          drawBossHUD(ctx,leadEnemy,game,delta,this.damageBars,"boss:"+leadEnemy.id,game.hyAlliesCalled?"增援階段":"首領戰",forward);
         } else if (leadEnemy) {
           const cardTitle = game.isBossStage
             ? `★ ${leadEnemy.displayName ?? "最終 Boss · HY"}`

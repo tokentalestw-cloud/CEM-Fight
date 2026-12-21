@@ -23,14 +23,22 @@ try{
   console.log('PASS roster x9 and detail zoom');
   await p.goto(base+'/training/?p1=xiang');
   await p.waitForFunction(()=>window.__cemEngine3?.camera.astra?.framed);
+  const heading=()=>p.evaluate(()=>window.__cemEngine3.camera.astra.camera.quaternion.toArray());
+  const locked=await heading();
   await p.mouse.move(402,180);await p.mouse.down();await p.mouse.move(514,184);await p.mouse.up();
-  assert.ok(await p.evaluate(()=>window.__cemEngine3.camera.astra.orbitOffset>0));
+  assert.deepEqual(await heading(),locked);
   await p.keyboard.down('d');
-  await p.waitForFunction(()=>window.__cemEngine3.game.players[0].x>393);
+  await p.waitForFunction(()=>window.__cemEngine3.game.players[0].y>380);
   await p.keyboard.up('d');
+  await p.keyboard.down('a');
+  await p.waitForFunction(()=>window.__cemEngine3.game.players[0].y<=372);
+  await p.keyboard.up('a');
+  await p.keyboard.down('w');
+  await p.waitForFunction(()=>window.__cemEngine3.game.players[0].x>393);
+  await p.keyboard.up('w');
   await p.keyboard.press('j');
   await p.waitForFunction(()=>window.__cemEngine3.game.displayDamage>0);
-  console.log('PASS orbit, approach, attack');
+  console.log('PASS locked view, strafe, approach, attack');
   const touch=await p.context().newCDPSession(p);
   const point=async(selector,id)=>{
     const r=await p.locator(selector).boundingBox();

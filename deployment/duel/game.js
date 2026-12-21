@@ -553,7 +553,7 @@ function connectDuelSocket(initialPayload) {
         netGameView = {
           mode: "versus",
           waitingForPeer: true,
-          focusSlot: 0,
+          focusSlot: netSession.slot,
           map: netSession.stageKey,
           tick: 1,
           players: [previewFighter],
@@ -818,7 +818,7 @@ function sendDuelInput() {
   if(socket.bufferedAmount>1024){networkStats.deferredInputs++;return;}
   if(now-lastNetSendAt<14)return;
   lastNetSendAt=now;
-      const cmd = input.read();
+      const cmd = camera.readInput(input,netSession.slot,debugEnabled);
       // Match local engine edge-triggered skill input: holding a key must not spend more energy automatically.
       const skill = ["skill1", "skill2", "awaken"].find(k => cmd.pressed.has(k)) ?? null;
       const packet={
@@ -894,7 +894,7 @@ function frameLoop(now) {
     const alpha = clock.advance(now, () => {
       if(settlement)return;
       snapCoords(soloGame.players, soloPrev);
-      const cmd = input.read();
+      const cmd = camera.readInput(input,0,debugEnabled);
       const events = soloGame.step(cmd);
       battleStats.ticks++;recordBattleEvents(battleStats,events);
       for(const foe of soloGame.players.slice(1))if(foe.hp<=0&&!countedDefeats.has(foe)){countedDefeats.add(foe);battleStats.defeated++;}

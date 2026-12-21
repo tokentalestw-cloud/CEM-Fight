@@ -83,6 +83,7 @@ class Rig {
     const lean=run?.183:jump?.1:0;
     this.root.visible=true;
     this.root.position.set(x,y,z);
+    this.root.scale.setScalar(m.scale??1);
     this.root.rotation.y=yaw;
     // The pelvis translates in the exported Y-up armature.
     const pelvis=this.joints.Pelvis.bone;

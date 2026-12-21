@@ -1,3 +1,4 @@
+import {combatScale,forwardSide} from './forward.mjs';
 import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
 import {labCast,labProjectile} from './lab-effects.mjs';
@@ -80,22 +81,6 @@ export class World{
     this.focus=new T.Vector3();
     this.cam=new T.Vector3();
     this.yaws=[];
-    this.orbitOffset=0;
-    // Drag empty playfield, without competing for joystick or action pointers.
-    const surface=canvas.previousElementSibling;
-    if(surface) {
-      let drag=null;
-      surface.addEventListener('pointerdown',e=>{
-        if(drag||e.button!==0)return;
-        drag={id:e.pointerId,x:e.clientX,y:e.clientY,origin:this.orbitOffset};
-        surface.setPointerCapture(e.pointerId);
-      });
-      surface.addEventListener('pointermove',e=>{
-        if(drag?.id===e.pointerId)this.orbitOffset=clamp(drag.origin+(e.clientX-drag.x)*3/surface.clientWidth,-1.36,1.02);
-      });
-      surface.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.id)drag=null;});
-      surface.addEventListener('dblclick',()=>{this.orbitOffset=0;});
-    }
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   get rate(){return this.slow>0&&!this.reduced?.34:1;}
@@ -129,7 +114,7 @@ export class World{
         }
         const a=this.arcs.find(m=>!m.visible)??this.arcs[0];
         a.visible=true;
-        a.position.set(ox,oy+1.21,z);
+        a.position.set(ox,oy+1.21*combatScale,z);
         const rise=e.move==='skill2'||e.move==='Attack2';
         a.userData={age:0,face,rise,size:big?4.5:skill?2.88:2.05,life:big?.46:skill?.29:.19};
         if(skill){
@@ -187,29 +172,30 @@ export class World{
       }
     }
   }
-  track(players,hero,dt,ratio){
-    const camera=this.camera;
-    let left=hero.x,right=hero.x,far=hero.y,near=hero.y;
-    for(const p of players)if(p.hp>0){
-      left=Math.min(left,p.x);right=Math.max(right,p.x);far=Math.min(far,p.y);near=Math.max(near,p.y);
+  track(players,hero,dt,ratio,slot=hero.slot??0){
+    const camera=this.camera, side=forwardSide(slot);
+    // Follow the local engagement, keeping the view down the lane even when
+    // the player backs up, dashes past an enemy, or casts an ultimate.
+    let ahead=0,behind=0;
+    for(const p of players){
+      if(p.hp<=0 || p===hero || (hero.team!=null && p.team===hero.team))continue;
+      const distance=(p.x-hero.x)*side/48;
+      ahead=Math.max(ahead,distance);
+      behind=Math.max(behind,-distance);
     }
-    // Track the local skirmish instead of pulling out to fit remote stragglers.
-    const reach=clamp(ratio*237,286,452);
-    left=Math.max(left,hero.x-reach); right=Math.min(right,hero.x+reach);
-    far=Math.max(far,hero.y-208); near=Math.min(near,hero.y+208);
-    const span=(right-left)/48;
-    const mid=X((left+right)/2),z=Z((near+far)/2);
+    const back=clamp(behind,0,7);
+    const lead=clamp(1.72+.16*(ahead-3),1.4,3.2)-back*.62;
     const zoom=this.reduced?0:this.cine;
-    const d=Math.max(this.stageId==='ch2_stage01'?8.75:6.9,(span+4)/(ratio*.695)+1.45)+(near-far)/132;
-    const orbit=clamp(clamp((mid-X(hero.x))*.44,-1,1)*.35+(locations[this.stageId]?.[3]??.39)+zoom*.54+this.orbitOffset,-1.32,1.32);
-    const s=this.framed?1-Math.exp(-dt*7):1;
-    this.focus.lerp(vec.set(mid,.99+Math.min(1,hero.z/136),z),s);
-    const range=Math.max(d*(1-zoom*.29),span*.57+3.15);
-    const a=.26+Math.min(.135,(near-far)/1760)-zoom*.11;
-    this.cam.lerp(vec.set(-sin(orbit)*range,sin(a)*range,cos(orbit)*range),s);
+    const range=11.35+back*.72+Math.max(0,1.52-ratio)*3.6-zoom*1.6;
+    const pitch=.56-.045*zoom, yaw=.34;
+    const damping=this.framed && this.side===side ? 1-Math.exp(-dt*10) : 1;
+    this.side=side;
+    this.focus.lerp(vec.set(X(hero.x)+side*lead,.97+Math.min(1.5,hero.z/95),Z(hero.y)*.72),damping);
+    this.cam.lerp(vec.set(-side*cos(yaw)*cos(pitch)*range,sin(pitch)*range,
+      side*sin(yaw)*cos(pitch)*range),damping);
     camera.position.copy(this.focus).add(this.cam);
     if(!this.reduced){
-      camera.position.x+=sin(this.time*110)*this.shake;
+      camera.position.z+=sin(this.time*110)*this.shake;
       camera.position.y+=cos(this.time*97)*this.shake;
     }
     camera.lookAt(this.focus);
@@ -258,7 +244,7 @@ export class World{
     this.shake*=Math.exp(-dt*11);this.flash.intensity*=Math.exp(-dt*14);
     this.scene.fog.density=this.vista?.011:.021;
     this.sun.position.x=18+1.4*sin(this.time*.48);
-    this.track(game.players,hero,dt,w/h);
+    this.track(game.players,hero,dt,w/h,game.focusSlot??0);
     b.reset();
     const t=game.tick/60;
     districtMotion(b,game.map,this.time);
@@ -311,12 +297,12 @@ export class World{
           mesh.material=mat;
         });
       }
-      actor(b,f,t,x,y,z,this.yaws[slot]);
+      actor(b,f,t,x,y,z,this.yaws[slot],combatScale);
       for(let i=0;i<3;i++){
-        const r=(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
+        const r=combatScale*(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);
       }
-      if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635,.635,1,-PI/2);
+      if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635*combatScale,.635*combatScale,1,-PI/2);
       halo(b,f,t,game.tick,x,y,z);
       if(f.id.startsWith("ch2_"))districtCast(b,f,t,x,y,z);
       else if(campusHuman(f.id))labCast(b,f,t,x,y,z);
@@ -362,9 +348,17 @@ export class World{
     for(const f of game.players){
       vec.set(X(f.x),f.z/48,Z(f.y)).project(camera);
       const x=480*(vec.x+1),y=480*h/w*(1-vec.y);
-      if(f.hp>0)visibility(x/960,y*w/960/h,.055,.34);
+      const offscreen=Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1;
+      let barY=y;
+      if(f.hp>0 && !offscreen){
+        const stature=/dog|squirrel/.test(f.enemyArt??f.id)?1.23:2.34;
+        const head=vec.set(X(f.x),f.z/48+stature*combatScale,Z(f.y)).project(camera).y;
+        const height=Math.max(.04,y*w/960/h-(1-head)/2);
+        visibility(x/960,y*w/960/h,.4*height*h/w,height);
+        barY=(1-head)*480*h/w-10;
+      }
       if(f.hp<=0||f===hero)continue;
-      if(Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1){
+      if(offscreen){
         const dir=vec.z>1?-1:1;
         const sx=clamp(dir*vec.x,-.935,.935),sy=clamp(dir*vec.y,-.62,.54);
         ctx.save();ctx.translate(480*(1+sx),480*h/w*(1-sy));
@@ -374,8 +368,8 @@ export class World{
         ctx.moveTo(9,0);ctx.lineTo(-6,-7);ctx.lineTo(-3,0);ctx.lineTo(-6,7);
         ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();continue;
       }
-      ctx.fillStyle='#10182cbb';ctx.fillRect(x-24,y+6,48,5);
-      ctx.fillStyle=f.team===hero.team?'#4eede9':'#ff6146';ctx.fillRect(x-23,y+7,46*f.hp/f.maxHp,3);
+      ctx.fillStyle='#10182cbb';ctx.fillRect(x-21,barY,42,5);
+      ctx.fillStyle=f.team===hero.team?'#4eede9':'#ff6146';ctx.fillRect(x-20,barY+1,40*f.hp/f.maxHp,3);
     }
     ctx.textAlign='center';ctx.lineWidth=3;ctx.font='italic 900 25px sans-serif';
     for(let i=this.labels.length-1;i>=0;i--){

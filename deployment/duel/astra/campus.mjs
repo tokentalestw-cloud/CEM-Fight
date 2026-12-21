@@ -57,6 +57,23 @@ export function campus(b,scene,map,label){
       for(let j=0;j<3;j++)box(glass,x,1.5+j*2,-20.45,3.05,1.32,.15);
     }
   }
+  // Both approaches are visible from the fixed team cameras. Leave the
+  // central lane clear all the way to the ends of the fighting area.
+  if(!zone){
+    box(0x83a558,0,.018,11.4,50,.06,6.2);
+    for(let i=-7;i<=7;i++){
+      const x=i*3.25;
+      box(0xdfceb0,x,.105,8.32,3.19,.22,.32);
+      for(let j=-1;j<=1;j++){
+        part('ball',j===0?0x627f3c:0x7f9954,x+j*1.05,.54,9.25,1.84,1.12,1.81);
+      }
+      if(i%2===0){
+        part('rod',0x604836,x,1.46,10.83,.35,3.1,.35);
+        part('ball',index===3?0xcf82a1:0x477136,x,3.56,10.83,4.75,3.8,4.6);
+        part('ball',index===3?0xf7b3ca:0x769347,x+1,4.15,10.97,3.82,3.21,3.8);
+      }
+    }
+  }
   if(zone)landmarks(b,zone);
   else precinct(b,index,wall);
   if(zone===2||zone===3||zone===4||n===3){

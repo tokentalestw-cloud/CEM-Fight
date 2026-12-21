@@ -27,10 +27,10 @@ test('All four extended corners can be reached, held, exited and attacked by HY'
 });
 
 test('Camera retains local fighter on wide, standard and tablet screens with full separation',()=>{
-  for(const ratio of [844/390,16/9,4/3])for(const hero of corners)for(const orbitOffset of [-1,0,1]){
+  for(const ratio of [844/390,16/9,4/3])for(const hero of corners)for(const slot of [0,1,2,3]){
     const camera=new PerspectiveCamera(46,ratio,.1,105);
-    const world={camera,focus:new Vector3(),cam:new Vector3(),stageId:'delta',cine:0,orbitOffset,reduced:true};
-    const f={...hero,z:116,hp:1};
+    const world={camera,focus:new Vector3(),cam:new Vector3(),stageId:'delta',cine:0,reduced:true};
+    const f={...hero,slot,z:116,hp:1};
     World.prototype.track.call(world,[f,...corners.map(p=>({...p,hp:1}))],f,1/60,ratio);
     camera.updateMatrixWorld();
     for(const h of [0,2.31]){

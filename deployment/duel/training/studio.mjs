@@ -403,7 +403,7 @@ function render(now) {
     snapshotCoords(game, previous);
     game.freeHealth = !alphaMode && $("health").checked;
     game.freeEnergy = !alphaMode && $("energy").checked;
-    const command = input.read();
+    const command = camera.readInput(input,0,$("debug").checked);
     if(mastery && attackPending){
       command.pressed.add("attack");
       attackPending=false;
