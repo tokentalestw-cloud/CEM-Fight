@@ -45,6 +45,7 @@ const snapshotCoords = (game, out) => {
     const p = game.players[i];
     if (!out[i]) out[i] = {x: p.x, y: p.y, z: p.z};
     else { out[i].x = p.x; out[i].y = p.y; out[i].z = p.z; }
+    out[i].walkPhase = p.walkPhase;
   }
   return out;
 };

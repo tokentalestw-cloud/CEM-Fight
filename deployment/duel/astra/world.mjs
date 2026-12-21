@@ -287,7 +287,8 @@ export class World{
       // An open stance shows the face and lead shoulder at rest. Align
       // with the strike axis during windup, independent of camera orbit.
       const stance=!f.enemyArt&&f.state==='Idle'?.44:0;
-      const yaw=(f.face||1)*(PI/2-stance)-((/Run|Walk/.test(f.state))?clamp(f.vy/265,-1,1)*f.face:0);
+      const moving=/Run|Walk/.test(f.state) && (Math.abs(f.vx)+Math.abs(f.vy)>12);
+      const yaw=moving?Math.atan2(f.vx,f.vy):(f.face||1)*(PI/2-stance);
       const last=this.yaws[slot]??yaw;
       this.yaws[slot]=last+Math.atan2(sin(yaw-last),cos(yaw-last))*(1-Math.exp(-dt*(f.move?54:24)));
       if(f.id==='hy'&&!this.professorMap){
@@ -300,7 +301,8 @@ export class World{
           mesh.material=mat;
         });
       }
-      actor(b,f,t,x,y,z,this.yaws[slot],combatScale);
+      const gait=Number.isFinite(f.walkPhase)?mix(old?.walkPhase,f.walkPhase,alpha):undefined;
+      actor(b,f,t,x,y,z,this.yaws[slot],combatScale,gait);
       for(let i=0;i<3;i++){
         const r=combatScale*(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);

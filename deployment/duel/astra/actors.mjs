@@ -43,7 +43,7 @@ function animal(b,squirrel,step,strike){
 }
 
 // Local +Z is forward. Rotation is always relative to the parent joint.
-export function actor(b,f,t,x,y,z,yaw,scale=1){
+export function actor(b,f,t,x,y,z,yaw,scale=1,gait=f.walkPhase){
   const {state='',id,age=0,move:m}=f;
   const c=tone(id),enemy=!!f.enemyArt,animalId=/squirrel|dog/.exec(f.enemyArt??id);
   const girl=['xuan','chi','yun','wei'].includes(id);
@@ -57,7 +57,7 @@ export function actor(b,f,t,x,y,z,yaw,scale=1){
   const run=/Run|Walk|Turn/.test(state), jump=/Jump|AirAttack/.test(state);
   const guard=state.startsWith('Guard'), hit=/Hit|Launch|GuardBreak/.test(state);
   const down=state==='GetUp'?1-smooth(age/14):state==='Knockdown'||state==='Defeat'||f.hp===0?1:0;
-  const phase=(f.walkPhase??t*5)*1.72;
+  const phase=(gait??t*5)*1.72;
   const step=run?sin(phase)*(state==='Walk'?.52:.83):0;
   const prep=m?smooth(age/Math.max(m.start,1)):0;
   const contact=m?smooth((age-m.start+2)/Math.max(3,Math.min(7,m.activeEnd-m.start+2))):0;
@@ -76,7 +76,7 @@ export function actor(b,f,t,x,y,z,yaw,scale=1){
   const stride=id==='george'?0:step+.11+strike*.3;
   const hip=lift+.024-(animalId?.26:.57)*down-crouch*.45-.045*wind
     -(animalId?0:.77*(1-cos(stride)))+.09*tuck;
-  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,scale}))return;
+  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,scale,gait}))return;
   // Fit the portrait proportions inside the previous standing height.
   // Scale above the feet, rotating the whole silhouette about the pelvis.
   const height=player?1.157:1, width=player?(tank?.895:girl?.711:.784):1;

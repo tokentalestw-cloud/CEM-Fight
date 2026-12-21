@@ -1,5 +1,6 @@
 // Skinned Blender cast. No combat state or gameplay clocks live in this layer.
 import * as T from './build/three.module.min.js';
+import {Footwork} from './footwork.mjs';
 import {GLTFLoader} from './build/GLTFLoader.mjs';
 import {clone} from './build/SkeletonUtils.mjs';
 
@@ -66,6 +67,8 @@ class Rig {
       this.joints[o.name]={bone:o,post:world,pre:o.quaternion.clone().multiply(world.clone().invert())};
     });
     this.origin=this.joints.Pelvis.bone.position.clone();
+    this.feet=new Footwork();
+    this.ankle=new T.Quaternion();
     if(this.joints.Thumb2_R){
       this.digits=[['_R',-1],['_L',1]].map(([suffix,sign])=>({
         sign,thumb:['Thumb1'+suffix,'Thumb2'+suffix],
@@ -77,6 +80,17 @@ class Rig {
     const {bone,pre,post}=this.joints[name];
     delta.setFromEuler(angles.set(x,y,z,'YXZ'));
     bone.quaternion.copy(pre).multiply(delta).multiply(post);
+  }
+  plant(suffix,leg){
+    // Undo the parent chain at the ankle to keep the sole parallel to the ground.
+    const q=this.ankle.setFromEuler(angles.set(0,this.feet.yaw,0,'YXZ'));
+    this.rotate('Thigh'+suffix,leg.pitch,0,leg.roll);
+    q.multiply(delta);
+    this.rotate('Calf'+suffix,leg.knee);
+    q.multiply(delta).invert();
+    q.multiply(delta.setFromEuler(angles.set(leg.toe,leg.turn,0,'YXZ')));
+    const {bone,pre,post}=this.joints['Foot'+suffix];
+    bone.quaternion.copy(pre).multiply(q).multiply(post);
   }
   hands(t,m){
     const {guard,wind,strike,run,jump,hit,down,posing}=m;
@@ -104,7 +118,10 @@ class Rig {
     }
   }
   apply(f,t,x,y,z,yaw,m){
-    const {step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}=m;
+    const {run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}=m;
+    const grounded=!posing&&!down&&!jump&&!roll&&!tuck&&!hit&&!(f.z>0);
+    const feet=grounded?this.feet.sample(f,m):null;
+    const step=feet?.step??m.step;
     const {id}=f,sword=id==='xiang'||id==='wei',boxer=id==='fu',tank=id==='sheng';
     if(this.expression)expression(this.expression,f,t,m);
     if(this.digits)this.hands(t,m);
@@ -113,7 +130,7 @@ class Rig {
     const spread=posing?.194:.195+strike*.142;
     const bend=(posing?.035:.114)+crouch*2.5+tuck*.89+wind*.23+strike*.25;
     const stride=step+(posing?-.097:.19)+strike*.34;
-    const lean=run?.183:jump?.1:0;
+    const lean=feet?.lean??(jump?.1:0);
     this.root.visible=true;
     this.root.position.set(x,y,z);
     this.root.scale.setScalar(m.scale??1);
@@ -121,26 +138,35 @@ class Rig {
     // The pelvis translates in the exported Y-up armature.
     const pelvis=this.joints.Pelvis.bone;
     pelvis.position.copy(this.origin);
-    const sink=.453*(1-Math.cos(stride-bend))+.479*(1-Math.cos(stride+bend));
-    pelvis.position.y+=-.764*down-sink-.916*(1-Math.cos(spread))+.21*tuck;
-    this.rotate('Pelvis',roll,slash*.28);
-    this.rotate('Spine',lean+breath+.21*bend+.16*strike-.35*hurt,slash*(boxer?.6:.84),-.062*step);
+    if(feet){
+      pelvis.position.set(feet.sway,feet.height,feet.drive);
+      this.rotate('Pelvis',0,feet.yaw);
+    }else{
+      const sink=.453*(1-Math.cos(stride-bend))+.479*(1-Math.cos(stride+bend));
+      pelvis.position.y+=-.764*down-sink-.916*(1-Math.cos(spread))+.21*tuck;
+      this.rotate('Pelvis',roll,slash*.28);
+    }
+    this.rotate('Spine',lean+breath+.21*bend+.16*strike-.35*hurt,slash*(boxer?.6:.84)-.35*step,-.062*step);
     const nod=this.expression?.[2]??0, flinch=this.expression?.[3]??0;
     this.rotate('Head',-lean*.6-breath*.54-.12*bend-.18*hurt-.066*nod+.049*flinch,
-      -slash*.57+(posing?-.16:0),.046*step+.056*flinch);
+      -slash*.57+.18*step+(posing?-.16:0),.046*step+.056*flinch);
     for(const s of [-1,1]){
       const l=s>0?'_L':'_R',lead=s<0,dir=s*stride;
-      const knee=run?Math.max(0,-s*Math.cos(phase))*.94:0;
-      const rise=jump?(lead?.73:.29):0;
-      this.rotate('Thigh'+l,dir-bend-.34*knee-rise,0,s*spread);
-      this.rotate('Calf'+l,2*bend+knee+rise*1.42);
-      this.rotate('Foot'+l,-dir-bend-knee*.28+rise*.38,s*(posing?.31:.16),-s*spread);
-      this.rotate('Hem'+l,Math.max(.01,dir*.74)+(run?.32:0)+breath*2,0,s*(spread+.07));
+      if(feet){
+        this.plant(l,feet.legs[lead?0:1]);
+      }else{
+        const rise=jump?(lead?.73:.29):0;
+        this.rotate('Thigh'+l,dir-bend-rise,0,s*spread);
+        this.rotate('Calf'+l,2*bend+rise*1.42);
+        this.rotate('Foot'+l,-dir-bend+rise*.38,s*(posing?.31:.16),-s*spread);
+      }
+      const trail=feet?.coat??0;
+      this.rotate('Hem'+l,Math.max(.01,dir*.52)+trail+breath*2,-slash*.21-s*trail*.14,s*(spread+.07+.14*trail));
       const punch=boxer&&(f.state==='Attack2'?!lead:lead);
       const striking=punch||sword&&(lead||id==='wei')||!boxer&&!sword&&!lead;
       const cast=!sword&&!boxer&&!tank&&!lead;
       let upper=(posing?.176:.092)-s*step*.76+breath;
-      let elbow=posing?-.245:-.649;
+      let elbow=posing?-.245:-.649-lean*(lead?1.45:2.35);
       let out=posing?.216:.207;
       if(cast){upper+=.121;elbow-=1.31}
       if(id==='min'&&lead)elbow-=.46;
@@ -162,7 +188,7 @@ class Rig {
       this.rotate('Fore'+l,elbow,-s*(guard?.4:.07),-s*.04);
       this.rotate('Hand'+l,.05);
       // Equipment rotates at the grip, not the centre of the blade.
-      this.rotate('Gear'+l,-upper-elbow-.05+(sword?.771*(1-action)-.82*wind+.05*strike:cast?-.25:0),
+      this.rotate('Gear'+l,-upper-elbow-.05+(sword?(.771-1.12*lean)*(1-action)-.82*wind+.05*strike:cast?-.25:0),
         sword?s*(.13+.76*wind-.63*strike):0,0);
     }
   }

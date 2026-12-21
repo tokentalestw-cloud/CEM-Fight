@@ -68,6 +68,21 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
           if(width!==1254||height!==1254)throw Error('Invalid expression atlas dimensions');
           show(f);
         }else if(rig.expression)throw Error('Unexpected face binding '+id);
+        // Check the actual imported armature, with model scale, yaw and root travel.
+        for(const sign of [-1,1]){
+          const foot=rig.joints[sign>0?'Foot_L':'Foot_R'].bone;
+          let first;
+          for(let i=0;i<=12;i++){
+            const phase=i*.03+(sign>0?0:.5);
+            actor({cast},{...f,state:'RunLoop',walkPhase:phase*4},0,phase*2,0,0,Math.PI/2,.9);
+            scene.updateMatrixWorld(true);
+            const point=foot.getWorldPosition(new T.Vector3());
+            first??=point;
+            if(!(Math.abs(point.y-.135)<.0001 && first.distanceTo(point)<.0001))
+              throw Error('Support foot drift '+id+' '+i+' '+JSON.stringify(point));
+          }
+        }
+        show(f);
         const box=new T.Box3().setFromObject(rig.root,true);
         const hand=()=>rig.joints.Hand_R.bone.getWorldPosition(new T.Vector3());
         const start=hand();let travel=0;
