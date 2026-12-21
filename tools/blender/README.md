@@ -63,3 +63,11 @@ blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/ca
 第四版沿用第三版的肖像和表情。後腦和頸側增加兩層收尖髮束。連帽領口有內襯、褶線和反光滾邊。背部加上肩帶扣具、立體徽章和 CEM LAB 字樣。兩片外套下襬沿用 Hem_L 和 Hem_R，跟隨跑步與攻擊。左右手的指節沿著握柄彎曲，拇指包覆握柄。各指隨手骨一起移動，沒有獨立手指動畫。
 
 3D 戰鬥中，研究員與敵人以腳底為基準縮至原來的 90%。這是客戶端顯示設定，不改變 Blender 檔案尺寸、選角模型、攻擊判定或網路傳輸。前一版保存在本機 `backup/r03-portrait-v3`。
+
+### R03 第五版 · 握柄與手指
+
+在 `/characters/?fighter=xiang&grip=1` 直接檢視右手。右上按鈕可切換左手或回到全身，左右拖曳可旋轉特寫。特寫使用同一個 Attack1 動作，採每秒 9 個模擬幀慢放，啟用減少動態效果時停在接觸姿勢。
+
+保留第四版的 19 根身體與裝備骨骼，兩手各加 14 根指骨，共 47 根。每根長指分三節，拇指分兩節。右手指骨綁定 Gear_R，沿劍柄方向分布，腕甲沿用 Hand_R。左手指骨屬於 Hand_L。動作由 Three.js 的 Rig.hands 依預備、揮擊、防禦、移動及受擊等姿勢控制。Blender 檔提供可編輯的骨架、材質與權重，動作由遊戲驅動，沒有烘焙成 Blender 動畫片段。其他八名研究員保留原骨架。
+
+執行 `node --test tests/visibility.test.mjs` 可檢查 GLB 骨架階層及非零權重，`node tests/browser-blender.cjs` 可檢查左右手收放、劍柄接點、角色頁和訓練場。第四版保留在本機分支 `backup/r03-portrait-v4`。

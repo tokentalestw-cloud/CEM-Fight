@@ -53,6 +53,7 @@ export function loadResearcher(id){
 }
 
 const delta=new T.Quaternion(), angles=new T.Euler();
+const fingers=['Index','Middle','Ring','Little'];
 class Rig {
   constructor(source){
     this.root=clone(source);
@@ -65,16 +66,48 @@ class Rig {
       this.joints[o.name]={bone:o,post:world,pre:o.quaternion.clone().multiply(world.clone().invert())};
     });
     this.origin=this.joints.Pelvis.bone.position.clone();
+    if(this.joints.Thumb2_R){
+      this.digits=[['_R',-1],['_L',1]].map(([suffix,sign])=>({
+        sign,thumb:['Thumb1'+suffix,'Thumb2'+suffix],
+        chains:fingers.map(name=>[1,2,3].map(i=>name+i+suffix))
+      }));
+    }
   }
   rotate(name,x,y=0,z=0){
     const {bone,pre,post}=this.joints[name];
     delta.setFromEuler(angles.set(x,y,z,'YXZ'));
     bone.quaternion.copy(pre).multiply(delta).multiply(post);
   }
+  hands(t,m){
+    const {guard,wind,strike,run,jump,hit,down,posing}=m;
+    const closing=Math.min(1,wind*1.2+strike*1.45);
+    // Local Z flexion straightens the authored closed grip. Angle limits
+    // preserve contact with the hilt even when the little finger relaxes.
+    for(const {sign,thumb,chains} of this.digits){
+      const sword=sign===-1;
+      let open;
+      if(sword){
+        open=(guard?.025:posing?.27:run?.14:.21+.022*Math.sin(t*3))*(1-closing);
+      }else{
+        const rest=posing?.85:guard?.08:hit?.59:jump?.76:run?.28:.46+.047*Math.sin(t*3);
+        open=rest*(1-closing)+.89*strike+.24*wind+.16*down;
+      }
+      this.rotate(thumb[0],-.25*open,sign*.25*open,sign*.18*open);
+      this.rotate(thumb[1],-.36*open,sign*.36*open);
+      for(let i=0;i<4;i++){
+        const chain=chains[i];
+        const amount=sign*open*(sword?.28+i*.16:1-i*.097);
+        this.rotate(chain[0],(1.5-i)*open*.08,0,amount*.18);
+        this.rotate(chain[1],0,0,amount*1.04);
+        this.rotate(chain[2],0,0,amount*1.24);
+      }
+    }
+  }
   apply(f,t,x,y,z,yaw,m){
     const {step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}=m;
     const {id}=f,sword=id==='xiang'||id==='wei',boxer=id==='fu',tank=id==='sheng';
     if(this.expression)expression(this.expression,f,t,m);
+    if(this.digits)this.hands(t,m);
     const hurt=hit?Math.max(0,1-f.age/16):0,breath=.018*Math.sin(3*t+(f.slot??0));
     const action=wind+strike, idle=!(action||guard||run||jump||down||tuck||hit);
     const spread=posing?.194:.195+strike*.142;

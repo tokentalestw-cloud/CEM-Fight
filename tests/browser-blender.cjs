@@ -36,8 +36,26 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
         if(!rig.root.visible||peer.joints.Head.bone===rig.joints.Head.bone)throw Error('Shared pose');
         const meshes=[];
         rig.root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
-        if(meshes.length!==3||Object.keys(rig.joints).length!==19)throw Error('Incomplete model '+id);
+        if(meshes.length!==3||Object.keys(rig.joints).length!==(id==='xiang'?47:19))throw Error('Incomplete model '+id);
         if(id==='xiang'){
+          const joint=name=>rig.joints[name].bone;
+          for(const side of ['L','R']){
+            const palm=joint(side==='R'?'Gear_R':'Hand_L');
+            for(const finger of ['Index','Middle','Ring','Little','Thumb']){
+              if(joint(finger+'1_'+side).parent!==palm)throw Error('Loose finger '+finger);
+            }
+          }
+          const tip=()=>joint('Index3_L').getWorldPosition(new T.Vector3());
+          const local=()=>joint('Hand_L').worldToLocal(tip());
+          const grip=()=>joint('Gear_R').worldToLocal(joint('Middle1_R').getWorldPosition(new T.Vector3()));
+          const startGrip=grip(),startLeft=local(),startRight=joint('Little3_R').quaternion.clone();
+          for(let age=0;age<=17;age++){
+            show({...f,state:'Attack1',move:profiles.xiang.moves.Attack1,age});
+            if(grip().distanceTo(startGrip)>1e-5)throw Error('Sword handle slipped');
+            if(age===7 && (local().distanceTo(startLeft)<.01 || startRight.angleTo(joint('Little3_R').quaternion)<.09))throw Error('Frozen grip');
+          }
+          if(startLeft.distanceTo(local())>1e-5)throw Error('Recovery left fingers open');
+          show(f);
           if(meshes.filter(m=>m.geometry.morphAttributes.position).length!==1)throw Error('Unexpected costume morph targets');
           if(!rig.expression||rig.expression===peer.expression)throw Error('Shared face');
           show({...f,state:'Attack1',move:profiles.xiang.moves.Attack1,age:7});
@@ -93,10 +111,17 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
       if(name==='專注'&&process.env.CEM_FACE_SHOT)await page.screenshot({path:process.env.CEM_FACE_SHOT,quality:95});
     }
+    const grip=page.locator('#figure-grip');
+    for(const name of ['握劍 ›','左手 ›','看手部']){
+      await grip.tap();
+      assert.equal(await grip.innerText(),name);
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+      if(process.env.CEM_GRIP_SHOT && name!=='看手部')await page.screenshot({path:process.env.CEM_GRIP_SHOT+name[0]+'.jpg',quality:94});
+    }
     await page.tap('#action');
     assert.equal(await page.getAttribute('#action','aria-pressed'),'true');
     await page.locator('#roster button').first().tap();
-    assert.equal(await inspect.isVisible(),false);
+    assert.equal(await inspect.isVisible(),false);assert.equal(await grip.isVisible(),false);
     assert.deepEqual(errors,[]);console.log('PASS portrait pose inspection');
 
     await page.route('**/xiang-expressions.webp',route=>route.abort());

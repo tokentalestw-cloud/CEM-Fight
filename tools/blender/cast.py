@@ -191,26 +191,45 @@ def xiang_hood():
                 if a!=b:line(S,a,b,.0054,'c6e4ee')
 
 def xiang_gloves(s,x,D):
-    # The handle passes along Z. Four separately curled fingers wrap
-    # around it. The off hand opens slightly at the pinky and ring finger.
-    oval(D,(x+s*.025,.967,.012),(.048,.074,.086),'182035',14)
-    for i in range(4):
+    # Bind the sword hand around the actual grip, keeping the gauntlet
+    # cuff on Hand_R. The left palm follows the wrist independently.
+    side='R' if s<0 else 'L'
+    palm='Gear_R' if s<0 else D
+    oval(D,(x,.999,0),(.056,.054,.059),'192337',12)
+    oval(palm,(x+s*.033,.974,.012),(.036,.058,.086),'182035',14)
+    # Raised leather welts and inset hard plates follow the metacarpals.
+    for u in (-1,1):
+        line(palm,(x+s*.066,.986,.012+u*.039),(x+s*.071,.962,.012+u*.054),.005,'445977')
+    for i,finger in enumerate(('Index','Middle','Ring','Little')):
         z=.078-.039*i
-        y=.948+.006*i
-        flex=(.008*i if s>0 else 0)
+        y=.952+.004*i
         r=.020-.001*i
-        points=[(x+s*.044,y,z),(x+s*.032,y-.036,z),
-                (x-s*.015,y-.041+flex,z),(x-s*.041,y-.012+flex,z),
-                (x-s*.036,y+.012+flex,z)]
+        length=1-.032*i
+        points=[(x+s*.047,y+.012,z),(x+s*.037,y-.036*length,z),
+                (x-s*.017,y-.044*length,z),(x-s*.044,y-.016*length,z),
+                (x-s*.041,y+.019*length,z)]
+        parent=palm
         for j,(a,b) in enumerate(zip(points,points[1:])):
+            # The final fingertip curves round the shaft with the distal bone.
+            if j<3:
+                key=f'{finger}{j+1}_{side}'
+                bone(key,a,points[4] if j==2 else b,parent)
+                parent=key
             col=['293852','394457','222739','181e30'][j]
-            line(D,a,b,r*1.82,col)
-            oval(D,b,(r,r*.97,r*.93),col,8)
-        oval(D,(x+s*.06,y+.014,z),(.017,.022,r*.84),'496185' if i!=3 else '2a4e76',8)
+            line(parent,a,b,r*1.82,col)
+            oval(parent,b,(r,r*.97,r*.93),col,8)
+        base=f'{finger}1_{side}'
+        oval(palm,(x+s*.058,y+.014,z),(.016,.019,r*.89),'202d42',10)
+        box(base,(x+s*.063,y-.009,z),(.012,.037,r*1.51),'405472', (0,0,-s*.18))
+        box(base,(x+s*.07,y-.004,z),(.004,.006,r*1.17),'73b4dc' if i in (0,1) else '7392aa')
+        box(f'{finger}2_{side}',(x+s*.014,y-.056*length,z),(.033,.006,r*1.41),'253450',(0,0,.13*s))
     thumb=[(x+s*.018,1.01,.063),(x-s*.029,.995,.084),(x-s*.057,.964,.068),(x-s*.056,.943,.032)]
-    for a,b in zip(thumb,thumb[1:]):
-        line(D,a,b,.042,'20273a')
-        oval(D,b,(.024,.023,.021),'2c394d',8)
+    bone('Thumb1_'+side,thumb[0],thumb[1],palm)
+    bone('Thumb2_'+side,thumb[1],thumb[3],'Thumb1_'+side)
+    for j,(a,b) in enumerate(zip(thumb,thumb[1:])):
+        segment=('Thumb1_' if j==0 else 'Thumb2_')+side
+        line(segment,a,b,.042,'20273a')
+        oval(segment,b,(.024,.023,.021),'2c394d',8)
     box(D,(x+s*.072,.996,.016),(.012,.034,.103),'224769')
     box(D,(x+s*.079,.998,.018),(.008,.01,.083),'56c8ff')
 
