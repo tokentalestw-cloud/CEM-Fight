@@ -1,67 +1,75 @@
 import * as T from './build/three.module.min.js';
 
-// Work in the same 960-unit screen space as the HUD. Reserve the actual
-// silhouettes first, then place health bars outside them and one another.
-export function arrangeBars(rows,count,hero,screenHeight){
+// Screen-space positions use the same 960-wide grid as the upper cards.
+const colors=['#64defe','#ff926f','#deb0ff','#f7d773'];
+export function slotTint(slot){return colors[slot%4];}
+
+function available(rows,count,index,hero,x,y){
+  for(let j=0;j<count;j++){
+    const o=rows[j];
+    if(j!==index&&Math.abs(x-o.x)<o.width+27 && y+15>o.top && y-7<o.bottom)return false;
+    if(j<index&&o!==hero&&!o.hidden&&Math.abs(x-o.barX)<60&&Math.abs(y-o.barY)<20)return false;
+  }
+  return true;
+}
+
+export function arrangeBars(rows,count,hero,screenHeight,floor=94){
   let blocked=false;
   if(hero)for(let i=0;i<count;i++){
     const r=rows[i];
     if(r!==hero && r.depth<hero.depth && Math.abs(r.x-hero.x)<hero.width+r.width &&
        r.bottom>hero.top && r.top<hero.bottom){blocked=true;break;}
   }
-  const minY=Math.min(88,screenHeight*.22);
   for(let i=0;i<count;i++){
     const r=rows[i];
-    r.barX=r.x;
-    r.barY=Math.max(minY,r.top-11);
     if(r===hero)continue;
-
-    // Prefer a short vertical lift. In a stack, shift to the less crowded
-    // side of the column, keeping a leader line to the correct fighter.
+    const preferred=r.f?.slot===r.lastSlot?r.column:0;
+    r.hidden=true;
     let best=Infinity;
-    for(let step=0;step<=6;step++){
-      for(let side=-2;side<=2;side++){
-        const x=r.x+side*Math.max(46,r.width+26);
-        const y=Math.max(minY,r.top-11-step*10);
-        const deltaX=x-r.x;
-        const sideBias=side && hero && Math.sign(deltaX)===Math.sign(hero.x-r.x)?3:0;
-        const cost=Math.abs(side)*29+step*11+sideBias;
-        if(blocked && hero && Math.abs(x-hero.x)<33 && Math.abs(y-hero.top)<15)continue;
-        if(cost>=best||x<25||x>935)continue;
-        let occupied=false;
-        for(let j=0;j<count;j++){
-          const o=rows[j];
-          if(o!==r && Math.abs(x-o.x)<o.width+22 && y+7>o.top && y<o.bottom){
-            occupied=true;break;
-          }
-          if(j<i && o!==hero && Math.abs(x-o.barX)<46 &&
-             (Math.abs(y-o.barY)<9 || (side===0 && y<o.barY && r.top>o.barY))){
-            occupied=true;break;
-          }
-        }
-        if(!occupied){best=cost;r.barX=x;r.barY=y;}
+    // Spread tight stacks left and right before moving a label up a row.
+    for(let row=0;row<=4;row++){
+      const y=Math.max(floor,r.top-21-row*21);
+      if(y>screenHeight-16)continue;
+      for(let col=-3;col<=3;col++){
+        const x=r.x+col*61;
+        if(x<30||x>930||(!col && y>r.top-15))continue;
+        if(blocked&&hero&&Math.abs(x-hero.x)<39&&Math.abs(y-hero.top)<23)continue;
+        const cost=Math.abs(col)*18+row*24+(col===preferred?0:6);
+        if(cost>=best||!available(rows,count,i,hero,x,y))continue;
+        best=cost;r.barX=x;r.barY=y;r.column=col;r.hidden=false;
       }
-      if(best===0)break;
+      if(best<=(row+1)*24)break;
     }
-    r.link=Math.abs(r.x-r.barX)>1;
+    // Never fall back to an already occupied rectangle in a very dense wave.
+    r.lastSlot=r.f?.slot;
+    r.link=!r.hidden&&(r.column!==0||r.top-r.barY>27);
   }
   return blocked;
 }
 
-export function drawBars(ctx,rows,count,hero,team,blocked){
-  for(let i=0;i<count;i++){
+export function drawBars(ctx,rows,count,hero,team,blocked,numbered=false){
+  // Draw leaders first, so a crossing can never paint over a health gauge.
+  for(let pass=0;pass<2;pass++)for(let i=0;i<count;i++){
     const r=rows[i];
-    if(r===hero)continue;
+    if(r===hero||r.hidden)continue;
     const {barX:x,barY:y,f}=r;
-    const color=f.team===team?'#4eede9':'#ff7965';
-    if(r.link){
+    const color=numbered?slotTint(f.slot):f.team===team?'#4eede9':'#ff8669';
+    if(!pass){
+      if(!r.link)continue;
       const dir=Math.sign(x-r.x);
-      ctx.strokeStyle='#0c1a2cbe';ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(x-dir*18,y+3);ctx.lineTo(r.x+dir*r.width,r.top+2);
-      ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=.85;ctx.stroke();
+      ctx.strokeStyle='#091727bb';ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.moveTo(x-dir*19,y+2);ctx.lineTo(r.x+dir*r.width*.68,r.top-2);
+      ctx.stroke();ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+      continue;
     }
-    ctx.fillStyle='#10182cde';ctx.fillRect(x-21,y,42,5);
-    ctx.fillStyle=color;ctx.fillRect(x-20,y+1,40*f.hp/f.maxHp,3);
+    const start=numbered?x-14:x-22, hp=Math.max(0,Math.min(1,f.hp/f.maxHp));
+    ctx.fillStyle='#091728ee';ctx.fillRect(start,y-2,44,8);
+    ctx.fillStyle=color;ctx.fillRect(start+2,y,40*hp,4);
+    if(numbered){
+      ctx.fillRect(x-27,y-6,15,16);
+      ctx.fillStyle='#06122a';ctx.font='900 12px system-ui';ctx.textAlign='center';
+      ctx.fillText(f.slot+1,x-19.5,y+6);
+    }
   }
   if(blocked){
     const x=hero.x,y=hero.top-5;

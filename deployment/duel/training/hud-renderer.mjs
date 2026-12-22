@@ -55,6 +55,30 @@ function emblem(ctx,path,x,y,size,color){
  let p=paths.get(path);if(!p){p=new Path2D(path);paths.set(path,p);}
  ctx.save();ctx.translate(x,y);ctx.scale(size/64,size/64);ctx.strokeStyle=color;ctx.lineWidth=3;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(p);ctx.restore();
 }
+// Each card and its in-world gauge share a fixed slot number even after a KO.
+export function drawSquadCard(ctx,f,portrait,x,label,local,tint,dt,cache,tick){
+  const hp=clamp(f.hp/Math.max(1,f.maxHp)),energy=clamp(f.energy/Math.max(1,f.maxEnergy));
+  const trail=healthTrail(cache,'squad:'+f.slot+':'+f.id,hp,dt);
+  ctx.save();
+  if(!hp)ctx.globalAlpha=.55;
+  panel(ctx,x,7,194,49,local?'#e6fbff':tint,'#09192bee');
+  const crop=portraitCrop(f.id);
+  if(portrait?.complete&&portrait.naturalWidth&&crop){
+    ctx.save();ctx.beginPath();ctx.arc(x+26,31,21,0,Math.PI*2);ctx.clip();
+    if(!drawPortrait(ctx,f.id,x+5,10,42))ctx.drawImage(edgeCleanPortrait(portrait),crop[0],crop[1],crop[2],crop[2],x+5,10,42,42);
+    ctx.restore();
+  }
+  ctx.fillStyle=tint;ctx.fillRect(x+36,10,16,16);
+  txt(ctx,f.slot+1,x+44,23,'#071527',13,'center');
+  txt(ctx,label+(local?' · 你':''),x+57,23,'#effaff',13,'left',82);
+  txt(ctx,hp?Math.ceil(f.hp):'KO',x+184,23,hp<=.25?'#ff9385':'#fff',13,'right',42);
+  bar(ctx,x+53,28,132,12,hp,trail,hp<=.25?['#ffcbb2','#da473f']:[tint,'#44858a']);
+  bar(ctx,x+53,43,93,5,energy,0,['#c9f0ff','#479ee8']);
+  const tags=hudStatuses(f,tick);
+  txt(ctx,tags[0]?.[0]??('氣 '+Math.floor(f.energy)),x+184,50,
+    tags[0]?.[1]??'#ecdb91',10,'right',36);
+  ctx.restore();
+}
 export function drawPlayerHUD(ctx,f,profile,portrait,x,wide,delta,label,compact,local,mirror,tick,unit,cache,key){
  const theme=controlTheme(profile), hp=clamp(f.hp/Math.max(1,f.maxHp)), energy=clamp(f.energy/Math.max(1,f.maxEnergy)), w=wide+49;
  const low=hp<=.25,edge=low?"#fb8b82":theme.metal;

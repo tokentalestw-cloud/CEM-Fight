@@ -1,3 +1,4 @@
+import {slotTint} from '../astra/visibility.mjs';
 import {forwardInput} from '../astra/forward.mjs';
 import {World} from "../astra/world.mjs";
 import {depthPreview,preloadCanopy,canopyPass,castPose} from "./depth.mjs";
@@ -5,7 +6,7 @@ import {preloadHarmonyMotion} from "./visual-motion41.mjs";
 import {StageRim} from "./stage-rim.mjs";
 import {setSceneMaterial,sceneArt,projectileBehindActor,sceneDepthOpacity} from "./scene-art.mjs";
 import {drawFabFloor,drawFabMeetingWorld,drawFabHud} from "./fab-boss-art.mjs";
-import {drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
+import {drawSquadCard,drawPlayerHUD,drawEnemyHUD,drawBossHUD} from "./hud-renderer.mjs";
 import {stageHarmony,drawHarmonyBackdrop,legacyBackdropGrade,drawHarmonyCanopy} from "./visual-harmony.mjs";
 import {usesFinalArt,finalCast,finalMark} from "./r07-r09-production-art.mjs";
 import {preloadR06Art,r06CastCue} from "./r06-production-art.mjs";
@@ -1042,6 +1043,11 @@ export class CameraController {
         const label = (index === 1 && game.mode === "training" && game.opponent === "dummy"
           ? "靜止木樁"
           : (f.displayName ?? profiles[f.id].name)) + side;
+        if(compact&&forward){
+          const portrait=this.portraits[f.id]??=sprite(f.id+'_portrait.png');
+          drawSquadCard(ctx,f,portrait,x,label,index===(game.focusSlot??0),slotTint(f.slot),delta,this.damageBars,game.tick);
+          continue;
+        }
         this._drawFighterCard(ctx, f, x, wide, delta, label, compact, index === (game.focusSlot ?? 0));
       }
     }

@@ -381,10 +381,11 @@ export class World{
         ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();continue;
       }
     }
-    const blocked=arrangeBars(this.projected,count,local,960*h/w);
+    const squad=game.players.length>2&&game.mode!=='solo';
+    const blocked=arrangeBars(this.projected,count,local,960*h/w,squad?71:game.mode==='solo'?115:98);
     this.cue?.update(b.cast.slots.get(hero.slot)?.rig?.root,blocked);
     renderer.render(this.scene,camera);
-    drawBars(ctx,this.projected,count,local,hero.team,blocked);
+    drawBars(ctx,this.projected,count,local,hero.team,blocked,squad);
     ctx.textAlign='center';ctx.lineWidth=3;ctx.font='italic 900 25px sans-serif';
     for(let i=this.labels.length-1;i>=0;i--){
       const n=this.labels[i];n.life-=dt;
