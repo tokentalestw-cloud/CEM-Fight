@@ -1,5 +1,6 @@
 // Skinned Blender cast. No combat state or gameplay clocks live in this layer.
 import * as T from './build/three.module.min.js';
+import {combatIndices} from './lod.mjs';
 import {Footwork} from './footwork.mjs';
 import {GLTFLoader} from './build/GLTFLoader.mjs';
 import {clone} from './build/SkeletonUtils.mjs';
@@ -18,14 +19,19 @@ async function expressionAtlas(){
   }
 }
 const sources=new Map(), loader=new GLTFLoader();
-export function loadResearcher(id){
-  if(!sources.has(id)){
+export function loadResearcher(id,detail=false){
+  const key=detail?id+'-portrait':id;
+  if(!sources.has(key)){
     const request=Promise.all([
       loader.loadAsync('/duel/art/researchers/'+id+'.glb'),
-      id==='xiang'?expressionAtlas():null
-    ]).then(([{scene},atlas])=>{
+      id==='xiang'?expressionAtlas():null,
+      detail?null:fetch('/duel/art/researchers/'+id+'.lod.bin')
+        .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+    ]).then(([{scene},atlas,lod])=>{
+      const meshes=[];
       scene.traverse(o=>{
         if(!o.isSkinnedMesh)return;
+        meshes.push(o.geometry);
         const m=o.material;
         const face=m.name.endsWith('portrait');
         const skinLight=id==='xiang'?0xb6aeac:0xc1b3ac;
@@ -46,11 +52,12 @@ export function loadResearcher(id){
         o.frustumCulled=false;
         o.castShadow=true;
       });
+      if(lod)combatIndices(lod,meshes);
       return scene;
     });
-    sources.set(id,request);
+    sources.set(key,request);
   }
-  return sources.get(id);
+  return sources.get(key);
 }
 
 const delta=new T.Quaternion(), angles=new T.Euler();
@@ -194,7 +201,8 @@ class Rig {
   }
 }
 export class BlenderCast {
-  constructor(scene){
+  constructor(scene,detail=false){
+    this.detail=detail;
     this.scene=scene;
     this.slots=new Map();
     this.classic=new URLSearchParams(globalThis.location?.search).get('models')==='classic';
@@ -212,7 +220,7 @@ export class BlenderCast {
       }
       entry={id:f.id};
       this.slots.set(f.slot,entry);
-      loadResearcher(f.id).then(source=>{
+      loadResearcher(f.id,this.detail).then(source=>{
         if(this.slots.get(f.slot)!==entry)return;
         const rig=entry.rig=new Rig(source);
         rig.root.visible=false;
