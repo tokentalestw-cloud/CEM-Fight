@@ -1,3 +1,4 @@
+import {taichungCity} from './taichung-city.mjs';
 import {miaoliTown} from './miaoli-town.mjs';
 import {landscaping,setback} from './grounds.mjs';
 import {precinct} from './precincts.mjs';
@@ -8,7 +9,7 @@ const districts=['lawn','cafeteria','library','plum','materials','delta'];
 const names=['風之草坪','校園餐廳','圖書館','梅園','材料系館','台達館'];
 const walls=[0xb45840,0xb4724b,0x966045,0xa74741,0x536579,0x356682];
 const stone=0xffe4ba, roof=0x31445c, glass=0x245374;
-const colors=[0xd88a27,0xc64920,0xf2bd44,0x68904b,0x53783e];
+
 export function campus(b,scene,map,label){
   let seed=9747;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -31,6 +32,7 @@ export function campus(b,scene,map,label){
   scene.background.set(lab?0x345278:zone===4?0x88b9ad:index===3?0xffd1a9:0x95d9fa);
   scene.fog.color.set(lab?0x596a8d:0xffeed2);
   landscaping(b,map);
+  if(map.startsWith("ch4_")){label.visible=false;taichungCity(b,scene,map,label);return;}
   if(map.startsWith("ch3_")){label.visible=false;miaoliTown(b,scene,map);return;}
   if(zone===1){
     gateDetail(b);
@@ -41,12 +43,6 @@ export function campus(b,scene,map,label){
   box(0x817974,0,-.098,0,48,.16,24.1);
   for(const side of [-1,1]){
     box(0xb3a391,side*8,-.015,-11,4,.05,10);
-  }
-  if(!zone&&index!==3)for(const r of [2.25,2.38])part('ring',0xffeba6,0,.008,0,r,r,.12,-Math.PI/2);
-  if(!zone&&index!==3)for(let i=0;i<3;i++){
-    b.push(0,0,0,0,i*2*Math.PI/3);
-    box(0xa59680,0,.006,-.78,2.78,.01,.17);
-    b.pop();
   }
   // Extend the campus avenue past the old apron. Keep all vertical
   // landscaping behind the play lanes and away from the tracking camera.
@@ -116,7 +112,4 @@ export function campus(b,scene,map,label){
       }
     }
   }
-  if(n===3||zone)return;
-  for(let i=0;i<180;i++)part('gem',colors[i%5],rand()*26-13,.013,rand()*10-5,.15,.018,.082,0,rand()*6);
-
 }

@@ -29,7 +29,7 @@ export class Grove{
     const gate=map==='ch2_stage01',pink=map==='plum',green=map.startsWith('ch3_')||gate||map==='ch2_stage04'||map==='lawn';
     const autumn=[0xe27827,0xc34617,0xffbd45,0xd4781e],spring=[0x698435,0x8ba342,0x406434,0x567936];
     m.count=0;
-    if(map==='ch3_stage01')return;
+    if(map==='ch3_stage01'||map.startsWith('ch4_'))return;
     if(map?.startsWith('ch2')&&!gate&&map!=='ch2_stage04')return;
     const campus=!map?.startsWith('ch2');
     const n=gate?50:campus?32:19;

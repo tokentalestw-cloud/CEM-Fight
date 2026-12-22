@@ -400,7 +400,7 @@ body[class] #touch .actions button.ultimate-attack.ultimate-ready::after{margin-
 
 /* ---- Chapter 1 & Chapter 2 Campaign Selector UI ---- */
 #campaign-panel{margin-top:.85rem;display:grid;gap:.75rem}
-.chapter-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.chapter-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
 .chapter-tab{padding:.55rem .75rem;border-radius:10px;border:1px solid #3c5c7a;background:#0c1c30;color:#b8d4ea;font-weight:700;cursor:pointer;transition:all .15s ease}
 .chapter-tab.active{background:linear-gradient(135deg,#1d4e78,#143150);border-color:#7ce0ff;color:#fff;box-shadow:0 0 14px rgba(84,205,255,.28)}
 .ch2-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.55rem;padding:.45rem .65rem;border-radius:10px;background:linear-gradient(120deg,rgba(26,44,72,.85),rgba(48,24,70,.75));border:1px solid rgba(132,206,255,.35)}
@@ -453,7 +453,7 @@ body.fight #room.visual-harmony .actions .ultimate-attack.ultimate-ready::after{
 
 /* Shared horizontal chapter carousel and battle settlement */
 #lobby:has(#campaign-panel:not([hidden])){max-width:58rem;min-width:0;margin:1rem auto}
-#campaign-panel,#ch1-pane,#ch2-pane,#ch3-pane{min-width:0}
+#campaign-panel,#ch1-pane,#ch2-pane,#ch3-pane,#ch4-pane{min-width:0}
 .stage-browser{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:6px;align-items:center}
 .stage-browser>button{padding:0;min-height:64px;font-size:1.5rem;touch-action:manipulation}
 .stage-browser .ch2-stage-grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:6px 4px 12px;touch-action:pan-x;overscroll-behavior-x:contain}
@@ -744,7 +744,7 @@ body.solo-campaign #campaign-panel{
 #campaign-back{min-height:27px;padding:3px 8px;font-size:12px;touch-action:manipulation;white-space:nowrap}
 #campaign-selected-name{color:#ffe3aa;font-size:clamp(11px,3.3dvh,15px);font-weight:800;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #campaign-selected small{color:#b6c8da;font-size:10px;white-space:nowrap}
-body.solo-campaign #ch1-pane,body.solo-campaign #ch3-pane,body.solo-campaign #ch2-pane{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;overflow:hidden}
+body.solo-campaign #ch1-pane,body.solo-campaign #ch3-pane,body.solo-campaign #ch4-pane,body.solo-campaign #ch2-pane{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;overflow:hidden}
 body.solo-campaign .stage-browser{min-height:0;overflow:hidden;height:100%;grid-template-rows:minmax(0,1fr)}
 body.solo-campaign .stage-browser .ch2-stage-grid{
  min-height:0;height:100%;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding:3px 3px 5px;box-sizing:border-box;
@@ -809,7 +809,9 @@ body.solo-campaign #campaign-fighters .researcher-face{width:calc(100% + 6px);as
 @media(max-height:360px){.profile .researcher-face{width:23svh}}
 /* Keep the touch targets active while clearing the silhouette beneath each control. */
 body[class] #touch[data-control-theme] .actions button.over-actor:not(.held):not(:focus-visible){opacity:.34}
-#ml-hint{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#ch3-pane .ch2-head>div{min-width:0}
+#tc-hint,#ml-hint{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#ch4-pane .ch2-head>div,#ch3-pane .ch2-head>div{min-width:0}
 #tab-ch3.active{background:linear-gradient(120deg,#154a46,#233b39);border-color:#96dfc8;color:#fff5cc}
-#ch3-pane .ch2-card:disabled{opacity:.74;filter:grayscale(.28)}
+#ch4-pane .ch2-card:disabled,#ch3-pane .ch2-card:disabled{opacity:.74;filter:grayscale(.28)}
+#tab-ch4.active{background:linear-gradient(135deg,#8c3d30,#552330);color:#fff1c8;border-color:#ffb765}
+@media(max-width:640px){body.solo-campaign .chapter-tab{font-size:11px;line-height:1.2;padding:1px;white-space:normal}}

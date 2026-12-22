@@ -1,3 +1,5 @@
+import {cityShot,cityStrike} from "./taichung-creatures.mjs";
+import {cityMotion} from "./taichung-city.mjs";
 import {countyMotion} from "./miaoli-town.mjs";
 import {localShot,localStrike} from "./miaoli-creatures.mjs";
 import {Specials} from './specials.mjs';
@@ -9,7 +11,8 @@ import {attachmentScale,combatScale,forwardSide,shoulderView} from './forward.mj
 import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
 import {labCast,labProjectile} from './lab-effects.mjs';
-import {hills,pavingPalette} from './surfaces.mjs';
+import {arenaFloor} from './arena-floor.mjs';
+import {hills} from './surfaces.mjs';
 import {districtMotion} from "./districts.mjs";
 import {locations} from './locations.mjs';
 import {Grove} from './canopy.mjs';
@@ -72,7 +75,7 @@ export class World{
     scene.add(this.label);
     this.grove=new Grove(scene);
     this.paving=ground(scene);this.shade=canopyShade(scene);
-    this.hills=hills(scene);this.surface=pavingPalette(this.paving);
+    this.hills=hills(scene);this.surface=arenaFloor(this.paving);
     this.stage=new Batch(scene);
     this.live=new Batch(scene,true);
     this.specials=new Specials(scene);
@@ -271,10 +274,12 @@ export class World{
       const gate=game.map==='ch2_stage01';
       if(gate)this.gate??=gateModel(this.scene);
       if(this.gate)this.gate.visible=gate;
-      this.paving.visible=!gate;
-      this.shade.visible=!game.map?.startsWith('ch2')||game.map==='ch2_stage04';
-      this.hills.visible=!gate;this.surface(game.map);
-      this.paving.material.color.set(locations[game.map]?.[4]??0xffffff);
+      // The gate sits on a circular island. Only cover its inner forecourt.
+      this.paving.scale.set(gate?.69:1,gate?.5:1,1);
+      this.paving.position.set(0,gate?.003:0,gate?.48:0);
+      this.shade.visible=['lawn','plum','library','ch2_stage04','ch3_stage06','ch4_stage04'].includes(game.map);
+      this.hills.visible=!gate&&game.map!=='ch4_stage03';this.surface(game.map);
+      this.paving.material.color.set(0xffffff);
       this.grove.plant(this.stage,game.map,this.lean);
       this.stage.finish();
       this.stageId=game.map;this.ready=true;
@@ -293,6 +298,7 @@ export class World{
     districtMotion(b,game.map,this.time);
     b.pop();
     countyMotion(b,game.map,this.time);
+    cityMotion(b,game.map,this.time);
     if(game.map==='ch2_stage01'){
       traffic(b,this.time);
     }
@@ -305,10 +311,11 @@ export class World{
     const art=this.specials;
     art.begin(camera,this.side,budget<.9||this.quality<=1||game.players.length>3,this.reduced,this.sun);
     art.solids=b;
-    const motes=/^ch2_stage0[1256]$/.test(game.map)?0:this.lean?24:59;
+    const drifting={lawn:0xd5ac39,plum:0xffbad5,ch2_stage04:0x9fce64,ch3_stage02:0xffca36,ch3_stage06:0xffffff,ch4_stage04:0xffc49c,ch4_stage06:0xffcc61}[game.map];
+    const motes=drifting?(this.lean?18:36):0;
     for(let i=0;i<motes;i++){
       const x=((i*7.74+t*.86)%26)-13;
-      b.part('gem',game.map==='ch3_stage06'?0xfff9ee:game.map==='ch3_stage02'?0xffd66d:game.map==='plum'?0xffb7cd:game.map==='ch2_stage04'?0x91c569:i%2?0xe16b12:0xffbd3f,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
+      b.part('gem',drifting,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
     }
     factoryWarnings(b,game);
     for(const a of game.telegraphs??[]){
@@ -376,6 +383,7 @@ export class World{
       if(!art.ready(f.id)&&!f.enemyArt)art.load(f.id);
       art.cast(f,frame,x,y,z);
       halo(b,f,t,game.tick,x,y,z,art.ready(f.id),art.status(f,game.tick,x,y,z));
+      if(f.id.startsWith("tc_"))cityStrike(b,f,t,x,y,z);
       if(f.id.startsWith("ml_"))localStrike(b,f,t,x,y,z);
       if(f.id.startsWith("ch2_"))districtCast(b,f,t,x,y,z);
       else if(campusHuman(f.id))labCast(b,f,t,x,y,z);
@@ -383,7 +391,7 @@ export class World{
     for(const p of game.projectiles??[]){
       const x=X(p.x),y=(p.z??48)/48,z=Z(p.y);
       if(art.shot(p,x,y,z)||p.delay>0)continue;
-      if(localShot(b,p,t,x,y,z)||labProjectile(b,p,t,x,y,z)||districtShot(b,p,t,x,y,z))continue;
+      if(cityShot(b,p,t,x,y,z)||localShot(b,p,t,x,y,z)||labProjectile(b,p,t,x,y,z)||districtShot(b,p,t,x,y,z))continue;
       if(p.kind?.startsWith('skyblade')||p.kind==='floating_blade'){
         b.push(x,y,z,0,0,Math.atan2(p.vz||0,p.vx),p.kind==='skyblade_final'?1.62:1);
         b.part('spark',0x158eff,0,0,0,2,.28,.14);

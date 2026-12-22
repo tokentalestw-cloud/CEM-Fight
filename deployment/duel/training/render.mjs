@@ -210,6 +210,7 @@ export class CameraController {
   }
 
   background(stage) {
+    if(/^ch4_stage0[1-6]$/.test(stage))return this.maps[stage]??=sprite('arenas/'+stage+'.webp');
     if(/^ch3_stage0[1-6]$/.test(stage))return this.maps[stage]??=sprite('miaoli/'+stage+'.webp');
     if (isChapter2Stage(stage)) {
       this.ch2Assets ??= new Chapter2AssetManager();

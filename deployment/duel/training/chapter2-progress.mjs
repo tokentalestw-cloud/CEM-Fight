@@ -1,6 +1,7 @@
 // CEM Fight — Campaign Save & Unlock Progress Manager (Backward-Compatible)
-// Keep existing chapter saves while unlocking Miaoli in sequence.
+// Keep existing chapter saves while unlocking Miaoli and Taichung in sequence.
 
+import {TAICHUNG} from './taichung.mjs';
 import {MIAOLI} from './miaoli.mjs';
 import {CH2_STAGES} from "./chapter2-data.mjs";
 
@@ -14,7 +15,7 @@ function defaultState() {
     ch2UnlockedStage: 0, // 0..5 index in CH2_STAGES
     ch2ClearedStages: [], // stage IDs e.g. ["ch2_stage01"]
     ch2Completed: false,
-    ch3Unlocked:false, ch3ClearedStages:[]
+    ch3Unlocked:false, ch3ClearedStages:[],ch4ClearedStages:[]
   };
 }
 
@@ -40,6 +41,7 @@ export function loadCampaignProgress(storage = typeof localStorage !== "undefine
         ? [...new Set(parsed.ch2ClearedStages.filter(id => typeof id === "string"))]
         : [],
       ch2Completed: Boolean(parsed.ch2Completed),
+      ch4ClearedStages: TAICHUNG.filter(s=>Array.isArray(parsed.ch4ClearedStages)&&parsed.ch4ClearedStages.includes(s.id)).map(s=>s.id),
       ch3Unlocked: Boolean(parsed.ch3Unlocked||parsed.ch2Completed),
       ch3ClearedStages: MIAOLI.filter(s=>Array.isArray(parsed.ch3ClearedStages)&&parsed.ch3ClearedStages.includes(s.id)).map(s=>s.id)
     };
@@ -111,6 +113,19 @@ export function clearMiaoli(id,storage){
   const p=loadCampaignProgress(storage);
   if(isMiaoliUnlocked(MIAOLI.findIndex(s=>s.id===id),p)&&!p.ch3ClearedStages.includes(id)){
     p.ch3ClearedStages.push(id);
+    saveCampaignProgress(p,storage);
+  }
+  return p;
+}
+
+export function isTaichungUnlocked(i,p){
+  return !!TAICHUNG[i] && p.ch3Unlocked && MIAOLI.every(s=>p.ch3ClearedStages.includes(s.id))
+    && TAICHUNG.slice(0,i).every(s=>p.ch4ClearedStages.includes(s.id));
+}
+export function clearTaichung(id,storage){
+  const p=loadCampaignProgress(storage);
+  if(isTaichungUnlocked(TAICHUNG.findIndex(s=>s.id===id),p)&&!p.ch4ClearedStages.includes(id)){
+    p.ch4ClearedStages.push(id);
     saveCampaignProgress(p,storage);
   }
   return p;

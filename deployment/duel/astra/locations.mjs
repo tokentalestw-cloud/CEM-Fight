@@ -17,3 +17,5 @@ import {MIAOLI} from '../training/miaoli.mjs';
 for(const [i,s] of MIAOLI.entries()){
   locations[s.id]=[s.nameZh,[-10,11,11],[4,2,-5],.03,[0xbfa483,0xf6c397,0xe4d5ad,0xf7c995,0xabb9b5,0xe0ccb5][i]];
 }
+import {TAICHUNG} from '../training/taichung.mjs';
+for(const s of TAICHUNG)locations[s.id]=[s.nameZh,[-10,12,13],[4,2,-5],.03,0xffffff];

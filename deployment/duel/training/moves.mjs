@@ -342,10 +342,11 @@ export const soloWaveRoster = [
 // All marked encounterOnly: true so the playable 9-researcher roster & modular skins stay untouched.
 // ============================================================================
 import {locals,localMoves} from './miaoli.mjs';
-for(const [id,moves] of Object.entries(localMoves(strike))){
-  const f=locals[id];
-  profiles[id]={...profiles.fu,name:f.name,role:'苗栗山線',color:f.color,hp:f.maxHp,speed:f.speed,
-    runSpeed:Math.round(f.speed*1.34),mass:f.scale**2,encounterOnly:true,isBoss:id==='ml_cat',style:f.aiType,moves};
+import {countyFoes,taichungMoves} from './taichung.mjs';
+for(const [id,moves] of Object.entries({...localMoves(strike),...taichungMoves(strike)})){
+  const f=locals[id]??countyFoes[id];
+  profiles[id]={...profiles.fu,name:f.name,role:locals[id]?'苗栗山線':'臺中鼓陣',color:f.color,hp:f.maxHp,speed:f.speed,
+    runSpeed:Math.round(f.speed*1.34),mass:f.scale**2,encounterOnly:true,isBoss:id==='ml_cat'||id==='tc_marshal',style:f.aiType,moves};
 }
 const CH2_UNIQUE_MOVES = {
   // 2-1 竹塹古城

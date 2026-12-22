@@ -12,10 +12,10 @@ import {yard} from '../deployment/duel/astra/grounds.mjs';
 import {Batch} from '../deployment/duel/astra/batch.mjs';
 import {Scene,Color,Matrix4,Vector3,PerspectiveCamera,Uint16BufferAttribute} from '../deployment/duel/astra/build/three.module.min.js';
 
-test('all 18 courtyards more than double movement area and keep low obstacles outside foot clearance',()=>{
+test('all 24 courtyards more than double movement area and keep low obstacles outside foot clearance',()=>{
   assert.ok((bounds.maxX-bounds.minX)*(bounds.maxY-bounds.minY)>2*1248*312);
   const stage=new Batch(new Scene()),scene={background:new Color(),fog:{color:new Color()}};
-  const sign={position:{set(){}},material:{map:{image:{getContext:()=>({fillText(){},fillRect(){}})}}}};
+  const sign={position:{set(){}},material:{map:{image:{getContext:()=>({fillText(){},fillRect(){},strokeRect(){}})}}}};
   for(const id in locations){
     campus(stage,scene,id,sign);
     for(const [key,m] of Object.entries(stage.items)){

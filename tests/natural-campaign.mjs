@@ -23,9 +23,9 @@ function command(game) {
   return {x:!hero.move&&hero.face*dx<0?Math.sign(dx):x,y,held,pressed};
 }
 
-const chapter=process.argv.includes("--miaoli")?3:process.argv.includes("--chapter2")?2:1;
+const chapter=process.argv.includes("--taichung")?4:process.argv.includes("--miaoli")?3:process.argv.includes("--chapter2")?2:1;
 let winner;
-for(const hero of chapter===3?["xiang","fu","xuan"]:chapter===2?["xuan"]:["xiang","fu","sheng","wei"]){
+for(const hero of chapter>=3?["xiang","fu","xuan"]:chapter===2?["xuan"]:["xiang","fu","sheng","wei"]){
  const game=new GameLoop(hero,{mode:"solo",chapter});
  const stages=[], waves=[], phases=[];
  let wave="";
@@ -45,6 +45,12 @@ for(const hero of chapter===3?["xiang","fu","xuan"]:chapter===2?["xuan"]:["xiang
  console.log(JSON.stringify(result));
  if(game.result===0&&stages.length===6){winner=result;break;}
 }
-assert.ok(winner,"natural run must clear all six chapters without state injection");
+assert.ok(winner,"natural run must clear all six stages without state injection");
 
 if(chapter===2)assert.deepEqual(winner.phases.map(p=>p.phase),[2,3]);
+
+if(chapter===4){
+  assert.equal(winner.waves.length,11);
+  assert.deepEqual(winner.phases.map(p=>p.phase),[2]);
+  assert.deepEqual(winner.waves.at(-1).enemies,['tc_marshal']);
+}

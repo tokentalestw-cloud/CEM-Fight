@@ -1,10 +1,9 @@
 import {poseAge} from './astra/impact.mjs';
 import {showModel} from "./astra/showcase.mjs";
-import {largeHeads,depthPreview} from "./training/depth.mjs";
+import {largeHeads} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
 import {createBattleStats,recordBattleEvents} from "./training/battle-results.mjs";
 import {renderBattleResult} from "./training/battle-results-view.mjs";
-import {harmonyStages,harmony41Stages} from "./training/visual-harmony.mjs";
 import {predictedOffset,smoothPosition} from "./training/network-motion.mjs";
 import {wardrobePreferenceKey} from "./rig-review/skins.mjs";
 import {configureTouchLayout} from "./training/control-layout.mjs";
@@ -20,9 +19,10 @@ import {profiles as kitProfiles, soloWaveRoster} from "./training/moves.mjs";
 import {visuals} from "./training/animation-data.mjs";
 import {InputManager} from "./training/input.mjs";
 import {AudioManager, CameraController, EffectManager} from "./training/render.mjs";
-import {CH2_STAGES, CH2_ASSET_MANIFEST, CHAPTER2_META} from "./training/chapter2-data.mjs";
+import {CH2_STAGES, CHAPTER2_META} from "./training/chapter2-data.mjs";
+import {TAICHUNG} from './training/taichung.mjs';
 import {MIAOLI} from "./training/miaoli.mjs";
-import {isMiaoliUnlocked,clearMiaoli,loadCampaignProgress, markChapter1Cleared, markChapter1StageCleared, isChapter1StageUnlocked, markChapter2StageCleared, isChapter2StageUnlocked, isBetaDebugEnabled} from "./training/chapter2-progress.mjs";
+import {isTaichungUnlocked,clearTaichung,isMiaoliUnlocked,clearMiaoli,loadCampaignProgress, markChapter1Cleared, markChapter1StageCleared, isChapter1StageUnlocked, markChapter2StageCleared, isChapter2StageUnlocked, isBetaDebugEnabled} from "./training/chapter2-progress.mjs";
 import {Chapter2MusicEngine} from "./training/chapter2-audio.mjs";
 
 const $ = id => document.getElementById(id);
@@ -40,10 +40,17 @@ addEventListener("scroll", () => { if (inMatch() && (scrollX || scrollY)) scroll
 const solo = location.pathname.replace(/\/$/, "") === "/solo";
 const betaDebug = isBetaDebugEnabled();
 const urlParams = new URLSearchParams(location.search);
-let selectedCh1Stage = Math.max(0,Math.min(5,Number(urlParams.get("stage"))||0));
-let selectedCh3Stage=Math.max(0,Math.min(5,Math.trunc(urlParams.get("stage"))||0));
-let selectedChapter = urlParams.get("chapter")==="3"?3:urlParams.get("chapter") === "2" ? 2 : 1;
-let selectedCh2Stage = Math.max(0, Math.min(CH2_STAGES.length - 1, Number(urlParams.get("stage")) || 0));
+const stageFromUrl=Math.max(0,Math.min(5,Math.trunc(urlParams.get("stage"))||0));
+const selectedStages=Array(5).fill(stageFromUrl);
+let selectedChapter=[2,3,4].includes(Number(urlParams.get("chapter")))?Number(urlParams.get("chapter")):1;
+function unlocked(i,p){
+  switch(selectedChapter){
+    case 1:return isChapter1StageUnlocked(i,p);
+    case 2:return isChapter2StageUnlocked(i,p,betaDebug);
+    case 3:return isMiaoliUnlocked(i,p);
+    case 4:return isTaichungUnlocked(i,p);
+  }
+}
 let campaignProgress = loadCampaignProgress();
 let campaignStep="character", confirmedFighter=null;
 const ch2Music = new Chapter2MusicEngine();
@@ -51,51 +58,53 @@ const ch2Music = new Chapter2MusicEngine();
 function renderCampaignSelector() {
   if (!solo||campaignStep!=="stage") return;
   campaignProgress=loadCampaignProgress();
-  const ch1=selectedChapter===1,ml=selectedChapter===3;
-  const allowed=i=>ml?isMiaoliUnlocked(i,campaignProgress):ch1?isChapter1StageUnlocked(i,campaignProgress):isChapter2StageUnlocked(i,campaignProgress,betaDebug);
-  let selected=ml?selectedCh3Stage:ch1?selectedCh1Stage:selectedCh2Stage;
+  const ch1=selectedChapter===1,ml=selectedChapter===3,tc=selectedChapter===4;
+  const allowed=i=>unlocked(i,campaignProgress);
+  let selected=selectedStages[selectedChapter];
   if(!allowed(selected))selected=0;
   $("campaign-panel").hidden=false;
-  for(const i of [1,2,3]){
+  for(const i of [1,2,3,4]){
     const tab=$("tab-ch"+i);
     tab.classList.toggle("active",i===selectedChapter);
     tab.setAttribute("aria-selected",String(i===selectedChapter));
     $("ch"+i+"-pane").hidden=i!==selectedChapter;
   }
-  $("create").disabled=ml&&!allowed(0);
-  if($("create").disabled)$("create").textContent="通關第二章後開放";
+  $("create").disabled=!allowed(0);
+  if($("create").disabled)$("create").textContent=tc?"通關第三章後開放":"通關第二章後開放";
+  $("tc-hint").textContent="擊敗桐雪石虎王後開放台中篇";
+  $("ch4-progress-badge").textContent="進度 "+campaignProgress.ch4ClearedStages.length+"/6";
   $("ml-hint").textContent="擊敗第二章天晶總裁，解鎖苗栗篇";
   $("ch3-progress-badge").textContent="進度 "+campaignProgress.ch3ClearedStages.length+"/6";
   $("ch2-beta-debug").hidden=!betaDebug;
-  $("heading").textContent="單人闖關 · 第"+" 一二三"[selectedChapter]+"章";
+  $("heading").textContent="單人闖關 · 第"+" 一二三四"[selectedChapter]+"章";
   document.title="CEM FIGHT｜"+$("heading").textContent;
   $("status").textContent="左右滑動瀏覽關卡，選擇已解鎖關卡出擊。";
   const ch1Cleared=campaignProgress.ch1Cleared?6:campaignProgress.ch1ClearedStages.length;
   $("ch1-progress-badge").textContent="進度 "+ch1Cleared+"/6";
   $("ch2-progress-badge").textContent="進度 "+campaignProgress.ch2ClearedStages.length+"/6";
-  const stages=ml?MIAOLI:ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5,thumb:(depthPreview || urlParams.get("visualHarmony")==="41"?harmony41Stages:harmonyStages)[st.stage]?.backdrop??"nthu-"+st.stage+".jpg"})):CH2_STAGES.map(st=>({...st,thumb:CH2_ASSET_MANIFEST.backgrounds[st.id]?.thumb}));
+  const stages=tc?TAICHUNG:ml?MIAOLI:ch1?soloWaveRoster.map((st,i)=>({index:i,id:st.stage,code:"1-"+(i+1),nameZh:st.stageTitle,nameEn:i===5?"Final Boss · HY":"清華校園",isBoss:i===5})):CH2_STAGES;
   const grid=$("ch"+selectedChapter+"-stage-grid");
   grid.replaceChildren();
   function selectStage(index){
     if(!allowed(index))return;
     selected=index;
-    if(ml)selectedCh3Stage=index;else if(ch1)selectedCh1Stage=index;else selectedCh2Stage=index;
+    selectedStages[selectedChapter]=index;
     for(const card of grid.children){
       const active=Number(card.dataset.stageIndex)===index;
       card.classList.toggle("selected",active);
       card.setAttribute("aria-pressed",String(active));
     }
-    if(ml)$("ml-hint").textContent=stages[index].nameEn+" · "+stages[index].introText;
+    if(ml||tc)$(ml?"ml-hint":"tc-hint").textContent=stages[index].nameEn+" · "+stages[index].introText;
     $("create").textContent="進入 "+stages[index].code+" "+stages[index].nameZh;
   }
   for(const stage of stages){
     const unlocked=allowed(stage.index);
-    const cleared=ml?campaignProgress.ch3ClearedStages.includes(stage.id):ch1?(campaignProgress.ch1Cleared||campaignProgress.ch1ClearedStages.includes(stage.index)):campaignProgress.ch2ClearedStages.includes(stage.id);
+    const cleared=ch1?(campaignProgress.ch1Cleared||campaignProgress.ch1ClearedStages.includes(stage.index)):campaignProgress["ch"+selectedChapter+"ClearedStages"].includes(stage.id);
     const card=document.createElement("button");
     card.type="button";card.className="ch2-card"+(stage.isBoss?" boss":"");
     card.disabled=!unlocked;card.dataset.stageIndex=String(stage.index);
     const badge=!unlocked?"未解鎖":cleared?"✓ 已通關":stage.isBoss?"★ BOSS":"可挑戰";
-    card.innerHTML=`<img src="/duel/art/${stage.thumb}" alt="" loading="lazy"><span class="ch2-badge ${!unlocked?"locked":cleared?"clear":stage.isBoss?"boss":""}">${badge}</span><div class="ch2-card-body"><div class="ch2-card-title">${stage.code} ${stage.nameZh}</div><div class="ch2-card-meta">${stage.nameEn}</div></div>`;
+    card.innerHTML=`<img src="/duel/art/arenas/${stage.id}.webp" alt="" loading="lazy"><span class="ch2-badge ${!unlocked?"locked":cleared?"clear":stage.isBoss?"boss":""}">${badge}</span><div class="ch2-card-body"><div class="ch2-card-title">${stage.code} ${stage.nameZh}</div><div class="ch2-card-meta">${stage.nameEn}</div></div>`;
     card.onclick=()=>selectStage(stage.index);
     grid.append(card);
   }
@@ -109,6 +118,7 @@ if (solo) {
   $("join-row").hidden = true;
   $("stage-row").hidden = true;
   $("copy").hidden = true;
+  $("tab-ch4").onclick=()=>{selectedChapter=4;renderCampaignSelector();};
   $("tab-ch1").onclick = () => { selectedChapter = 1; renderCampaignSelector(); };
   $("tab-ch3").onclick=()=>{selectedChapter=3;renderCampaignSelector();};
   $("tab-ch2").onclick = () => { selectedChapter = 2; renderCampaignSelector(); };
@@ -279,9 +289,8 @@ async function startSoloCampaign(overrideStageIndex = null) {
   ch2Music.stop();
   if(campaignStep!=="stage"||!confirmedFighter)return;
   const heroId = confirmedFighter;
-  const stageIdx = overrideStageIndex !== null ? overrideStageIndex : (selectedChapter===3?selectedCh3Stage:selectedChapter === 2 ? selectedCh2Stage : selectedCh1Stage);
-  const progress=loadCampaignProgress();
-  if(!(selectedChapter===3?isMiaoliUnlocked(stageIdx,progress):selectedChapter===2?isChapter2StageUnlocked(stageIdx,progress,betaDebug):isChapter1StageUnlocked(stageIdx,progress)))return;
+  const stageIdx=overrideStageIndex??selectedStages[selectedChapter];
+  if(!unlocked(stageIdx,loadCampaignProgress()))return;
   soloActive=false; resetSettlement(); countedDefeats=new WeakSet();
   const debugPhaseVal = betaDebug && $("ch2-debug-phase")?.value ? Number($("ch2-debug-phase").value) : null;
   const campaign = new GameLoop(heroId, {
@@ -936,13 +945,16 @@ function frameLoop(now) {
         } else if (ev.kind === "stage-clear") {
           if (ev.chapter === 2 && ev.stageId) {
             campaignProgress = markChapter2StageCleared(ev.stageId);
-            selectedCh2Stage = Math.min(CH2_STAGES.length - 1, ev.stageIndex + 1);
+            selectedStages[2] = Math.min(CH2_STAGES.length - 1, ev.stageIndex + 1);
           }
-          if(ev.chapter===3){campaignProgress=clearMiaoli(ev.stageId);selectedCh3Stage=ev.stageIndex+1;}
-          if(ev.chapter===1){campaignProgress=markChapter1StageCleared(ev.stageIndex);selectedCh1Stage=Math.min(5,ev.stageIndex+1);}
+          if(ev.chapter===4){campaignProgress=clearTaichung(ev.stageId);selectedStages[4]=ev.stageIndex+1;}
+          if(ev.chapter===3){campaignProgress=clearMiaoli(ev.stageId);selectedStages[3]=ev.stageIndex+1;}
+          if(ev.chapter===1){campaignProgress=markChapter1StageCleared(ev.stageIndex);selectedStages[1]=Math.min(5,ev.stageIndex+1);}
           showSettlement("win",soloGame.players[0],"第"+soloGame.chapter+"章 · "+soloGame.stageTitle,{next:true});
           $("status").textContent = `突破關卡！回復生命 → 前往 ${ev.nextStage}`;
           setTimeout(() => { if (soloActive && soloGame?.result === null) $("status").textContent = ""; }, 2000);
+        } else if(ev.kind==="chapter4-clear"){
+          campaignProgress=clearTaichung(ev.stageId);
         } else if(ev.kind==="chapter3-clear"){
           campaignProgress=clearMiaoli(ev.stageId);
         } else if (ev.kind === "chapter1-clear") {
@@ -966,8 +978,10 @@ function frameLoop(now) {
       if (soloGame.result !== null) {
         showSettlement(soloGame.result===0?"win":"loss",soloGame.players[0],"第"+soloGame.chapter+"章 · "+soloGame.stageTitle);
         $("retry-stage").hidden = false;
-        if(soloGame.chapter===3){
-          $("status").textContent=soloGame.result===0?"龍騰斷橋重歸寧靜，苗栗篇通關！":"挑戰失敗，可重新挑戰本關。";
+        if(soloGame.chapter===4){
+          $("status").textContent=soloGame.result===0?"金鼓落幕，台中篇通關！":"挑戰失敗，可重新挑戰本關。";
+        } else if(soloGame.chapter===3){
+          $("status").textContent=soloGame.result===0?"龍騰斷橋重歸寧靜，苗栗篇通關，已解鎖台中鼓陣！":"挑戰失敗，可重新挑戰本關。";
         } else if (soloGame.chapter === 2) {
           $("status").textContent = soloGame.result === 0
             ? "✦ 恭喜通關第二章「風城異變・竹塹之戰」！已解鎖第三章「苗栗桐雪」。"
