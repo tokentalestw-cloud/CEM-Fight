@@ -1,3 +1,5 @@
+import {features} from '../astra/likeness.mjs';
+import {loadResearcher} from '../astra/blender.mjs';
 import {slotTint} from '../astra/visibility.mjs';
 import {forwardInput} from '../astra/forward.mjs';
 import {World} from "../astra/world.mjs";
@@ -160,7 +162,7 @@ export class CameraController {
       devicePixelRatio || 1,
       this.quality,
       Math.sqrt((this.quality>2 ? 3_000_000 : 2_600_000) / Math.max(1,width*height))
-    ) * this.resolutionScale;
+    ) * (this.astra?1:this.resolutionScale);
     const pixelWidth = Math.max(1, Math.round(width * density));
     const pixelHeight = Math.max(1, Math.round(height * density));
     if (pixelWidth === this.canvas.width && pixelHeight === this.canvas.height && this.overlay.width === pixelWidth) return;
@@ -223,7 +225,17 @@ export class CameraController {
   }
 
   preloadLineup(players, stage) {
-    if(this.astra){this.astra.reset();return Promise.resolve();}
+    if(this.astra){
+      this.astra.reset();
+      const loads=[];
+      if(!this.astra.live.cast.classic)for(const f of players){
+        if(f.enemyArt||!Object.hasOwn(features,f.id))continue;
+        loads.push(loadResearcher(f.id));
+        const portrait=this.portraits[f.id]??=sprite(f.id+'_portrait.png');
+        loads.push(portrait.decode());
+      }
+      return Promise.allSettled(loads);
+    }
     const harmonyMotion = this.harmony41 ? preloadHarmonyMotion() : null;
     if(players.some(f=>f.id==="xuan"))preloadR05Art();
     if(players.some(f=>f.id==="qi"))preloadR04Art();
@@ -318,19 +330,19 @@ export class CameraController {
   draw(game, previous, alpha, delta, debug, effects) {
     let ctx = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
-    ctx.save();
-    ctx.clearRect(0, 0, w, h);
     const [a] = game.players;
     const hudScope=game.mode+"|"+game.map+"|"+(game.soloWaveIndex??0);
     if(this.hudScope!==hudScope||game.tick<(this.hudTick??0))this.damageBars.clear();
     this.hudScope=hudScope;this.hudTick=game.tick;
     if(this.astra&&!debug&&!this.astra.renderer.getContext().isContextLost()){
-      ctx.restore();
-      this.gpuCanvas.hidden=false;
+      if(this.canvas.dataset.renderer!=='three')ctx.clearRect(0,0,w,h);
+      if(this.gpuCanvas.hidden)this.gpuCanvas.hidden=false;
       this.harmony=this.sceneMaterial(game.map);
       const hud=this.foreground;
       hud.clearRect(0,0,w,h);
       this.astra.quality=this.quality;
+      this.astra.resolutionScale=this.resolutionScale;
+      this.astra.live.cast.flashEnabled=this.hitFlashEnabled&&!this.astra.reduced;
       if(effects.shakeEnabled===false)this.astra.shake=0;
       if(!this.hitFlashEnabled)this.astra.flash.intensity=0;
       this.astra.draw(game,previous,alpha,delta,hud,w,h,this.updateControlVisibility);
@@ -343,6 +355,8 @@ export class CameraController {
       if(this.canvas.dataset.renderer!=="three")this.canvas.dataset.renderer="three";
       return;
     }
+    ctx.save();
+    ctx.clearRect(0,0,w,h);
     const focusFighter = game.players[game.focusSlot ?? 0] ?? a;
     const base = Math.max(w / 960, h / 500);
 

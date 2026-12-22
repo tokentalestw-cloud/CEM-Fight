@@ -1,5 +1,7 @@
+import {Sweep} from './sweep.mjs';
+import {kick,applyImpulse,poseAge} from './impact.mjs';
 import {setback} from './grounds.mjs';
-import {arrangeBars,drawBars,OcclusionCue} from './visibility.mjs';
+import {arrangeBars,drawBars,placeDamage,OcclusionCue} from './visibility.mjs';
 import {combatScale,forwardSide} from './forward.mjs';
 import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
@@ -83,13 +85,14 @@ export class World{
     this.focus=new T.Vector3();
     this.cam=new T.Vector3();
     this.yaws=[];
-    this.projected=[];
+    this.projected=[];this.rendered=[];this.sweeps=[];
     if(gl.getContextAttributes()?.stencil)this.cue=new OcclusionCue();
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   get rate(){return this.slow>0&&!this.reduced?.34:1;}
   reset(){
     for(const p of this.pool)p.life=0;
+    for(const strip of this.sweeps)strip?.reset();
     for(const a of this.arcs)a.visible=false;
     this.shake=this.slow=this.cine=this.flash.intensity=0;
     this.labels.length=0;this.framed=false;this.yaws.length=0;
@@ -109,7 +112,7 @@ export class World{
         const ox=f?X(f.x):x,oy=f?f.z/48:y-1;
         if(big&&!e.pulse){
           this.cine=.88;this.slow=.41;
-          this.shake=.17;
+          // Wind-up changes framing. Only confirmed hits displace the camera.
           for(let i=0;i<3;i++)this.emit('ring',ox,.09+i*.17,z,i===1?c:0xffed96,.87-i*.12,10-i*1.1);
           for(let i=0;i<74;i++){
             const a=i*2.4;
@@ -120,7 +123,9 @@ export class World{
         a.visible=true;
         a.position.set(ox,oy+1.21*combatScale,z);
         const rise=e.move==='skill2'||e.move==='Attack2';
-        a.userData={age:0,face,rise,size:big?4.5:skill?2.88:2.05,life:big?.46:skill?.29:.19};
+        const close=!skill&&(id==='fu'||id==='xiang'||id==='wei');
+        a.material.color.set(close?(id==='xiang'?0x89deff:0xffcd75):0xffffff);
+        a.userData={age:0,face,rise,close,size:big?4.5:skill?2.88:2.05,life:big?.46:skill?.29:.19};
         if(skill){
           for(let j=0;j<14;j++){
             const n=j*.4488;
@@ -130,15 +135,25 @@ export class World{
       }
       if(e.kind==='hit'||e.kind==='block'||e.kind==='debris'){
         const color=e.kind==='block'?0x89faff:0xffbd28;
-        this.shake=Math.max(this.shake,big?.21:e.power>=5?.104:.052);
+        kick(this,e,e.face??face);
+        const solid=skill||e.tier==='heavy'||e.power>=5;
         this.flash.position.set(x,y+.32,z);this.flash.intensity=this.reduced?0:15;
-        this.emit('burst',x,y,z,color,.15,skill?.89:.54);
-        this.emit('ring',x,.07,z,color,.31,skill?2.92:1.37);
-        for(let i=0;i<21;i++){
-          this.emit('spark',x,y,z,i%4?color:0xfff9de,.18+Math.random()*.32,.063+Math.random()*.071,
-            face*2+Math.random()*10-5,Math.random()*9-3,Math.random()*8-4);
+        this.emit('burst',x,y,z,color,.14,solid?.86:.49);
+        if(solid&&e.kind==='hit'){
+          for(let j=0;j<7;j++){
+            const n=j*2.4;
+            this.emit('smoke',x,.10,z,0xeacfb3,.29,.44,face*2+cos(n)*4,.67,sin(n)*4);
+          }
         }
-        if(e.amount)this.labels.push({x,y:y+.75,z,life:.63,value:e.amount});
+        this.emit('ring',x,.07,z,color,.31,skill?2.92:1.37);
+        for(let i=0;i<(solid?21:11);i++){
+          this.emit('spark',x,y,z,i%4?color:0xfff9de,.18+Math.random()*.32,.063+Math.random()*.071,
+            face*(solid?5.4:3.5)+Math.random()*9-4.5,Math.random()*9-3,Math.random()*8-4);
+        }
+        if(e.amount){
+          if(this.labels.length>=16)this.labels.shift();
+          this.labels.push({x,y:y+.75,z,life:.63,value:e.amount});
+        }
       }
       if(e.kind==='dust'||e.kind==='footstep'){
         for(let i=0;i<6;i++)this.emit('smoke',x,.09,z,0xfff7e2,.47,.62,Math.random()*2-1,Math.random(),Math.random()*2-1);
@@ -152,7 +167,7 @@ export class World{
       const a=m.userData;
       const t=(a.age+=dt)/a.life;
       if(t>=1){m.visible=false;continue;}
-      m.material.opacity=(1-t**2)*.95;
+      m.material.opacity=(1-t**2)*(a.close?.5:.95);
       m.scale.setScalar(a.size*(.76+.36*t));
       m.rotation.set(a.rise?-.45:.17,a.face*PI/2+(t-.5)*(a.rise?-2:2),a.rise?1.03:-.32,'YXZ');
     }
@@ -198,11 +213,8 @@ export class World{
     this.cam.lerp(vec.set(-side*cos(yaw)*cos(pitch)*range,sin(pitch)*range,
       side*sin(yaw)*cos(pitch)*range),damping);
     camera.position.copy(this.focus).add(this.cam);
-    if(!this.reduced){
-      camera.position.z+=sin(this.time*110)*this.shake;
-      camera.position.y+=cos(this.time*97)*this.shake;
-    }
     camera.lookAt(this.focus);
+    applyImpulse(this,dt);
     // A quick dash or switching the focus after a KO can outpace damping.
     // Keep a safety inset around the local player in camera space.
     camera.updateMatrixWorld();
@@ -218,7 +230,9 @@ export class World{
   }
   draw(game,previous,alpha,dt,ctx,w,h,visibility){
     const {renderer,camera,live:b}=this;
-    if(this.w!==w||this.h!==h||this.quality!==this.prevQuality||this.lastVista!==this.vista){
+    const budget=this.vista||this.capture?1:this.resolutionScale??1;
+    if(this.w!==w||this.h!==h||budget!==this.budget||this.quality!==this.prevQuality||this.lastVista!==this.vista){
+      this.budget=budget;
       this.lastVista=this.vista;
       this.prevQuality=this.quality;
       this.renderer.shadowMap.enabled=this.capture||this.vista||(!this.software && this.quality>1);
@@ -226,11 +240,16 @@ export class World{
       if(lean!==this.lean)this.ready=false;
       this.lean=lean;
       for(const batch of [this.stage,this.live])batch.lighting(lean?this.fast:null);
-      this.w=w;this.h=h;const r=this.software&&!this.capture?Math.min(1,(this.vista?1440:640)/w):1;
+      this.w=w;this.h=h;const r=this.software&&!this.capture?Math.min(1,(this.vista?1440:640)/w):budget;
       renderer.setSize(Math.round(w*r),Math.round(h*r),false);
       camera.aspect=w/h;camera.updateProjectionMatrix();
     }
-    if(this.stageId!==game.map||!this.ready){
+    const rebuild=this.stageId!==game.map||!this.ready;
+    // Decouple shadow updates from posing and inputs under mobile GPU pressure.
+    const shadows=renderer.shadowMap;
+    shadows.autoUpdate=budget>.9;
+    if(shadows.enabled&&!shadows.autoUpdate)shadows.needsUpdate=rebuild||renderer.info.render.frame%2===0;
+    if(rebuild){
       campus(this.stage,this.scene,game.map,this.label);
       const gate=game.map==='ch2_stage01';
       if(gate)this.gate??=gateModel(this.scene);
@@ -243,14 +262,15 @@ export class World{
       this.stageId=game.map;this.ready=true;
     }
     const hero=game.players[game.focusSlot??0]??game.players[0];
+    this.localSlot=hero.slot;
     this.time+=dt;
     this.slow=Math.max(0,this.slow-dt);this.cine=Math.max(0,this.cine-dt);
-    this.shake*=Math.exp(-dt*11);this.flash.intensity*=Math.exp(-dt*14);
+    this.flash.intensity*=Math.exp(-dt*14);
     this.scene.fog.density=this.vista?.011:.021;
     this.sun.position.x=18+1.4*sin(this.time*.48);
     this.track(game.players,hero,dt,w/h,game.focusSlot??0);
     b.reset();
-    const t=game.tick/60;
+    const t=(game.tick-1+alpha)/60;
     b.push(0,0,-setback);
     districtMotion(b,game.map,this.time);
     b.pop();
@@ -284,9 +304,12 @@ export class World{
       b.part('box',0x986140,X(p.x),.385,Z(p.y),.82,.77,.82);
       for(const s of [-1,1])b.part('box',0x473b35,X(p.x)+.29*s,.39,Z(p.y),.067,.81,.86);
     }
+    for(const strip of this.sweeps)if(strip)strip.mesh.visible=false;
     for(const f of game.players){
       const old=previous?.[f.slot],x=X(mix(old?.x,f.x,alpha)),y=mix(old?.z,f.z,alpha)/48,z=Z(mix(old?.y,f.y,alpha));
       const slot=f.slot;
+      const pos=this.rendered[slot]??=new T.Vector3();
+      pos.set(x,y,z);
       // An open stance shows the face and lead shoulder at rest. Align
       // with the strike axis during windup, independent of camera orbit.
       const stance=!f.enemyArt&&f.state==='Idle'?.44:0;
@@ -305,7 +328,13 @@ export class World{
         });
       }
       const gait=Number.isFinite(f.walkPhase)?mix(old?.walkPhase,f.walkPhase,alpha):undefined;
-      actor(b,f,t,x,y,z,this.yaws[slot],combatScale,gait);
+      const frame=poseAge(f,old,alpha);
+      actor(b,f,t,x,y,z,this.yaws[slot],combatScale,gait,frame);
+      const rig=b.cast.slots.get(slot)?.rig;
+      if(!this.reduced && rig?.root.visible && (f.id==='xiang'||f.id==='wei'||f.id==='fu')){
+        const strip=this.sweeps[slot]??=new Sweep(this.scene);
+        strip.update(f,rig,frame);
+      }else this.sweeps[slot]?.reset();
       for(let i=0;i<3;i++){
         const r=combatScale*(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);
@@ -355,13 +384,14 @@ export class World{
     let count=0,local=null;
     ctx.save();ctx.scale(w/960,w/960);
     for(const f of game.players){
-      vec.set(X(f.x),f.z/48,Z(f.y)).project(camera);
+      const pos=this.rendered[f.slot];
+      vec.copy(pos).project(camera);
       const x=480*(vec.x+1),y=480*h/w*(1-vec.y);
       const offscreen=Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1;
       const depth=vec.z;
       if(f.hp>0 && !offscreen){
         const stature=/dog|squirrel/.test(f.enemyArt??f.id)?1.23:2.34;
-        const head=vec.set(X(f.x),f.z/48+stature*combatScale,Z(f.y)).project(camera).y;
+        const head=vec.set(pos.x,pos.y+stature*combatScale,pos.z).project(camera).y;
         const height=Math.max(.04,y*w/960/h-(1-head)/2);
         visibility(x/960,y*w/960/h,.4*height*h/w,height);
         const row=this.projected[count++]??={};
@@ -382,7 +412,8 @@ export class World{
       }
     }
     const squad=game.players.length>2&&game.mode!=='solo';
-    const blocked=arrangeBars(this.projected,count,local,960*h/w,squad?71:game.mode==='solo'?115:98);
+    const floor=squad?71:game.mode==='solo'?115:98;
+    const blocked=arrangeBars(this.projected,count,local,960*h/w,floor);
     this.cue?.update(b.cast.slots.get(hero.slot)?.rig?.root,blocked);
     renderer.render(this.scene,camera);
     drawBars(ctx,this.projected,count,local,hero.team,blocked,squad);
@@ -391,9 +422,12 @@ export class World{
       const n=this.labels[i];n.life-=dt;
       if(n.life<=0){this.labels.splice(i,1);continue;}
       vec.set(n.x,n.y+(.63-n.life)*1.62,n.z).project(camera);
+      if(vec.z>1){n.visible=false;continue;}
+      placeDamage(this.labels,i,480*(1+vec.x),480*h/w*(1-vec.y)-9,this.projected,count,local,floor,960*h/w);
+      if(!n.visible)continue;
       ctx.globalAlpha=Math.min(1,n.life*5);ctx.strokeStyle='#602e26';ctx.fillStyle='#fff47d';
-      ctx.strokeText(n.value,480*(1+vec.x),480*h/w*(1-vec.y));
-      ctx.fillText(n.value,480*(1+vec.x),480*h/w*(1-vec.y));
+      ctx.strokeText(n.value,n.cx,n.cy+9);
+      ctx.fillText(n.value,n.cx,n.cy+9);
     }
     ctx.restore();
   }

@@ -715,6 +715,7 @@ function stepPhysics(f, input, events, tick) {
     f.vy = approach(f.vy, targetVy, input.y ? accelStep * 0.75 : decelStep * 0.75);
   }
 
+  const startX=f.x,startY=f.y;
   f.x = clamp(f.x + f.vx * STEP, bounds.minX, bounds.maxX);
   f.y = clamp(f.y + f.vy * STEP, bounds.minY, bounds.maxY);
 
@@ -737,7 +738,7 @@ function stepPhysics(f, input, events, tick) {
   }
 
   const oldStride=Math.floor(f.walkPhase);
-  f.walkPhase += Math.hypot(f.vx, f.vy) * STEP / 24;
+  f.walkPhase += Math.hypot(f.x-startX,f.y-startY) / 24;
   if(f.z===0&&(f.state==="Walk"||f.state==="RunLoop")&&Math.floor(f.walkPhase)>oldStride){
     events.push({kind:"footstep",x:f.x,y:f.y,z:0,id:f.id,power:f.state==="RunLoop"?2:1});
   }

@@ -1,3 +1,4 @@
+import {poseAge} from './astra/impact.mjs';
 import {showModel} from "./astra/showcase.mjs";
 import {largeHeads,depthPreview} from "./training/depth.mjs";
 import {faceTile} from "./training/portrait.mjs";
@@ -261,6 +262,7 @@ function snapCoords(players, out) {
     const p = players[i];
     if (!out[i]) out[i] = {x: p.x, y: p.y, z: p.z};
     else { out[i].x = p.x; out[i].y = p.y; out[i].z = p.z; }
+    out[i].walkPhase = p.walkPhase; out[i].age = p.age; out[i].state = p.state;
   }
 }
 
@@ -863,7 +865,14 @@ function renderDuel(now,dt,debugOpts) {
     if(!lead.x&&!lead.y){target.x=f.x;target.y=f.y;}
     const position=smoothPosition(displayPositions[f.slot],target,dt,local);
     displayPositions[f.slot]=position;
-    return {...f,...position};
+    // Sample the animation between server packets, but never extrapolate a
+    // new strike or advance through authoritative hit stop.
+    const prev=netPrev[f.slot];
+    if(!active || !camera.astra || !prev || f.freeze || prev.state!==f.state)return {...f,...position};
+    const fraction=Math.max(0,Math.min(1,.28+age/snapshotInterval));
+    const phase=prev.walkPhase+(f.walkPhase-prev.walkPhase)*fraction;
+    const frame=poseAge(f,prev,fraction);
+    return {...f,...position,walkPhase:phase,age:frame};
   });
   // Only the camera receives these positions. Authoritative HP, skills and simulation stay unchanged.
   camera.draw({...game,players},null,1,dt,debugOpts,effects);

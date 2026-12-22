@@ -43,8 +43,8 @@ function animal(b,squirrel,step,strike){
 }
 
 // Local +Z is forward. Rotation is always relative to the parent joint.
-export function actor(b,f,t,x,y,z,yaw,scale=1,gait=f.walkPhase){
-  const {state='',id,age=0,move:m}=f;
+export function actor(b,f,t,x,y,z,yaw,scale=1,gait=f.walkPhase,age=f.age??0){
+  const {state='',id,move:m}=f;
   const c=tone(id),enemy=!!f.enemyArt,animalId=/squirrel|dog/.exec(f.enemyArt??id);
   const girl=['xuan','chi','yun','wei'].includes(id);
   const player=!enemy&&Object.hasOwn(features,id);
@@ -60,23 +60,27 @@ export function actor(b,f,t,x,y,z,yaw,scale=1,gait=f.walkPhase){
   const phase=(gait??t*5)*1.72;
   const step=run?sin(phase)*(state==='Walk'?.52:.83):0;
   const prep=m?smooth(age/Math.max(m.start,1)):0;
-  const contact=m?smooth((age-m.start+2)/Math.max(3,Math.min(7,m.activeEnd-m.start+2))):0;
+  // The first active frame can be held by hit stop. Reach the target before
+  // that pause, then continue through the swing during the remaining frames.
+  const snap=state==='HeavyAttack'?4:3;
+  const contact=m?smooth((age-m.start+snap)/(snap+1)):0;
   const recover=m?smooth((age-m.activeEnd)/Math.max(1,m.end-m.activeEnd)):0;
   const pulse=m?.windows?.find(([start])=>age<start+5);
   const recoil=pulse&&pulse[0]!==m.start?sin(PI*sat((age-pulse[0]+7)/9))*.87:0;
   const wind=prep*(1-contact)*(1-recover)+recoil, strike=contact*(1-recover)*(1-recoil);
   const reverse=state==='Attack2'||state==='Skill2'?-1:1;
-  const slash=(wind-strike)*reverse, tumble=state==='Launch'||state==='AirHit'&&f.knock;
+  const follow=m?strike*smooth((age-m.start)/Math.max(1,m.activeEnd-m.start)):0;
+  const slash=(wind-strike-.27*follow)*reverse, tumble=state==='Launch'||state==='AirHit'&&f.knock;
   const dodging=state==='Dodge';
   const roll=tumble?-(.45+smooth(age/22)*PI*2):down?-PI/2*down:dodging?PI*2*smooth(age/15):0;
   const tuck=dodging?sin(PI*age/15)**2:0;
   const lift=animalId?.52:.91, size=scale*(animalId?1:enemy?Math.min(1.26,f.visualScale||1):id==='hy'?1.18:1);
-  const crouch=/Landing|JumpStart/.test(state)?.17:guard?.09:0;
+  const crouch=state==='Landing'?.17*(1-smooth(age/4)):state==='JumpStart'?.17:guard?.09:0;
   // Lower the pelvis as the feet spread. The support leg extends to the floor.
   const stride=id==='george'?0:step+.11+strike*.3;
   const hip=lift+.024-(animalId?.26:.57)*down-crouch*.45-.045*wind
     -(animalId?0:.77*(1-cos(stride)))+.09*tuck;
-  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,scale,gait}))return;
+  if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,scale,gait,age,follow}))return;
   // Fit the portrait proportions inside the previous standing height.
   // Scale above the feet, rotating the whole silhouette about the pelvis.
   const height=player?1.157:1, width=player?(tank?.895:girl?.711:.784):1;

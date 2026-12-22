@@ -10,7 +10,8 @@ export class Footwork {
     this.legs=[{side:-1},{side:1}];
   }
   sample(f,m){
-    const {age=0,state,walkPhase=0}=f;
+    const {state,walkPhase=0}=f;
+    const age=m.age??f.age??0;
     const {run,wind,strike,slash,crouch,scale=1}=m;
     const walk=state==='Walk', heavy=f.id==='sheng';
     const pace=walk?.54:heavy?.79:1;

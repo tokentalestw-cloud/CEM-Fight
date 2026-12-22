@@ -67,8 +67,17 @@ class Rig {
     this.root=clone(source);
     this.root.updateMatrixWorld(true);
     this.joints={};
+    this.lit=[];
     this.root.traverse(o=>{
       if(o.userData.cemExpression)this.expression=o.morphTargetInfluences;
+      if(o.isSkinnedMesh){
+        // Per-slot flash, even for a mirror match. Textures remain shared.
+        const base=o.material,mat=base.clone();
+        mat.onBeforeCompile=base.onBeforeCompile;
+        mat.customProgramCacheKey=base.customProgramCacheKey;
+        o.material=mat;
+        this.lit.push([base,mat]);
+      }
       if(!o.isBone)return;
       const world=o.getWorldQuaternion(new T.Quaternion());
       this.joints[o.name]={bone:o,post:world,pre:o.quaternion.clone().multiply(world.clone().invert())};
@@ -125,14 +134,27 @@ class Rig {
     }
   }
   apply(f,t,x,y,z,yaw,m){
-    const {run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing}=m;
+    const {run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,follow=0}=m;
     const grounded=!posing&&!down&&!jump&&!roll&&!tuck&&!hit&&!(f.z>0);
     const feet=grounded?this.feet.sample(f,m):null;
     const step=feet?.step??m.step;
     const {id}=f,sword=id==='xiang'||id==='wei',boxer=id==='fu',tank=id==='sheng';
     if(this.expression)expression(this.expression,f,t,m);
     if(this.digits)this.hands(t,m);
-    const hurt=hit?Math.max(0,1-f.age/16):0,breath=.018*Math.sin(3*t+(f.slot??0));
+    const age=m.age??0;
+    const hard=f.state==='HitHeavy'||f.state==='Launch'||f.state==='GuardBreak';
+    const impact=hit?Math.max(0,1-age/(hard?17:11)):0;
+    const hurt=impact*(guard?.35:hard?1.27:.82);
+    const flash=this.flashEnabled && hit && !down ? Math.max(0,1-age/4)*(guard?.18:hard?.68:.44):0;
+    if(flash!==this.lastFlash){
+      for(const [base,mat] of this.lit){
+        mat.emissive.copy(base.emissive);
+        mat.emissive.r+=flash;mat.emissive.g+=flash*.71;mat.emissive.b+=flash*.41;
+      }
+      this.lastFlash=flash;
+    }
+    const torque=(f.slot%2?-1:1)*hurt*.19;
+    const breath=.018*Math.sin(3*t+(f.slot??0));
     const action=wind+strike, idle=!(action||guard||run||jump||down||tuck||hit);
     const spread=posing?.194:.195+strike*.142;
     const bend=(posing?.035:.114)+crouch*2.5+tuck*.89+wind*.23+strike*.25;
@@ -153,10 +175,10 @@ class Rig {
       pelvis.position.y+=-.764*down-sink-.916*(1-Math.cos(spread))+.21*tuck;
       this.rotate('Pelvis',roll,slash*.28);
     }
-    this.rotate('Spine',lean+breath+.21*bend+.16*strike-.35*hurt,slash*(boxer?.6:.84)-.35*step,-.062*step);
+    this.rotate('Spine',lean+breath+.21*bend+.16*strike-.35*hurt,slash*(boxer?.6:.84)-.35*step+torque,-.062*step+torque*.58);
     const nod=this.expression?.[2]??0, flinch=this.expression?.[3]??0;
     this.rotate('Head',-lean*.6-breath*.54-.12*bend-.18*hurt-.066*nod+.049*flinch,
-      -slash*.57+.18*step+(posing?-.16:0),.046*step+.056*flinch);
+      -slash*.57+.18*step+(posing?-.16:0),.046*step+.056*flinch+torque*.63);
     for(const s of [-1,1]){
       const l=s>0?'_L':'_R',lead=s<0,dir=s*stride;
       if(feet){
@@ -177,16 +199,27 @@ class Rig {
       let out=posing?.216:.207;
       if(cast){upper+=.121;elbow-=1.31}
       if(id==='min'&&lead)elbow-=.46;
-      if(idle&&sword&&!posing){upper+=lead?.13:-.175;elbow-=lead?.05:.42}
-      if(idle&&boxer&&!posing){upper+=.14;elbow-=1.12}
+      const ready=posing?0:idle?1:f.move&&!jump?Math.max(0,1-action):0;
+      if(sword){upper+=ready*(lead?.13:-.175);elbow-=ready*(lead?.05:.42)}
+      if(boxer){upper+=.14*ready;elbow-=1.12*ready}
       if(guard||tuck){upper=-.68;elbow=-1.42;out=.19}
       if(jump){upper+=s*.48;out+=.42}
-      if(hit){upper+=hurt*.62;out+=hurt*.36}
+      if(hit){upper+=hurt*(guard?.18:.66);out+=hurt*(guard?.08:.39)}
+      if(striking&&sword){
+        const lift=f.state==='Attack2'||f.moveKey==='skill2';
+        const chop=f.state==='HeavyAttack'||f.state==='Attack3';
+        upper+=lift?.95*wind-.4*strike:chop?-.63*wind+.26*strike:0;
+        out+=lift?-.31*wind:chop?.21*wind:0;
+      }
+      if(striking&&boxer&&f.state==='Attack2'){
+        out+=.58*wind+.39*strike;
+        upper-=.45*wind;
+      }
       if(down){upper*=1-down;elbow*=1-down;out+=down*.52}
       if(striking){
-        upper+=wind*(sword?-1.03:.46)-strike*1.49;
+        upper+=wind*(sword?-1.03:.46)-strike*1.49+follow*(sword?.31:.14);
         elbow=elbow*(1-action)-wind*1.09-strike*.16;
-        out+=wind*.77+strike*.083;
+        out+=wind*.77+strike*.083+follow*.16;
       }else{
         upper+=.47*strike-.42*wind;
         elbow-=.56*action;
@@ -216,6 +249,7 @@ export class BlenderCast {
     if(entry?.id!==f.id){
       if(entry?.rig){
         this.scene.remove(entry.rig.root);
+        for(const [,mat] of entry.rig.lit)mat.dispose();
         entry.rig.root.traverse(o=>o.skeleton?.dispose());
       }
       entry={id:f.id};
@@ -228,6 +262,7 @@ export class BlenderCast {
       }).catch(error=>console.warn('Using classic model for '+f.id,error));
     }
     if(!entry.rig)return false;
+    entry.rig.flashEnabled=this.flashEnabled;
     entry.rig.apply(f,t,x,y,z,yaw,m);
     return true;
   }

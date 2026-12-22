@@ -47,6 +47,41 @@ export function arrangeBars(rows,count,hero,screenHeight,floor=94){
   return blocked;
 }
 
+// Place the newest hits first. Preserve a number’s lane while it rises so
+// multi-hit skills don't make older labels oscillate across the victim.
+const lanes=[0,-1,1,-2,2];
+export function placeDamage(labels,index,x,y,rows,count,hero,floor,height){
+  const n=labels[index];
+  n.visible=false;
+  if(x<0||x>960||y>height||y<0)return;
+  for(let level=0;level<3;level++){
+    const cy=Math.max(floor+6,y-32*level);
+    for(let k=-1;k<lanes.length;k++){
+      const lane=k<0?n.lane:lanes[k];
+      if(lane===undefined||(k>=0&&lane===n.lane))continue;
+      const cx=x+lane*64;
+      if(cx<34||cx>926||cy>height-15)continue;
+      let clear=true;
+      for(let j=0;j<count;j++){
+        const r=rows[j];
+        if((r!==hero&&!r.hidden&&Math.abs(cx-r.barX)<62&&Math.abs(cy-r.barY)<26)||
+           (Math.abs(cx-r.x)<r.width+32&&cy+16>r.top&&cy-16<r.bottom)){
+          clear=false;break;
+        }
+      }
+      if(!clear)continue;
+      for(let j=index+1;j<labels.length;j++){
+        const other=labels[j];
+        if(other.visible&&Math.abs(cx-other.cx)<64&&Math.abs(cy-other.cy)<32){clear=false;break;}
+      }
+      if(clear){
+        n.cx=cx;n.cy=cy;n.visible=true;n.lane=lane;
+        return;
+      }
+    }
+  }
+}
+
 export function drawBars(ctx,rows,count,hero,team,blocked,numbered=false){
   // Draw leaders first, so a crossing can never paint over a health gauge.
   for(let pass=0;pass<2;pass++)for(let i=0;i<count;i++){
