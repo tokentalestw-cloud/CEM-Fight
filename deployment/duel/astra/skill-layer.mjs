@@ -8,6 +8,49 @@ const {cos,sin}=Math;
 const tint=new T.Color();
 const point=new T.Vector3();
 const white=0xffffff;
+// Treat painted atlas pixels as pigment and relief. Resolve gradients in
+// screen space after projection so turning a weapon also turns its highlights.
+function diorama(texture,scene){
+  return new T.ShaderMaterial({
+    uniforms:{paint:{value:texture},sky:{value:scene.fog?.color??new T.Color(0xffeed2)},
+      key:{value:new T.Vector3()},density:{value:.021}},
+    transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true,
+    vertexShader:`attribute vec4 color;
+      varying vec4 shade;
+      varying vec2 tex;
+      varying vec3 eye;
+      void main(){
+        vec4 pos=modelViewMatrix*vec4(position,1.);
+        eye=pos.xyz;tex=uv;shade=color;
+        gl_Position=projectionMatrix*pos;
+      }`,
+    fragmentShader:`uniform sampler2D paint;
+      uniform vec3 key,sky;
+      uniform float density;
+      varying vec4 shade;
+      varying vec2 tex;
+      varying vec3 eye;
+      void main(){
+        vec4 pixel=texture2D(paint,tex);
+        float value=dot(pixel.rgb,vec3(.24,.64,.12));
+        float height=pixel.a*(.32+.68*sqrt(value));
+        vec3 n=normalize(cross(dFdx(eye),dFdy(eye))+vec3(0.,0.,.0000001));
+        n=normalize(n+vec3(-dFdx(height),-dFdy(height),0.)*.86);
+        float alpha=pixel.a*smoothstep(.055,.32,pixel.a)*shade.a;
+        if(alpha<.009)discard;
+        float diffuse=max(dot(n,key),0.);
+        float gloss=pow(max(0.,dot(n,normalize(key-normalize(eye)))),14.);
+        vec3 base=mix(pixel.rgb,vec3(value),.115);
+        vec3 light=mix(vec3(.64,.68,.76),vec3(1.12,1.03,.9),diffuse);
+        vec3 pigment=base*(light*.81+.19*sky)+.035*sky*(1.-value);
+        vec3 rgb=mix(pigment,base,smoothstep(.35,.96,value)*.84)+.19*gloss*sqrt(base);
+        float fog=1.-exp(-density*density*eye.z*eye.z);
+        gl_FragColor=vec4(mix(rgb*shade.rgb,sky,fog),alpha);
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
 class Layer{
   constructor(scene,texture,max,order){
     const geometry=new T.BufferGeometry(),indices=[];
@@ -20,8 +63,8 @@ class Layer{
       const a=new T.BufferAttribute(new Float32Array(max*4*size),size);
       geometry.setAttribute(key,a.setUsage(T.DynamicDrawUsage));
     }
-    const material=new T.MeshBasicMaterial({map:texture,transparent:true,vertexColors:true,
-      depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:false});
+    const material=order===2?diorama(texture,scene):new T.MeshBasicMaterial({map:texture,transparent:true,vertexColors:true,
+      depthWrite:false,side:T.DoubleSide,forceSinglePass:true,fog:true});
     const mesh=this.mesh=new T.Mesh(geometry,material);
     mesh.renderOrder=order;
     mesh.frustumCulled=false;mesh.visible=false;
@@ -90,11 +133,18 @@ export class SkillLayer{
   }
   ready(id){return this.layers.has(atlas[id]);}
   visibleArt(id){return !!this.layers.get(atlas[id])?.n;}
-  begin(camera,side,low,reduced){
+  begin(camera,side,low,reduced,sun){
     this.right=camera.matrixWorld.elements;
     this.side=side;this.low=low;this.reduced=reduced;
     this.ink.n=0;
-    for(const layer of this.layers.values())layer.n=0;
+    for(const layer of this.layers.values()){
+      layer.n=0;
+      const u=layer.mesh.material.uniforms;
+      u.density.value=this.scene.fog?.density??0;
+      if(sun)u.key.value.copy(sun.position);
+      else u.key.value.set(18,22,13);
+      u.key.value.transformDirection(camera.matrixWorldInverse);
+    }
   }
   finish(){
     this.calls=this.ink.finish();
@@ -117,6 +167,28 @@ export class SkillLayer{
       this.project(layer,offset+j,matrix,x,y,z,a,b,
         (sx+1+(w-2)*u)/img.width,1-(sy+1+(h-2)*v)/img.height,white,Math.min(1,alpha)*(u?1:tailFade));
     }
+  }
+  // Map a painted region over a surface sampled in world coordinates.
+  // Share the atlas batch with the rest of the cast even for curved strips.
+  surface(id,key,cols,rows,alpha,position){
+    const code=atlas[id],l=this.layers.get(code);
+    if(!l||alpha<=.01||l.n+cols*rows>l.max)return;
+    const [sx,sy,w,h]=frames[code][key],img=l.texture.image;
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const index=4*l.n++;
+      for(let k=0;k<4;k++){
+        const u=(i+Number(k===1||k===2))/cols,v=(j+Number(k>=2))/rows;
+        position(point,u,v);
+        l.vertex(index+k,point.x,point.y,point.z,(sx+2+(w-4)*u)/img.width,
+          1-(sy+2+(h-4)*v)/img.height,white,alpha);
+      }
+    }
+  }
+  ground(id,key,x,z,r,alpha,a=0){
+    this.surface(id,key,1,1,alpha,(p,u,v)=>{
+      const dx=(2*u-1)*r,dz=(2*v-1)*r;
+      p.set(x+dx*cos(a)-dz*sin(a),.053,z+dx*sin(a)+dz*cos(a));
+    });
   }
   project(layer,i,m,x,y,z,a,b,u,v,c,alpha){
     layer.vertex(i,x+a*m[0]+b*m[4],y+a*m[1]+b*m[5],z+a*m[2]+b*m[6],u,v,c,alpha);

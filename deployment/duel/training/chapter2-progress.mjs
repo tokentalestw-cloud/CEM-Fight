@@ -1,6 +1,7 @@
 // CEM Fight — Campaign Save & Unlock Progress Manager (Backward-Compatible)
-// Preserves Chapter 1 progress, tracks Chapter 2 stage unlocks/clears, and reserves Chapter 3 hook.
+// Keep existing chapter saves while unlocking Miaoli in sequence.
 
+import {MIAOLI} from './miaoli.mjs';
 import {CH2_STAGES} from "./chapter2-data.mjs";
 
 const STORAGE_KEY = "cem.campaign.progress.v2";
@@ -13,7 +14,7 @@ function defaultState() {
     ch2UnlockedStage: 0, // 0..5 index in CH2_STAGES
     ch2ClearedStages: [], // stage IDs e.g. ["ch2_stage01"]
     ch2Completed: false,
-    ch3Unlocked: false // Reserved hook for future Chapter 3
+    ch3Unlocked:false, ch3ClearedStages:[]
   };
 }
 
@@ -39,7 +40,8 @@ export function loadCampaignProgress(storage = typeof localStorage !== "undefine
         ? [...new Set(parsed.ch2ClearedStages.filter(id => typeof id === "string"))]
         : [],
       ch2Completed: Boolean(parsed.ch2Completed),
-      ch3Unlocked: Boolean(parsed.ch3Unlocked)
+      ch3Unlocked: Boolean(parsed.ch3Unlocked||parsed.ch2Completed),
+      ch3ClearedStages: MIAOLI.filter(s=>Array.isArray(parsed.ch3ClearedStages)&&parsed.ch3ClearedStages.includes(s.id)).map(s=>s.id)
     };
   } catch {
     return base;
@@ -100,4 +102,16 @@ export function isBetaDebugEnabled(search = typeof location !== "undefined" ? lo
   } catch {
     return false;
   }
+}
+
+export function isMiaoliUnlocked(i,progress){
+  return !!MIAOLI[i] && progress.ch3Unlocked && MIAOLI.slice(0,i).every(s=>progress.ch3ClearedStages.includes(s.id));
+}
+export function clearMiaoli(id,storage){
+  const p=loadCampaignProgress(storage);
+  if(isMiaoliUnlocked(MIAOLI.findIndex(s=>s.id===id),p)&&!p.ch3ClearedStages.includes(id)){
+    p.ch3ClearedStages.push(id);
+    saveCampaignProgress(p,storage);
+  }
+  return p;
 }

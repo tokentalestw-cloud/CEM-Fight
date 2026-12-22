@@ -115,7 +115,7 @@ export function pavingPalette(surface){
   const stone=surface.material.map;
   const cache={stone};
   return map=>{
-    const kind=map==='ch2_stage02'?'wood':/^ch2_stage0[56]$/.test(map)?'tech':'stone';
+    const kind=map==='ch2_stage02'||map==='ch3_stage01'?'wood':/^ch2_stage0[56]$/.test(map)?'tech':'stone';
     if(!cache[kind]){
       cache[kind]=paint(kind);
       cache[kind].repeat.set(kind==='tech'?12:8,kind==='tech'?6:4);

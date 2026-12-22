@@ -11,11 +11,11 @@ export const gateZ=-8.5-setback, islandScale=1.64;
 
 export function landscaping(b,map){
   const {left,right,far,near}=yard;
-  const dock=map==='ch2_stage02', lab=/^ch2_stage0[56]$/.test(map);
+  const dock=map==='ch2_stage02'||map==='ch3_stage01', lab=/^ch2_stage0[56]$/.test(map);
   const blossom=map==='plum', grove=map==='ch2_stage04';
   const stone=blossom?0xc2a49a:grove?0x807f6c:0xc9bb9e;
   const grass=grove?0x395d49:blossom?0x79905a:0x789448;
-  const flower=blossom?0xffb2cb:grove?0x91dcbb:map==='delta'?0xc5b6ff:0xffce63;
+  const flower=map==='ch3_stage06'?0xfff9ef:map==='ch3_stage03'?0xff4844:blossom?0xffb2cb:grove?0x91dcbb:map==='delta'?0xc5b6ff:0xffce63;
   const part=b.part.bind(b),box=part.bind(null,'box');
   function strip(x,z,rotation,length,n){
     b.push(x,0,z,0,rotation);

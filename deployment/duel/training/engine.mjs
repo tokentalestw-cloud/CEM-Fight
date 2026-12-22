@@ -9,6 +9,7 @@ import {impactImpulse} from "./impact.mjs";
 import {attackAnchor,swingSockets} from "./clips.mjs";
 import {profiles, soloWaveRoster, hyReinforcements, hyBalance} from "./moves.mjs";
 import {resetFabEncounter,stepFabEncounter} from "./fab-boss.mjs";
+import {MIAOLI,locals} from './miaoli.mjs';
 import {CH2_STAGES, CH2_ENEMIES, CH2_BOSS_ZEPHYR_X} from "./chapter2-data.mjs";
 import {combat} from "./tuning.mjs";
 import {react} from "./reactions.mjs";
@@ -269,6 +270,8 @@ function startMove(f, key, game) {
     } else if (f.aiStyle === "ch2_boss_zephyr_x") {
       const pIdx = clamp((f.bossPhase ?? 1) - 1, 0, 2);
       baseCd = CH2_BOSS_ZEPHYR_X.phases[pIdx].recoveryTicks;
+    } else if(locals[f.id]){
+      baseCd=locals[f.id].attackCooldown-(f.bossPhase===2?12:0);
     } else if (CH2_ENEMIES[f.id]) {
       baseCd = CH2_ENEMIES[f.id].attackCooldown;
     }
@@ -307,6 +310,9 @@ function startMove(f, key, game) {
       const safe = {kind: "safe", x: sx, y: sy, rx: 88, ry: 46, remaining: dur + 24, duration: dur + 24};
       game.activeSafeZone = safe;
       game.telegraphs.push(safe);
+    } else if(locals[f.id]&&!move.projectile){
+      const [lo,hi,depth]=move.box;
+      game.telegraphs.push({kind:"circle",x:f.x+f.face*(lo+hi)/2,y:f.y,rx:(hi-lo)/2,ry:depth,remaining:dur,duration:dur});
     } else if (move.telegraphKind === "laser") {
       const lx = clamp(f.x + f.face * 185, bounds.minX, bounds.maxX);
       game.telegraphs.push({kind: "laser", x: lx, y: f.y, rx: 175, ry: 30, remaining: dur, duration: dur});
@@ -1053,6 +1059,7 @@ export class GameLoop {
     this._contacts = [];
     this._opponents = [];
     this.chapter = config.chapter ?? 1;
+    this.campaignStages=this.chapter===3?MIAOLI:this.chapter===2?CH2_STAGES:soloWaveRoster;
     this.bossPhase = 1;
     this.triggeredBossPhases = new Set([1]);
     this.bossIntroTicks = 0;
@@ -1066,7 +1073,7 @@ export class GameLoop {
 
     if (mode === "solo") {
       this.heroId = id;
-      this.soloStageIndex = this.chapter === 2 || config.allowChapter1StageSelect === true ? clamp(config.stageIndex ?? 0, 0, (this.chapter === 2 ? CH2_STAGES : soloWaveRoster).length - 1) : 0;
+      this.soloStageIndex = this.chapter === 2 || this.chapter === 3 || config.allowChapter1StageSelect === true ? clamp(Math.trunc(config.stageIndex)||0, 0, this.campaignStages.length - 1) : 0;
       this.soloTransitionTicks = 0;
       this.players = [createFighter(id, 210, 1, 0, 0, 376)];
       this.props = [];
@@ -1106,8 +1113,8 @@ export class GameLoop {
     const hero = this.players[0];
     if(hero.rewindHistory)hero.rewindHistory.length=0;
 
-    if (this.chapter === 2) {
-      const stage = CH2_STAGES[clamp(index, 0, CH2_STAGES.length - 1)];
+    if (this.chapter === 2 || this.chapter === 3) {
+      const stage = this.campaignStages[clamp(index, 0, this.campaignStages.length - 1)];
       const wave = stage.waves[clamp(waveIndex, 0, stage.waves.length - 1)];
       this.map = stage.id;
       this.stageTitle = stage.stageTitle;
@@ -1133,7 +1140,7 @@ export class GameLoop {
       }
       this.players.length = 1;
 
-      if (stage.isBoss) {
+      if (stage.isBoss && this.chapter===2) {
         const b = CH2_BOSS_ZEPHYR_X;
         const bossFighter = createFighter(b.id, 725, -1, 1, 1, 376, {
           displayName: b.name,
@@ -1166,7 +1173,7 @@ export class GameLoop {
         const spawnCoords = [[620, 340], [725, 405], [820, 355], [865, 425]];
         let slotIdx = 0;
         for (const [enemyId, count] of wave.enemies) {
-          const spec = CH2_ENEMIES[enemyId];
+          const spec = this.chapter===3?locals[enemyId]:CH2_ENEMIES[enemyId];
           if (!spec) continue;
           for (let c = 0; c < count; c++) {
             const [sx, sy] = spawnCoords[slotIdx % spawnCoords.length];
@@ -1681,6 +1688,13 @@ export class GameLoop {
       if (hero.hp > 0 && boss && boss.hp <= Math.ceil(boss.maxHp * .2)) this.spawnHyAllies();
     }
 
+    if(this.chapter===3 && this.isBossStage && this.bossPhase===1){
+      const king=this.players[1];
+      if(king.hp>0 && king.hp<=king.maxHp*.5){
+        this.bossPhase=king.bossPhase=2;
+        this.events.push({kind:"boss-phase",phase:2,nameZh:"桐雪暴起，離開石虎身邊",nameEn:"Tungfall"});
+      }
+    }
     // Chapter 2 Final Boss Zephyr-X strict one-time 3-phase transitions (70% & 30%)
     if (this.mode === "solo" && this.chapter === 2 && this.isBossStage) {
       const boss = this.players[1];
@@ -1726,8 +1740,8 @@ export class GameLoop {
           if (this.players[i].hp > 0) enemiesAlive++;
         }
         if (enemiesAlive === 0) {
-          if (this.chapter === 2) {
-            const stage = CH2_STAGES[this.soloStageIndex];
+          if (this.chapter === 2 || this.chapter === 3) {
+            const stage = this.campaignStages[this.soloStageIndex];
             if (this.soloWaveIndex < stage.waves.length - 1) {
               this._pendingNextWave = true;
               this.soloTransitionTicks = 35;
@@ -1737,7 +1751,7 @@ export class GameLoop {
                 waveIndex: this.soloWaveIndex,
                 nextWaveLabel: stage.waves[this.soloWaveIndex + 1].label
               });
-            } else if (this.soloStageIndex >= CH2_STAGES.length - 1) {
+            } else if (this.soloStageIndex >= this.campaignStages.length - 1) {
               this.bossDefeated = true;
               this.fabEncounter=null;
               this.telegraphs.length = 0;
@@ -1745,7 +1759,7 @@ export class GameLoop {
               this.projectiles.length = 0;
               this.result = 0;
               if (hero.state !== "Victory") enter(hero, "Victory");
-              this.events.push({kind: "chapter2-clear", stageId: stage.id});
+              this.events.push({kind: this.chapter===3?"chapter3-clear":"chapter2-clear", stageId: stage.id});
             } else {
               this._pendingNextWave = false;
               if (stage.hasAscensionOutro) {
@@ -1755,10 +1769,10 @@ export class GameLoop {
               }
               this.events.push({
                 kind: "stage-clear",
-                chapter: 2,
+                chapter: this.chapter,
                 stageId: stage.id,
                 stageIndex: this.soloStageIndex,
-                nextStage: CH2_STAGES[this.soloStageIndex + 1].stageTitle
+                nextStage: this.campaignStages[this.soloStageIndex + 1].stageTitle
               });
             }
           } else {

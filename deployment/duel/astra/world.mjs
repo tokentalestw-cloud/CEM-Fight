@@ -1,3 +1,5 @@
+import {countyMotion} from "./miaoli-town.mjs";
+import {localShot,localStrike} from "./miaoli-creatures.mjs";
 import {Specials} from './specials.mjs';
 import {Sweep} from './sweep.mjs';
 import {kick,applyImpulse,poseAge} from './impact.mjs';
@@ -290,6 +292,7 @@ export class World{
     b.push(0,0,-setback);
     districtMotion(b,game.map,this.time);
     b.pop();
+    countyMotion(b,game.map,this.time);
     if(game.map==='ch2_stage01'){
       traffic(b,this.time);
     }
@@ -300,11 +303,12 @@ export class World{
     }
     camera.updateMatrixWorld();
     const art=this.specials;
-    art.begin(camera,this.side,budget<.9||this.quality<=1||game.players.length>3,this.reduced);
+    art.begin(camera,this.side,budget<.9||this.quality<=1||game.players.length>3,this.reduced,this.sun);
+    art.solids=b;
     const motes=/^ch2_stage0[1256]$/.test(game.map)?0:this.lean?24:59;
     for(let i=0;i<motes;i++){
       const x=((i*7.74+t*.86)%26)-13;
-      b.part('gem',game.map==='plum'?0xffb7cd:game.map==='ch2_stage04'?0x91c569:i%2?0xe16b12:0xffbd3f,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
+      b.part('gem',game.map==='ch3_stage06'?0xfff9ee:game.map==='ch3_stage02'?0xffd66d:game.map==='plum'?0xffb7cd:game.map==='ch2_stage04'?0x91c569:i%2?0xe16b12:0xffbd3f,x+.5*sin(i+t),7-(i*.72+t*.84)%7,i*3.16%13-9,.182,.033,.086,t+i,i,t*4+i);
     }
     factoryWarnings(b,game);
     for(const a of game.telegraphs??[]){
@@ -372,13 +376,14 @@ export class World{
       if(!art.ready(f.id)&&!f.enemyArt)art.load(f.id);
       art.cast(f,frame,x,y,z);
       halo(b,f,t,game.tick,x,y,z,art.ready(f.id),art.status(f,game.tick,x,y,z));
+      if(f.id.startsWith("ml_"))localStrike(b,f,t,x,y,z);
       if(f.id.startsWith("ch2_"))districtCast(b,f,t,x,y,z);
       else if(campusHuman(f.id))labCast(b,f,t,x,y,z);
     }
     for(const p of game.projectiles??[]){
       const x=X(p.x),y=(p.z??48)/48,z=Z(p.y);
       if(art.shot(p,x,y,z)||p.delay>0)continue;
-      if(labProjectile(b,p,t,x,y,z)||districtShot(b,p,t,x,y,z))continue;
+      if(localShot(b,p,t,x,y,z)||labProjectile(b,p,t,x,y,z)||districtShot(b,p,t,x,y,z))continue;
       if(p.kind?.startsWith('skyblade')||p.kind==='floating_blade'){
         b.push(x,y,z,0,0,Math.atan2(p.vz||0,p.vx),p.kind==='skyblade_final'?1.62:1);
         b.part('spark',0x158eff,0,0,0,2,.28,.14);

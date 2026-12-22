@@ -210,6 +210,7 @@ export class CameraController {
   }
 
   background(stage) {
+    if(/^ch3_stage0[1-6]$/.test(stage))return this.maps[stage]??=sprite('miaoli/'+stage+'.webp');
     if (isChapter2Stage(stage)) {
       this.ch2Assets ??= new Chapter2AssetManager();
       const rel = CH2_ASSET_MANIFEST.backgrounds[stage]?.main;
@@ -958,7 +959,7 @@ export class CameraController {
       const leadEnemy = game.isBossStage ? game.players[1] : aliveEnemies[0] ?? game.players[1];
 
       // Chapter 2 Wave Counter (Stages 2-1 to 2-5) — positioned cleanly below top room bar
-      if (game.chapter === 2 && !game.isBossStage && game.soloWaveCount > 1) {
+      if (game.chapter >= 2 && !game.isBossStage && game.soloWaveCount > 1) {
         ctx.fillStyle = this.harmony?.panel ?? "rgba(6, 18, 34, 0.86)";
         const waveY = forward ? 76 : this.harmony ? 70 : 44;
         ctx.save();
@@ -1028,7 +1029,7 @@ export class CameraController {
         ctx.fillText("⚡ 晶核失控！浮空要塞正升上風城天穹！", 480, 206);
         ctx.textAlign = "start";
       }
-      if (game.bossDefeated) {
+      if (game.bossDefeated && game.chapter===2) {
         ctx.fillStyle = "rgba(10, 22, 36, 0.76)";
         ctx.fillRect(150, 178, 660, 82);
         ctx.textAlign = "center";
@@ -1037,7 +1038,7 @@ export class CameraController {
         ctx.fillText("✦ 天晶風皇已擊破 · 竹塹風暴消散 ✦", 480, 214);
         ctx.fillStyle = "#d6f6ff";
         ctx.font = "700 14px system-ui";
-        ctx.fillText("第二章「風城異變・竹塹之戰」通關！已解鎖全關卡重玩與未來第三章接口。", 480, 242);
+        ctx.fillText("第二章「風城異變・竹塹之戰」通關！已解鎖第三章「苗栗桐雪」。", 480, 242);
         ctx.textAlign = "start";
       }
     } else {

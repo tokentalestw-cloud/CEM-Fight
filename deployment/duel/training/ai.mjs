@@ -23,6 +23,18 @@ export function aiCommand(f, target, tick, level, canAttack = true) {
   // Direction away from the player toward open center stage (prevents corner body-blocking!)
   const retreatDir = x !== 0 ? -Math.sign(x) : (target.x < 480 ? 1 : -1);
 
+  if(style==='ml_cat'){
+    const angry=f.bossPhase===2;
+    let action;
+    if(attackReady&&absY<46){
+      if(angry&&!f.cooldown.awaken&&absX<178)action="awaken";
+      else if(!f.cooldown.skill1&&absX<218)action="skill1";
+      else if(!f.cooldown.skill2&&absX<382)action="skill2";
+      else if(absX<118)action="attack";
+    }
+    return {x:absX>95?Math.sign(x):0,y:Math.abs(y)>9?Math.sign(y):0,
+      held:{run:angry&&absX>190},pressed:action?new Set([action]):emptyPressed};
+  }
   if (style === "hy_support") {
     const range = f.id === "tr" ? 190 : 205;
     const canCast = attackReady && absX < range && absY < 35 && target.z < 45;

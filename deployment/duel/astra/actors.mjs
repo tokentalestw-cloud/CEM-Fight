@@ -1,3 +1,4 @@
+import {miniature} from "./miaoli-creatures.mjs";
 import {outfit} from './fabrics.mjs';
 import {features} from './likeness.mjs';
 import {fittings,talisman,uniform} from './wardrobe.mjs';
@@ -113,6 +114,7 @@ export function actor(b,f,t,x,y,z,yaw,scale=1,gait=f.walkPhase,age=f.age??0){
     campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike,flinch,follow,age});
     b.pop();return;
   }
+  if(id.startsWith('ml_')){miniature(b,f,t,step,strike,wind,flinch);b.pop();return;}
   if(id.startsWith('ch2_')){
     creature(b,id,t,step,strike,wind,flinch);b.pop();return;
   }

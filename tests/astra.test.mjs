@@ -90,7 +90,7 @@ import {campus} from '../deployment/duel/astra/campus.mjs';
 import {districtMotion} from '../deployment/duel/astra/districts.mjs';
 import {Color} from '../deployment/duel/astra/build/three.module.min.js';
 
-test('All twelve sites have different architecture and safe fixed-camera coordinates',()=>{
+test('All eighteen sites have different architecture and safe fixed-camera coordinates',()=>{
   const scene={background:new Color(),fog:{color:new Color()}};
   const sign={position:{set(){}},material:{map:{image:{getContext:()=>({fillText(){},fillRect(){}})}}}};
   const stage=new Batch(new Scene()),counts=new Set();
@@ -107,7 +107,7 @@ test('All twelve sites have different architecture and safe fixed-camera coordin
     }
     b.reset();districtMotion(b,id,1.57);check();
   }
-  assert.equal(counts.size,12);
+  assert.equal(counts.size,18);
 });
 
 test('Tailored surfaces remain finite across full and low detail swaps',()=>{

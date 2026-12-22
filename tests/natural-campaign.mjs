@@ -23,14 +23,14 @@ function command(game) {
   return {x:!hero.move&&hero.face*dx<0?Math.sign(dx):x,y,held,pressed};
 }
 
-const chapter=process.argv.includes("--chapter2")?2:1;
+const chapter=process.argv.includes("--miaoli")?3:process.argv.includes("--chapter2")?2:1;
 let winner;
-for(const hero of chapter===2?["xuan"]:["xiang","fu","sheng","wei"]){
+for(const hero of chapter===3?["xiang","fu","xuan"]:chapter===2?["xuan"]:["xiang","fu","sheng","wei"]){
  const game=new GameLoop(hero,{mode:"solo",chapter});
  const stages=[], waves=[], phases=[];
  let wave="";
  let last=-1;
- for(let i=0;i<(chapter===2?90000:36000)&&game.result===null;i++){
+ for(let i=0;i<(chapter>=2?90000:36000)&&game.result===null;i++){
   if(game.soloStageIndex!==last){last=game.soloStageIndex;stages.push({stage:last+1,tick:game.tick,hp:game.players[0].hp});}
   const slot=`${game.soloStageIndex}:${game.soloWaveIndex}`;
   if(slot!==wave){

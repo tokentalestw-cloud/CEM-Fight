@@ -1,3 +1,4 @@
+import {miaoliTown} from './miaoli-town.mjs';
 import {landscaping,setback} from './grounds.mjs';
 import {precinct} from './precincts.mjs';
 import {gateDetail} from "./east-gate.mjs";
@@ -30,6 +31,7 @@ export function campus(b,scene,map,label){
   scene.background.set(lab?0x345278:zone===4?0x88b9ad:index===3?0xffd1a9:0x95d9fa);
   scene.fog.color.set(lab?0x596a8d:0xffeed2);
   landscaping(b,map);
+  if(map.startsWith("ch3_")){label.visible=false;miaoliTown(b,scene,map);return;}
   if(zone===1){
     gateDetail(b);
     scene.background.set(0xb5d5e4);scene.fog.color.set(0xcfd9d4);

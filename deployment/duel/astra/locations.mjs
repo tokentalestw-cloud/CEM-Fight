@@ -13,3 +13,7 @@ export const locations={
   ch2_stage05:['晶核工廠',[13,14,13],[0,3.5,-9],.06,0x96b2ce],
   ch2_stage06:['晶核決戰',[-10,13,13],[0,3.7,-9],-.04,0x747699]
 };
+import {MIAOLI} from '../training/miaoli.mjs';
+for(const [i,s] of MIAOLI.entries()){
+  locations[s.id]=[s.nameZh,[-10,11,11],[4,2,-5],.03,[0xbfa483,0xf6c397,0xe4d5ad,0xf7c995,0xabb9b5,0xe0ccb5][i]];
+}

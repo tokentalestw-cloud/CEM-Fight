@@ -26,9 +26,10 @@ export class Grove{
   }
   plant(b,map,lean){
     const rand=randomStream(893), m=this.foliage, v=new T.Object3D(), color=new T.Color();
-    const gate=map==='ch2_stage01',pink=map==='plum',green=gate||map==='ch2_stage04'||map==='lawn';
+    const gate=map==='ch2_stage01',pink=map==='plum',green=map.startsWith('ch3_')||gate||map==='ch2_stage04'||map==='lawn';
     const autumn=[0xe27827,0xc34617,0xffbd45,0xd4781e],spring=[0x698435,0x8ba342,0x406434,0x567936];
     m.count=0;
+    if(map==='ch3_stage01')return;
     if(map?.startsWith('ch2')&&!gate&&map!=='ch2_stage04')return;
     const campus=!map?.startsWith('ch2');
     const n=gate?50:campus?32:19;
@@ -41,7 +42,7 @@ export class Grove{
       // P2 looks down the reverse lane. Keep crowns behind the shoulder
       // camera even at the back curb, just as on the front walk for P1.
       const z=front?13.7:end?[-6.9,7.6,11.7][Math.floor((i-26)/2)]:
-        gate?r*Math.cos(a)+gateZ:-12.9-rand()*(pink?8:1.93);
+        gate?r*Math.cos(a)+gateZ:map.startsWith('ch3_')?-16.6-rand()*3:-12.9-rand()*(pink?8:1.93);
       const h=inside?1.89+rand()*.52:gate?3+rand()*.97:3.48+rand()*1.66;
       const scale=inside?.72:gate?.98:1.18;
       const tint=pink?[0xe391a6,0xef738f,0xffbdc8][i%3]:green?spring[i%4]:autumn[i%4];
