@@ -11,35 +11,57 @@ const sides=[-1,1],sat=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>sat(x)**2*(3-2*sat(x));
 const {sin,cos,PI}=Math;
 
-function animal(b,squirrel,step,strike){
+function animal(b,squirrel,t,phase,run,wind,strike,flinch){
+  // A squirrel bounds in fore/hind pairs. A dog trots in diagonal pairs.
+  const cycle=phase*(squirrel?1.85:1.3), speed=run?1:0;
+  const breath=.014*sin(4*t), spring=speed*(squirrel?.12:.046)*sin(cycle)**2;
+  const bob=breath+spring-.096*wind+.07*strike;
+  const reach=.19*strike-.10*wind-.09*flinch;
+  const wag=sin(t*(squirrel?4:7)+cycle*.32)*(.08+speed*.14);
   const c=squirrel?0x8e5b36:0x3c2c26,tan=squirrel?0xc47b36:0xc18a51;
   b.push(0,0,0,0,0,0,squirrel?.77:1);
+  b.push(0,bob,reach,.24*wind-.12*strike-.21*flinch);
   b.part('round',c,0,.53,0,.51,.55,1.14);
   b.part('round',tan,0,.473,.247,.495,.469,.57);
-  b.push(0,.779,.443+strike*.187,strike*.49);
+  if(!squirrel){
+    b.part('rod',0x9f3026,0,.706,.36,.484,.104,.51,-.51);
+    b.part('gem',gold,0,.584,.545,.088,.153,.052,.24*speed*sin(cycle));
+  }
+  b.push(0,.779+.024*sin(4*t),.443+strike*.12,.33*strike-.21*wind+.08*speed*cos(cycle),.086*sin(t*2));
+  b.push(0,-.115,.16,.12+.42*strike+.07*speed*(1+sin(7*t)));
+  b.part('round',0x47232a,0,-.031,.118,.315,.117,.26);
+  b.part('round',tan,0,-.079,.12,.31,.119,.28);
+  if(!squirrel)b.part('round',0xe67a78,0,-.048,.23,.128,.044,.19);
+  b.pop();
   b.part('round',c,0,0,0,.562,.537,.577);
   b.part('round',tan,0,-.089,.233,.398,.267,.39);
   b.part('round',ink,0,-.055,.416,.132,.103,.108);
   for(const s of sides){
-    b.part('lock',c,s*.192,.199,-.021,.192,.32,.164,PI,0,s*.26);
+    b.part('lock',c,s*.192,.199,-.021,.192,.32,.164,PI+.18*wind+.082*sin(t*5+s),0,s*.26);
     b.part('round',ink,s*.149,.019,.22,.101,.121,.086);
     b.part('round',white,s*.164,.052,.256,.028,.036,.023);
     if(!squirrel)b.part('round',tan,s*.125,.12,.22,.098,.061,.066);
   }
   b.pop();
+  b.pop();
   for(const s of sides)for(const j of sides){
-    b.push(s*.157,.486,j*.325,step*s*j);
+    const q=cycle+(squirrel?(j<0?PI:0)+s*.23:(j===s?PI:0));
+    const lift=Math.max(0,sin(q))*speed;
+    const swing=speed*.6*cos(q)+j*.18*wind-.31*strike;
+    b.push(s*.157,.486+bob*.28,j*.325+.56*reach,swing);
     b.part('round',c,0,-.046,0,.199,.387,.294);
-    b.part('rod',tan,0,-.255,0,.127,.361,.143,-j*.145);
-    b.part('round',tan,0,-.418,.055,.157,.15,.249);
-    b.pop();
+    b.push(0,-.192,0,-swing*1.35+lift*.62*j);
+    b.part('rod',tan,0,-.103,0,.127,.257,.143);
+    b.part('round',tan,0,-.226+.054*lift,.047,.157,.15,.249,.35*swing-lift*.62*j);
+    b.pop();b.pop();
   }
+  b.push(0,bob,reach,0,0,0);
   for(let i=0;i<11;i++){
     const a=i*.214,r=squirrel?.214+.42*sin(a*1.39):.158-.008*i;
     const y=.574+(squirrel?.992:.681)*sin(a*.772),z=-.485-(squirrel?.626:.52)*sin(a*1.33);
-    b.part('round',i%2?c:squirrel?0x744325:c,step*.14*sin(a),y,z,r,r+.079,r);
+    b.part('round',i%2?c:squirrel?0x744325:c,wag*sin(a),y+.058*sin(t*5-a)*sin(a),z,r,r+.079,r);
   }
-  b.pop();
+  b.pop();b.pop();
 }
 
 // Local +Z is forward. Rotation is always relative to the parent joint.
@@ -74,27 +96,28 @@ export function actor(b,f,t,x,y,z,yaw,scale=1,gait=f.walkPhase,age=f.age??0){
   const dodging=state==='Dodge';
   const roll=tumble?-(.45+smooth(age/22)*PI*2):down?-PI/2*down:dodging?PI*2*smooth(age/15):0;
   const tuck=dodging?sin(PI*age/15)**2:0;
-  const lift=animalId?.52:.91, size=scale*(animalId?1:enemy?Math.min(1.26,f.visualScale||1):id==='hy'?1.18:1);
-  const crouch=state==='Landing'?.17*(1-smooth(age/4)):state==='JumpStart'?.17:guard?.09:0;
+  const size=scale*(animalId?1:enemy?Math.min(1.26,f.visualScale||1):id==='hy'?1.18:1);
+  const crouch=state==='Landing'?.17*(1-smooth(age/4)):state==='JumpStart'?.17*smooth((age+1)/3):guard?.09:0;
   // Lower the pelvis as the feet spread. The support leg extends to the floor.
   const stride=id==='george'?0:step+.11+strike*.3;
-  const hip=lift+.024-(animalId?.26:.57)*down-crouch*.45-.045*wind
-    -(animalId?0:.77*(1-cos(stride)))+.09*tuck;
+  const hip=animalId?.48-.23*down:.934-.57*down-crouch*.45-.045*wind
+    -.77*(1-cos(stride))+.09*tuck;
   if(player&&b.cast?.pose(f,t,x,y,z,yaw,{step,phase,run,wind,strike,slash,guard,jump,hit,down,roll,tuck,crouch,posing,scale,gait,age,follow}))return;
   // Fit the portrait proportions inside the previous standing height.
   // Scale above the feet, rotating the whole silhouette about the pelvis.
   const height=player?1.157:1, width=player?(tank?.895:girl?.711:.784):1;
   b.push(x,y+hip*height*size,z,roll,yaw,0,size);
   if(player)b.stretch(width,height,.779);
+  const flinch=hit?(1-smooth(age/12))*(state==='HitHeavy'?1.24:.87):0;
   if(campusHuman(id)){
-    campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike});
+    campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike,flinch,follow,age});
     b.pop();return;
   }
   if(id.startsWith('ch2_')){
-    creature(b,id,t,step,strike);b.pop();return;
+    creature(b,id,t,step,strike,wind,flinch);b.pop();return;
   }
   if(animalId){
-    b.push(0,-.48,0);animal(b,animalId[0]==='squirrel',step,strike);b.pop();b.pop();return;
+    b.push(0,-.48,0);animal(b,animalId[0]==='squirrel',t+(f.slot??0)*.68,phase,run,wind,strike,flinch);b.pop();b.pop();return;
   }
   const part=b.part.bind(b),box=part.bind(null,'trim'),ball=part.bind(null,'round'),rod=part.bind(null,'rod');
   const wear=outfit(b,id);

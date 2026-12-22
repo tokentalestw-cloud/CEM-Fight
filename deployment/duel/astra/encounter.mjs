@@ -6,17 +6,21 @@ const {PI,sin,cos}=Math;
 
 // Restore silhouettes from chapter2/enemies/redraw-* instead of a common
 // helmet and visor. Origin is the hip socket, facing local +Z.
-export function creature(b,id,t,step,attack){
+export function creature(b,id,t,step,attack,wind=0,flinch=0){
   const p=b.part.bind(b),o=p.bind(null,'round'),box=p.bind(null,'trim'),gem=p.bind(null,'gem');
   const kind=id.slice(4),has=key=>kind.includes(key);
   const leaf=0x78973b,tan=0xc48a4a,brown=0x66412d,ice=0xa6c8ff,red=0xb63120;
   const stone=has('stone'),tree=has('ancient'),cat=has('leopard'),robot=has('android'),wafer=has('wafer');
-  const meat=has('meatball'),tea=has('tea'),wind=has('wind'),fairy=has('fairy'),imp=has('imp'),fruit=has('persimmon');
+  const meat=has('meatball'),tea=has('tea'),windSpirit=has('wind'),fairy=has('fairy'),imp=has('imp'),fruit=has('persimmon');
   const crab=has('crab'),fish=has('mudskipper'),bird=has('barbet'),glass=has('chimera');
   const shell=stone?0x8d8971:tree?brown:cat?tan:robot?0xe8dcee:wafer?steel:meat?0xb85419:tea?0x577335:
-    imp?0x86763d:wind?0x43b3cf:fairy?0x86bd64:fruit?0xff6e0e:fish?0x737f89:crab?0xae3928:bird?leaf:ice;
-  const hover=wind||fairy||bird||fruit||has('kite')||has('drone')||has('noodle');
-  b.push(0,hover?.26+.126*sin(t*4):crab||fish?-.31:0,.16*attack);
+    imp?0x86763d:windSpirit?0x43b3cf:fairy?0x86bd64:fruit?0xff6e0e:fish?0x737f89:crab?0xae3928:bird?leaf:ice;
+  const hover=windSpirit||fairy||bird||fruit||has('kite')||has('drone')||has('noodle');
+  const mass=stone||tree||robot?.6:1;
+  const lift=hover?.26+.126*sin(t*4):crab||fish?-.31:0;
+  const pulse=hover?.078*sin(t*3):.033*step;
+  b.push(0,lift-.09*wind+.04*attack,.22*attack-.12*wind-.15*flinch,
+    mass*(.17*attack-.16*wind-.26*flinch),.21*(attack-wind),pulse);
   if(has('kite')){
     b.push(0,.3,0,-.23,.32,.18*sin(t*4));
     box(red,0,0,0,1.19,1.19,.096,0,0,PI/4);
@@ -54,7 +58,7 @@ export function creature(b,id,t,step,attack){
         b.pop();
       }else if(crab){
         for(let j=0;j<4;j++)p('rod',shell,s*.668,-.302,.329-j*.22,.116,.727,.139,step*s,0,s*.781);
-        b.push(s*.82,.26+attack*.23,.537+attack*.632,0,0,-s*.47,s<0?1:.59);
+        b.push(s*.82,.26+attack*.23+.28*wind,.537+attack*.632-.25*wind,0,0,-s*.47,s<0?1:.59);
         o(0xd95a2d,0,0,0,.66,.54,.54);
         for(const j of sides)p('cone',tan,j*.159,.257,.216,.207,.653,.204,.47,0,-j*.41);
         b.pop();
@@ -74,10 +78,10 @@ export function creature(b,id,t,step,attack){
     const bulky=stone||tree||meat;
     const wide=bulky?1.15:.701;
     p(stone?'trim':'round',shell,0,.141,0,wide,1.021,wide*.923);
-    o(imp?steel:fruit?shell:tea||wind||fairy?0xfac9a6:shell,0,.592,.088,.694,.594,.646);
+    o(imp?steel:fruit?shell:tea||windSpirit||fairy?0xfac9a6:shell,0,.592,.088,.694,.594,.646);
     if(imp||tea)p('cone',tan,0,.958,.077,1.274,.504,1.273,-.09);
     if(imp||fairy||fruit||tree||stone)for(let j=-3;j<=3;j++)gem(leaf,j*.119,.919,-.104,.247,.628,.284,-.34,0,-j*.37);
-    if(tea||wind||fairy||cat||robot){
+    if(tea||windSpirit||fairy||cat||robot){
       for(let j=0;j<7;j++)p('panel',j%2?(robot?steel:cream):shell,(j-3)*.116,-.027,-.355,.241,1.246,.111,.58,0,(j-3)*.19);
     }
     if(cat||robot)o(cat?leaf:0xd4ced8,0,.679,-.003,.821,.736,.709);
@@ -100,12 +104,14 @@ export function creature(b,id,t,step,attack){
         p('jogger',tree?brown:stone?shell:steel,s*.238,-.327,0,wide*.338,.812,wide*.389,step*s);
         o(shell,s*.252,-.753,.114-sin(step*s)*.309,wide*.427,.273,.52);
       }
-      b.push(s*wide*.49,.36,0,-.315-attack*1.23+step*s,0,s*.366);
+      const lead=s<0, swing=lead?1.35:.73;
+      b.push(s*wide*.49,.36,0,-.315-attack*swing+step*s+wind*(lead?.72:-.4),
+        s*.24*attack,s*(.366+.44*wind+.28*flinch));
       p(stone?'trim':'sleeve',shell,0,-.227,0,wide*.33,.725,wide*.365);
       o(bulky?shell:steel,0,-.57,.049,wide*.39,.331,wide*.399);
       if(tree||stone)for(let j=-1;j<=1;j++)gem(tree?brown:0xa39a77,j*.129,-.846,0,.139,.651,.207,.23);
       b.pop();
-      if(fairy||wind||fruit)for(let j=0;j<4;j++)gem(j%2?shell:cream,s*.619,.248-j*.13,-.209,.28,1.273,.124,-.41,0,s*(1.43+j*.277+.2*sin(t*6)));
+      if(fairy||windSpirit||fruit)for(let j=0;j<4;j++)gem(j%2?shell:cream,s*.619,.248-j*.13,-.209,.28,1.273,.124,-.41,0,s*(1.43+j*.277+.2*sin(t*6)));
     }
   }
   b.pop();

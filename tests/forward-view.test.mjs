@@ -98,3 +98,101 @@ test('campus and district enemies shrink around the same foot anchor',async()=>{
     }
   }
 });
+
+test('stopping close opens the shoulder, moving returns to original tracking for either side',()=>{
+  for(const side of [0,1]){
+    const g=new GameLoop('xiang',{mode:'duel'}),w=fixture();
+    w.reduced=false;
+    const hero=g.players[side],other=g.players[1-side],dir=side?-1:1;
+    other.x=hero.x+160*dir;other.y=hero.y;
+    frame(w,g.players,side);
+    const start=w.camera.getWorldDirection(new Vector3()),distance=w.cam.length();
+    other.x=hero.x+39*dir;
+    for(let i=0;i<60;i++)frame(w,g.players,side);
+    assert.ok(w.yaw>.74&&w.yaw<.83);
+    assert.ok(Math.abs(w.cam.length()-distance)<1e-6);
+    hero.state='RunLoop';hero.vy=90;
+    for(let i=0;i<40;i++){
+      const before=w.yaw;
+      frame(w,g.players,side);
+      assert.ok(w.yaw<=before&&w.yaw>=.34);
+    }
+    assert.ok(start.angleTo(w.camera.getWorldDirection(new Vector3()))<.001);
+    w.reduced=true;hero.state='Idle';hero.vy=0;w.framed=false;
+    frame(w,g.players,side);
+    assert.equal(w.yaw,.34);
+  }
+});
+
+test('the real approach, contact, retreat and jump return to the lane without camera pumping',()=>{
+  const g=new GameLoop('xiang'),w=fixture();
+  w.reduced=false;
+  const [hero,target]=g.players;
+  const hp=target.hp;
+  for(let i=0;i<160;i++){
+    g.step({x:i<23?1:i>=79&&i<106?-1:0,y:0,held:{run:true,attack:i===59,jump:i===110}});
+    frame(w,g.players,0);
+    if(i===22)assert.ok(Math.abs(w.yaw-.34)<.001);
+    if(i===58||i===64)assert.ok(w.yaw>.72,hero.state);
+    if(i>102)assert.ok(Math.abs(w.yaw-.34)<.01,hero.state);
+  }
+  assert.ok(target.hp<hp);
+});
+
+test('surrounding enemies do not swing the camera away from the rear occlusion cue',()=>{
+  const g=new GameLoop('xiang',{mode:'free',lineup:['xiang','fu','qi','yun']}),w=fixture();
+  w.reduced=false;
+  const [hero,rear,front,far]=g.players;
+  rear.x=hero.x-72;rear.y=hero.y+25;
+  front.x=hero.x+53;front.y=hero.y-19;
+  far.x=hero.x+175;
+  frame(w,g.players,0);
+  assert.equal(w.yaw,.34);
+  rear.y+=135;
+  for(let i=0;i<45;i++)frame(w,g.players,0);
+  assert.ok(w.yaw>.78);
+});
+
+test('enemy meshes have distinct, finite windup, contact and recoil poses',async()=>{
+  const {actor}=await import('../deployment/duel/astra/actors.mjs');
+  const {Batch}=await import('../deployment/duel/astra/batch.mjs');
+  const {Scene}=await import('../deployment/duel/astra/build/three.module.min.js');
+  const batch=new Batch(new Scene(),true);
+  for(const id of ['campus_dog','squirrel','strange_person','bike_admin','ch2_bamboo_imp','ch2_crab']){
+    const pose=(age,state='Attack1')=>{
+      batch.reset();
+      const move=state==='Attack1'?{start:18,activeEnd:24,end:41}:null;
+      actor(batch,{id,enemyArt:id,state,age,hp:10,move},.5,0,0,0,0);
+      assert.equal(batch.depth,0);
+      const result=Object.values(batch.items).flatMap(m=>Array.from(m.instanceMatrix.array.subarray(0,m.count*16)));
+      assert.ok(result.length&&result.every(Number.isFinite),id);
+      return result;
+    };
+    const windup=pose(14),contact=pose(19),recoil=pose(2,'HitLight');
+    assert.notDeepEqual(windup,contact,id);
+    assert.notDeepEqual(recoil,pose(2,'Idle'),id);
+  }
+});
+
+test('auto return settles by the same amount at 30, 60 and 120 Hz without changing the orbit radius',()=>{
+  const g=new GameLoop('xiang');
+  const [hero,enemy]=g.players;
+  enemy.x=hero.x+40;
+  enemy.y=hero.y;
+  const samples=[];
+  for(const hz of [30,60,120]){
+    const w=fixture(932/430);
+    w.reduced=false;
+    hero.state='Idle';
+    frame(w,g.players,0);
+    const start=w.yaw,r=w.cam.length();
+    hero.state='Walk';
+    for(let i=0;i<hz*.3;i++)World.prototype.track.call(w,g.players,hero,1/hz,w.camera.aspect,0);
+    assert.ok(Math.abs(w.cam.length()-r)<1e-6);
+    samples.push((w.yaw-.34)/(start-.34));
+  }
+  for(const remaining of samples){
+    assert.ok(remaining<.03);
+    assert.ok(Math.abs(remaining-samples[0])<1e-6);
+  }
+});

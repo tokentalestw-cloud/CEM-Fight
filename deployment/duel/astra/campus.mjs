@@ -70,11 +70,31 @@ export function campus(b,scene,map,label){
       for(let j=-1;j<=1;j++){
         part('ball',j===0?0x627f3c:0x7f9954,x+j*1.05,.54,9.25,1.84,1.12,1.81);
       }
-      if(i%2===0){
-        part('rod',0x604836,x,1.46,10.83,.35,3.1,.35);
-        part('ball',index===3?0xcf82a1:0x477136,x,3.56,10.83,4.75,3.8,4.6);
-        part('ball',index===3?0xf7b3ca:0x769347,x+1,4.15,10.97,3.82,3.21,3.8);
+    }
+    // Open timber walks and stepped approaches close the long sightlines.
+    // Keep the roofs beyond the farthest close-combat camera position.
+    for(const side of [-1,1]){
+      b.push(side*25,0,.5,0,-side*Math.PI/2);
+      for(let j=0;j<3;j++)box(stone,0,.05+.12*j,2.15-.47*j,6.4-.34*j,.12,.54);
+      box(stone,0,.164,-.45,12,.36,3.3);
+      for(let j=-2;j<=2;j++){
+        const x=j*2.85;
+        for(const z of [-1.63,.91]){
+          box(roof,x,.53,z,.49,.42,.49);
+          part('wood',0xd39663,x,1.73,z,.25,2.3,.25);
+          box(roof,x,2.79,z,.65,.18,.46);
+        }
+        if(j===0)continue;
+        part('light',0xffda91,x-.56,2.61,.68,.18,.47,.18);
+        part('brick',wall,x,1.17,-1.63,2.7,1.67,.16);
+        box(stone,x,2.02,-1.63,2.82,.14,.28);
       }
+      for(const s of [-1,1]){
+        part('wood',0x955e45,0,2.91,s*1.27-.36,12.6,.24,.27);
+        part('tile',index===3?0x536579:0xba6440,0,3.26,s*1.03-.36,12.9,.14,2.24,s*.31);
+      }
+      box(roof,0,3.64,-.36,13,.16,.21);
+      b.pop();
     }
   }
   b.push(0,0,-setback);

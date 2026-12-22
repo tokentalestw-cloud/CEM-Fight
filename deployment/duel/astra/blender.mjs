@@ -159,7 +159,11 @@ class Rig {
     const spread=posing?.194:.195+strike*.142;
     const bend=(posing?.035:.114)+crouch*2.5+tuck*.89+wind*.23+strike*.25;
     const stride=step+(posing?-.097:.19)+strike*.34;
-    const lean=feet?.lean??(jump?.1:0);
+    // Vertical velocity is continuous through rise, apex and fall; state age
+    // resets at each boundary. Use velocity for the knee and arm arcs.
+    const flight=jump?Math.max(-1,Math.min(1,(f.vz??0)/500)):0;
+    const float=jump?1-flight*flight:0;
+    const lean=feet?.lean??(jump?.08+.09*flight:0);
     this.root.visible=true;
     this.root.position.set(x,y,z);
     this.root.scale.setScalar(m.scale??1);
@@ -184,12 +188,12 @@ class Rig {
       if(feet){
         this.plant(l,feet.legs[lead?0:1]);
       }else{
-        const rise=jump?(lead?.73:.29):0;
+        const rise=jump?(lead?.51+.24*flight+.28*float:.24-.14*flight+.28*float):0;
         this.rotate('Thigh'+l,dir-bend-rise,0,s*spread);
         this.rotate('Calf'+l,2*bend+rise*1.42);
         this.rotate('Foot'+l,-dir-bend+rise*.38,s*(posing?.31:.16),-s*spread);
       }
-      const trail=feet?.coat??0;
+      const trail=feet?.coat??(jump?.27+.21*float-.13*flight:0);
       this.rotate('Hem'+l,Math.max(.01,dir*.52)+trail+breath*2,-slash*.21-s*trail*.14,s*(spread+.07+.14*trail));
       const punch=boxer&&(f.state==='Attack2'?!lead:lead);
       const striking=punch||sword&&(lead||id==='wei')||!boxer&&!sword&&!lead;
@@ -203,7 +207,7 @@ class Rig {
       if(sword){upper+=ready*(lead?.13:-.175);elbow-=ready*(lead?.05:.42)}
       if(boxer){upper+=.14*ready;elbow-=1.12*ready}
       if(guard||tuck){upper=-.68;elbow=-1.42;out=.19}
-      if(jump){upper+=s*.48;out+=.42}
+      if(jump){upper+=s*(.39+.43*flight)-.27*float;out+=.24+.29*float;elbow-=.27*flight}
       if(hit){upper+=hurt*(guard?.18:.66);out+=hurt*(guard?.08:.39)}
       if(striking&&sword){
         const lift=f.state==='Attack2'||f.moveKey==='skill2';
@@ -211,6 +215,12 @@ class Rig {
         upper+=lift?.95*wind-.4*strike:chop?-.63*wind+.26*strike:0;
         out+=lift?-.31*wind:chop?.21*wind:0;
       }
+      if(striking&&cast){
+        // A casting wrist unfolds above the planted foot, then draws back.
+        upper-=.29*wind+.37*follow;
+        out+=(id==='xuan'?.34:.19)*strike;
+      }
+      if(striking&&tank){upper+=.24*wind;out-=.11*strike;}
       if(striking&&boxer&&f.state==='Attack2'){
         out+=.58*wind+.39*strike;
         upper-=.45*wind;

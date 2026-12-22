@@ -35,13 +35,16 @@ function professor(b,t,strike,run){
   b.pop();
 }
 
-export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
-  const {id,move:m,age=0,face=1}=f;
+export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike,flinch=0,follow=0,age=f.age??0}){
+  const {id,move:m,face=1}=f;
   const executive=id==='ch2_boss_zephyr_x';
   const hy=id==='hy',tr=id==='tr',geo=id==='george',admin=id==='bike_admin',stray=id==='strange_person';
   const [coat,shirt,pants,hair]=outfits[id];
   const p=b.part.bind(b),box=p.bind(null,'trim'),orb=p.bind(null,'round');
-  const lean=hit?-.28:geo?.04:run?.16:stray?.116:admin&&wind?.61: .02+strike*.25-wind*.12;
+  const breath=.022*sin(3*t+(f.slot??0));
+  const lean=breath-.32*flinch+(geo?.04:run?.15:admin?.04+.56*wind-.19*strike:
+    (stray?.11:.02)+strike*(stray?.39:.25)-wind*.15+.08*follow);
+
   if(geo){
     cart(b,phase);
     box(0x2c3239,0,.14,-.359,1,.98,.167);
@@ -63,7 +66,7 @@ export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
     if(hy)for(let j=0;j<3;j++)box(white,0,-.373,.112+j*.04,.148,.035,.023,.45);
     b.pop();b.pop();
   }
-  const twist=geo?0:(strike-wind)*.52-step*.31;
+  const twist=geo?0:(strike-wind)*(stray?.75:.51)-step*.31+.24*flinch+.144*follow;
   b.push(0,0,0,lean,twist);
   orb(pants,0,.05,0,.565,.293,.412);
   p('coat',coat,0,.415,0,.603,.705,.446);
@@ -124,8 +127,8 @@ export function campusActor(b,f,t,{step,phase,run,hit,down,stride,wind,strike}){
   b.pop();
   for(const s of sides){
     const lead=s===-1,reach=lead?strike:0;
-    const raise=geo?.756:admin&&m?.748+strike:tr&&lead?1.09+.506*strike:
-      lead?.17+step*.63+1.49*reach-.55*wind:.08-step*.63-.54*strike;
+    const raise=.37*flinch+breath+(geo?.756:admin&&m?.748+strike:tr&&lead?1.09+.506*strike:
+      lead?.17+step*.63+1.49*reach-.55*wind-.17*follow:.08-step*.63-.54*strike);
     const bend=geo?.617:admin&&m?.54:tr&&lead?.5*(1-strike):lead?.26+.87*wind-.16*reach:
       hy?.89+wind*.41:stray?.16:1.12;
     b.push(s*.307,.648,0,-raise,0,s*(geo?.049:.178+wind*.31));

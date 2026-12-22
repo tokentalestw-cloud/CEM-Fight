@@ -3,7 +3,7 @@ import {Sweep} from './sweep.mjs';
 import {kick,applyImpulse,poseAge} from './impact.mjs';
 import {setback} from './grounds.mjs';
 import {arrangeBars,drawBars,placeDamage,OcclusionCue} from './visibility.mjs';
-import {attachmentScale,combatScale,forwardSide} from './forward.mjs';
+import {attachmentScale,combatScale,forwardSide,shoulderView} from './forward.mjs';
 import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
 import {labCast,labProjectile} from './lab-effects.mjs';
@@ -11,7 +11,7 @@ import {hills,pavingPalette} from './surfaces.mjs';
 import {districtMotion} from "./districts.mjs";
 import {locations} from './locations.mjs';
 import {Grove} from './canopy.mjs';
-import {ground} from './materials.mjs';
+import {ground,canopyShade} from './materials.mjs';
 import {gateModel,traffic} from './east-gate.mjs';
 import {halo,castObject,districtShot,districtCast} from "./skills.mjs";
 import {factoryWarnings} from "./encounter.mjs";
@@ -69,7 +69,7 @@ export class World{
     this.label.position.set(0,4.58,-9.83);
     scene.add(this.label);
     this.grove=new Grove(scene);
-    this.paving=ground(scene);
+    this.paving=ground(scene);this.shade=canopyShade(scene);
     this.hills=hills(scene);this.surface=pavingPalette(this.paving);
     this.stage=new Batch(scene);
     this.live=new Batch(scene,true);
@@ -212,12 +212,20 @@ export class World{
     const lead=clamp(1.72+.16*(ahead-3),1.4,3.2)-back*.62;
     const zoom=this.reduced?0:this.cine;
     const range=11.35+back*.72+Math.max(0,1.52-ratio)*3.6-zoom*1.6;
-    const pitch=.56-.045*zoom, yaw=.34;
+    const shoulder=this.reduced?0:shoulderView(players,hero,side);
+    const pitch=.56-.045*zoom+.087*shoulder, yaw=.34+.48*shoulder;
     const damping=this.framed && this.side===side ? 1-Math.exp(-dt*10) : 1;
     this.side=side;
     this.focus.lerp(vec.set(X(hero.x)+side*lead,.97+Math.min(1.5,hero.z/95),Z(hero.y)*.72),damping);
-    this.cam.lerp(vec.set(-side*cos(yaw)*cos(pitch)*range,sin(pitch)*range,
-      side*sin(yaw)*cos(pitch)*range),damping);
+    // Recenter more rapidly than we open the view. Blend the angles, not
+    // the chord through the orbit, to avoid a zoom pulse on every stop.
+    const blend=damping===1?1:1-Math.exp(-dt*(shoulder?5:12));
+    this.yaw=(this.yaw??yaw)+(yaw-(this.yaw??yaw))*blend;
+    this.pitch=(this.pitch??pitch)+(pitch-(this.pitch??pitch))*blend;
+    this.range=(this.range??range)+(range-(this.range??range))*damping;
+    const horizontal=cos(this.pitch)*this.range;
+    this.cam.set(-side*cos(this.yaw)*horizontal,sin(this.pitch)*this.range,
+      side*sin(this.yaw)*horizontal);
     camera.position.copy(this.focus).add(this.cam);
     camera.lookAt(this.focus);
     applyImpulse(this,dt);
@@ -261,6 +269,7 @@ export class World{
       if(gate)this.gate??=gateModel(this.scene);
       if(this.gate)this.gate.visible=gate;
       this.paving.visible=!gate;
+      this.shade.visible=!game.map?.startsWith('ch2')||game.map==='ch2_stage04';
       this.hills.visible=!gate;this.surface(game.map);
       this.paving.material.color.set(locations[game.map]?.[4]??0xffffff);
       this.grove.plant(this.stage,game.map,this.lean);

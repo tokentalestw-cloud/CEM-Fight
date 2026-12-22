@@ -44,8 +44,9 @@ export function landscaping(b,map){
         part('rod',0x354558,u,.79,.48,.64,.12,.64);
       }else if((i+n)%4===1){
         for(const sign of [-1,1])box(0x514f46,u+sign*.77,.208,.52,.17,.416,.67);
-        for(let j=0;j<3;j++)box(j===1?0xa7633d:0xc48753,u,.45,.28+j*.235,2.17,.103,.207);
-        box(0x955b3a,u,.69,.86,2.17,.32,.115,-.12);
+        for(let j=0;j<3;j++)part('wood',j===1?0xdca675:0xffd59b,u,.45,.28+j*.235,2.17,.103,.207);
+        for(let j=0;j<2;j++)part('wood',0xe9b37e,u,.65+j*.18,.86+j*.023,2.17,.15,.115,-.12);
+        for(const sign of [-1,1])box(0x403f39,u+sign*.77,.555,.936,.069,.65,.073,-.12);
       }else{
         const d=.55+.09*Math.sin(i*8);
         box(stone,u,.105,d,cell-.06,.21,2*d);
@@ -53,7 +54,11 @@ export function landscaping(b,map){
         for(let j=-1;j<=1;j++){
           const dx=u+j*cell*.27, high=.42+.13*Math.sin(i*5+j*7);
           part('ball',j?grass:0x3f6b3f,dx,high,d,cell*.48,.53+high*.48,.9);
-          if(j||i%2)part('gem',flower,dx+.1,high+.32,d-.21,.22,.19,.26,.2,i);
+          if(j||i%2)for(let k=0;k<3;k++){
+            const a=i*9+j*5+k*2;
+            part('gem',k===2?0xfff1cb:flower,dx+.18*Math.cos(a),high+.32+.035*k,
+              d-.13+.14*Math.sin(a),.15,.135,.17,.2,a);
+          }
         }
       }
     }
