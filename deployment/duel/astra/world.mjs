@@ -1,3 +1,4 @@
+import {Specials} from './specials.mjs';
 import {Sweep} from './sweep.mjs';
 import {kick,applyImpulse,poseAge} from './impact.mjs';
 import {setback} from './grounds.mjs';
@@ -72,6 +73,7 @@ export class World{
     this.hills=hills(scene);this.surface=pavingPalette(this.paving);
     this.stage=new Batch(scene);
     this.live=new Batch(scene,true);
+    this.specials=new Specials(scene);
     this.live.cast=new BlenderCast(scene);
 
     this.fast=vertexLighting(sun,flash,scene.fog);
@@ -91,6 +93,7 @@ export class World{
   }
   get rate(){return this.slow>0&&!this.reduced?.34:1;}
   reset(){
+    this.specials.reset();
     for(const p of this.pool)p.life=0;
     for(const strip of this.sweeps)strip?.reset();
     for(const a of this.arcs)a.visible=false;
@@ -108,17 +111,19 @@ export class World{
       const x=X(e.x),z=Z(e.y),y=(e.z??0)/48;
       const big=e.move==='awaken', skill=big||/^skill/.test(e.move);
       const c=tone(id);
+      const authored=skill&&this.specials.ready(id);
       if(e.kind==='slash'&&!campusHuman(id)&&!f?.enemyArt){
         const ox=f?X(f.x):x,oy=f?f.z/48:y-1;
         if(big&&!e.pulse){
           this.cine=.88;this.slow=.41;
           // Wind-up changes framing. Only confirmed hits displace the camera.
-          for(let i=0;i<3;i++)this.emit('ring',ox,.09+i*.17,z,i===1?c:0xffed96,.87-i*.12,10-i*1.1);
-          for(let i=0;i<74;i++){
+          if(!authored)for(let i=0;i<3;i++)this.emit('ring',ox,.09+i*.17,z,i===1?c:0xffed96,.87-i*.12,10-i*1.1);
+          for(let i=0;i<(authored?16:74);i++){
             const a=i*2.4;
             this.emit('spark',ox,.23,z,i%3?0xffc029:c,.48+Math.random()*.51,.105,cos(a)*9,3+Math.random()*5,sin(a)*9);
           }
         }
+        if(authored)continue;
         const a=this.arcs.find(m=>!m.visible)??this.arcs[0];
         a.visible=true;
         a.position.set(ox,oy+1.21*combatScale,z);
@@ -136,6 +141,7 @@ export class World{
       if(e.kind==='hit'||e.kind==='block'||e.kind==='debris'){
         const color=e.kind==='block'?0x89faff:0xffbd28;
         kick(this,e,e.face??face);
+        if(authored&&e.kind==='hit')this.specials.hit(id,x,y,z,e.face??face,big);
         const solid=skill||e.tier==='heavy'||e.power>=5;
         this.flash.position.set(x,y+.32,z);this.flash.intensity=this.reduced?0:15;
         this.emit('burst',x,y,z,color,.14,solid?.86:.49);
@@ -145,8 +151,8 @@ export class World{
             this.emit('smoke',x,.10,z,0xeacfb3,.29,.44,face*2+cos(n)*4,.67,sin(n)*4);
           }
         }
-        this.emit('ring',x,.07,z,color,.31,skill?2.92:1.37);
-        for(let i=0;i<(solid?21:11);i++){
+        if(!authored)this.emit('ring',x,.07,z,color,.31,skill?2.92:1.37);
+        for(let i=0;i<(authored?9:solid?21:11);i++){
           this.emit('spark',x,y,z,i%4?color:0xfff9de,.18+Math.random()*.32,.063+Math.random()*.071,
             face*(solid?5.4:3.5)+Math.random()*9-4.5,Math.random()*9-3,Math.random()*8-4);
         }
@@ -282,6 +288,9 @@ export class World{
       camera.position.set(...eye);
       camera.lookAt(...focus);
     }
+    camera.updateMatrixWorld();
+    const art=this.specials;
+    art.begin(camera,this.side,budget<.9||this.quality<=1||game.players.length>3,this.reduced);
     const motes=/^ch2_stage0[1256]$/.test(game.map)?0:this.lean?24:59;
     for(let i=0;i<motes;i++){
       const x=((i*7.74+t*.86)%26)-13;
@@ -296,6 +305,10 @@ export class World{
     for(const p of game.props??[]){
       if(p.hp<=0)continue;
       if(p.decoy){
+        if(art.ready('xuan')){
+          art.stamp('xuan','decoy',X(p.x),.02,Z(p.y),1.48,1,0,.5,.99);
+          continue;
+        }
         b.part('rod',0x417859,X(p.x),.52,Z(p.y),.26,1.07,.26);
         for(let j=0;j<7;j++)b.part('ball',j%2?0x82d335:0x59b91e,X(p.x)+.36*cos(j),1.05+.22*sin(t*3+j),Z(p.y)+.36*sin(j),.44,.61,.44);
         b.part('ball',0xffeb80,X(p.x),1.43,Z(p.y),.44,.44,.44);
@@ -340,13 +353,15 @@ export class World{
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);
       }
       if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635*combatScale,.635*combatScale,1,-PI/2);
-      halo(b,f,t,game.tick,x,y,z);
+      if(!art.ready(f.id)&&!f.enemyArt)art.load(f.id);
+      art.cast(f,frame,x,y,z);
+      halo(b,f,t,game.tick,x,y,z,art.ready(f.id),art.status(f,game.tick,x,y,z));
       if(f.id.startsWith("ch2_"))districtCast(b,f,t,x,y,z);
       else if(campusHuman(f.id))labCast(b,f,t,x,y,z);
     }
     for(const p of game.projectiles??[]){
-      if(p.delay>0)continue;
       const x=X(p.x),y=(p.z??48)/48,z=Z(p.y);
+      if(art.shot(p,x,y,z)||p.delay>0)continue;
       if(labProjectile(b,p,t,x,y,z)||districtShot(b,p,t,x,y,z))continue;
       if(p.kind?.startsWith('skyblade')||p.kind==='floating_blade'){
         b.push(x,y,z,0,0,Math.atan2(p.vz||0,p.vx),p.kind==='skyblade_final'?1.62:1);
@@ -372,6 +387,7 @@ export class World{
         castObject(b,p,t,x,y,z,c);
       }
     }
+    art.sparks(dt*this.rate);art.finish();
     this.fx(dt*this.rate);b.finish();
     this.fast.uniforms.density.value=this.scene.fog.density;
     this.fast.uniforms.intensity.value=this.flash.intensity;

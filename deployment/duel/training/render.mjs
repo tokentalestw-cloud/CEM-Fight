@@ -228,9 +228,10 @@ export class CameraController {
     if(this.astra){
       this.astra.reset();
       const loads=[];
-      if(!this.astra.live.cast.classic)for(const f of players){
+      for(const f of players){
         if(f.enemyArt||!Object.hasOwn(features,f.id))continue;
-        loads.push(loadResearcher(f.id));
+        loads.push(this.astra.specials.load(f.id));
+        if(!this.astra.live.cast.classic)loads.push(loadResearcher(f.id));
         const portrait=this.portraits[f.id]??=sprite(f.id+'_portrait.png');
         loads.push(portrait.decode());
       }

@@ -2,10 +2,7 @@ import {authoredMotion} from "./visual-motion41.mjs";
 import {drawSceneArt,sceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
-const frames={
-  rupture:[0,0,340,226], rear:[350,0,340,258], front:[700,0,322,170],
-  decoy:[0,260,270,412], cuff:[282,272,300,330], debris:[590,274,320,315]
-};
+import {r05 as frames} from "./skill-atlases.mjs";
 const enabled=typeof Image!=="undefined" && new URLSearchParams(globalThis.location?.search).get("r05Art")!=="0";
 export const optimizeR05 = new URLSearchParams(globalThis.location?.search).get("r05Optimize")!=="0";
 let atlas;

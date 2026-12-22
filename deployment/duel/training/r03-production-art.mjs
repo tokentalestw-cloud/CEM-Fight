@@ -2,10 +2,7 @@ import {authoredMotion} from "./visual-motion41.mjs";
 import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
-const frames={
-  blade:[0,0,432,115], final:[445,0,456,176], slash:[0,191,336,256],
-  trail:[350,194,415,96], impact:[350,301,296,232], chips:[670,301,326,192]
-};
+import {r03 as frames} from "./skill-atlases.mjs";
 const enabled=typeof Image!=="undefined" && new URLSearchParams(globalThis.location?.search).get("r03Art")!=="0";
 let atlas;
 

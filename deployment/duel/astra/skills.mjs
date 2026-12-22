@@ -1,8 +1,8 @@
 // Read-only overlays. Timing, travel distance and lifetime come from the combat snapshots.
 const {sin,cos,PI}=Math;
-export function halo(b,f,t,tick,x,y,z){
+export function halo(b,f,t,tick,x,y,z,authored=false,bound=false){
   const id=f.id,face=f.face;
-  if(f.shieldUntil>tick||f.counterWallUntil>tick){
+  if(!(authored&&(id==='sheng'||id==='qi'))&&(f.shieldUntil>tick||f.counterWallUntil>tick)){
     b.part('mist',0xffdb58,x,y+1,z,2.15,2.68,2.06);
     for(let i=0;i<6;i++){
       const a=i*PI/3+t;
@@ -12,7 +12,7 @@ export function halo(b,f,t,tick,x,y,z){
   if(f.burnUntil>tick)for(let j=0;j<6;j++){
     b.part('spark',j%2?0xff9c09:0xff4110,x+.35*cos(j),y+.42+((j+t*6)%1),z+.35*sin(j),.14,.47,.13);
   }
-  if(f.immobilizedUntil>tick){
+  if(!bound&&f.immobilizedUntil>tick){
     for(let i=0;i<8;i++){
       const a=i*PI/4;
       if(f.bindKind==='roots'){
@@ -22,7 +22,7 @@ export function halo(b,f,t,tick,x,y,z){
         x+.47*sin(a),y+.49,z+.47*cos(a),.42,1.68+sin(a)*.55,.37,.24,a);
     }
   }
-  if(!f.move||!/^Skill/.test(f.state))return;
+  if(authored||!f.move||!/^Skill/.test(f.state))return;
   const k=Math.min(1,f.age/Math.max(1,f.move.start),Math.max(0,(f.move.end-f.age)/8));
   if(!k)return;
   for(let j=0;j<7;j++){

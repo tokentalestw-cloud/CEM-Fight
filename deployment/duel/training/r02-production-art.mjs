@@ -1,10 +1,7 @@
 import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
-const frames={
-  charge:[0,0,175,342],counter:[185,0,283,264],tower:[478,0,260,318],
-  debris:[0,355,318,149],impact:[329,355,270,267],shock:[611,355,385,160]
-};
+import {r02 as frames} from "./skill-atlases.mjs";
 const enabled=typeof Image!=="undefined" && new URLSearchParams(globalThis.location?.search).get("r02Art")!=="0";
 let atlas;
 

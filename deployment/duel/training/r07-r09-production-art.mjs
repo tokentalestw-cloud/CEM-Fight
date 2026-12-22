@@ -1,11 +1,7 @@
 import {drawSceneArt} from "./scene-art.mjs";
 import {ease} from "./skill-motion.mjs";
 
-const frames={
-  book:[0,0,320,297],rewind:[340,0,320,318],memory:[680,0,320,287],
-  dash:[0,340,320,277],spear:[340,340,320,113],storm:[680,340,239,320],
-  orb:[0,680,320,286],field:[340,680,320,283],vortex:[680,680,320,215]
-};
+import {r07 as frames} from "./skill-atlases.mjs";
 const skills={
   min:{skill1:"book",skill2:"rewind",awaken:"memory"},
   wei:{skill1:"dash",skill2:"spear",awaken:"storm"},
