@@ -21,7 +21,10 @@ const dir=path.join(__dirname,'../../assets/researchers');
       const index=array(p.indices,Uint16Array,1);
       const original=Buffer.from(index.buffer,index.byteOffset,index.byteLength);
       // Keep small face and garment panels intact; simplify the high density sculpt.
-      const ratio=index.length>90000&&p.material===2?.16:index.length>50000?.37:1;
+      // Cap the new hair ribbons and costume details to the same per-actor
+      // combat budget as R03. Preserve the standalone art and close-ups.
+      const ratio=file==='xiang.glb'?(p.material===2?.16:index.length>50000?.37:1)
+        :p.material===2?.235:p.material===0?.31:1;
       const reduced=ratio===1?index:mesh.simplify(new Uint32Array(index),pos,3,Math.floor(index.length*ratio/3)*3,.005)[0];
       const header=Buffer.alloc(12);
       header.writeUInt32LE(index.length);

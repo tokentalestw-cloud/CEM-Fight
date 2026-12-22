@@ -64,19 +64,68 @@ vec3 expressiveFace(vec3 base,vec2 uv) {
 }
 `;
 
-export function bindExpressionMaterial(mesh,atlas) {
+// Per-tile landmarks in pixels. Only the lids and oral cavity come from
+// the action sheet. Brows and jaw move with the Blender shape keys.
+const landmarks={
+  fu:[0,226,204,320,226,210,342], sheng:[1,222,198,312,222,205,335],
+  qi:[3,226,188,305,226,196,331], xuan:[4,223,190,307,223,200,329],
+  chi:[5,226,190,305,224,199,330], min:[6,225,186,310,226,192,328],
+  wei:[7,215,194,314,217,202,331], yun:[8,224,194,312,224,203,334]
+};
+const castFragment=`
+uniform sampler2D cemAtlas;
+uniform vec4 cemRest;
+uniform vec4 cemAction;
+varying vec4 cemPose;
+vec3 expressiveFace(vec3 base,vec2 uv) {
+  // The swept locks use the crown strip at the top of the drawing.
+  // Compress the brightest highlights so a rim light cannot bleach a lock.
+  if(uv.y<.14)return base/(1.+3.8*max(base.r,max(base.g,base.b)));
+  vec2 p=uv*418.-cemRest.xy;
+  if(abs(p.x)>98. || p.y< -60. || p.y>177.)return base;
+  vec2 eye=vec2(abs(p.x)-57.,p.y);
+  float eyes=1.-smoothstep(.68,1.,length(eye/vec2(47.,32.)));
+  vec2 lips=vec2(p.x,p.y-cemRest.z);
+  float mouth=1.-smoothstep(.74,1.,length(lips/vec2(82.,50.)));
+  vec3 rgb=base;
+  float shut=max(cemPose.y,cemPose.w);
+  if(eyes*shut>0.){
+    vec3 blink=texture2D(cemAtlas,(cemAction.xy+p)/1254.).rgb;
+    float t=smoothstep(-.18,.18,shut*1.2-.58-eye.y*.019);
+    rgb=mix(rgb,blink,eyes*t*min(1.,shut*3.));
+  }
+  if(mouth>0.){
+    // Narrow the smile during focus and bring the corners down on impact.
+    float tense=cemPose.x+cemPose.w;
+    vec2 lipUV=uv+vec2(0.,(lips.y*.42-abs(lips.x)*.13)*tense)/418.;
+    vec3 pressed=texture2D(map,lipUV).rgb;
+    vec3 cry=texture2D(cemAtlas,(cemAction.zw+lips*vec2(.92,1.46))/1254.).rgb;
+    rgb=mix(rgb,mix(pressed,cry,cemPose.z),mouth);
+  }
+  return rgb;
+}
+`;
+
+export function bindExpressionMaterial(mesh,atlas,id='xiang') {
   const keys=mesh.morphTargetDictionary;
   if(!atlas || !keys || keys.Focus!==0 || keys.Blink!==1 || keys.Kiai!==2 || keys.Flinch!==3)return;
   const mat=mesh.material;
-  mat.customProgramCacheKey=()=> 'cem-r03-expression-v1';
+  const tile=landmarks[id];
+  mat.customProgramCacheKey=()=>tile?'cem-cast-expression-v1':'cem-r03-expression-v1';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.cemAtlas={value:atlas};
+    if(tile){
+      const [n,x,y,mouth,u,v,cry]=tile;
+      const left=n%3*418, top=Math.floor(n/3)*418;
+      shader.uniforms.cemRest={value:[x,y,mouth-y,0]};
+      shader.uniforms.cemAction={value:[left+u,top+v,left+u,top+cry]};
+    }
     shader.vertexShader='varying vec4 cemPose;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       cemPose=vec4(morphTargetInfluences[0],morphTargetInfluences[1],
                    morphTargetInfluences[2],morphTargetInfluences[3]);
     `);
-    shader.fragmentShader=fragment+shader.fragmentShader
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+(tile?castFragment:fragment))
       .replace('#include <map_fragment>',`
         vec3 skin=expressiveFace(texture2D(map,vMapUv).rgb,vMapUv);
         diffuseColor.rgb*=skin;`)

@@ -1,6 +1,13 @@
 # Blender 研究員模型
 
-R01 至 R09 的遊戲資產在 `assets/researchers/<id>.glb`。每人各有一套 19 骨的骨架，分成服裝與配件、立繪布料、臉部三個材質區。選角與戰鬥共用 GLB。只有需要顯示該研究員時才載入，兩個玩家選同一人時會各自控制一套骨架。角色頁可拖曳旋轉，點「看細節」可放大。網址加上 `?models=classic` 可對照舊版 3D。模型尚未載入或載入失敗也會使用舊版。2D 模式及劇情敵人繼續使用既有資產。
+R01 至 R09 的遊戲資產在 `assets/researchers/<id>.glb`。每人各有一套 47 骨的骨架，分成服裝與配件、立繪布料、臉部三個材質區。選角與戰鬥共用 GLB。只有需要顯示該研究員時才載入，兩個玩家選同一人時會各自控制一套骨架。角色頁可拖曳旋轉，點「看細節」可放大。網址加上 `?models=classic` 可對照舊版 3D。模型尚未載入或載入失敗也會使用舊版。2D 模式及劇情敵人繼續使用既有資產。
+
+## 九人共用的角色細節
+
+- R03 保留獨立正面畫稿、眼鏡、髮型、完整模型與表情圖集。其餘八人使用原角色立繪衍生的 AI 正面參考，分別位於 `tools/blender/faces`，每張為 418 × 418。AI 推估的五官、側面和背面尚待原作者確認。原始 2D 立繪保留。
+- `xiang.py` 保留各人的臉寬、下顎與鼻樑參數及對位點。遊戲端使用 `assets/researchers/cast-expressions.webp` 作為眼瞼與口型，九宮格依編號排列，跳過 R03。兩張表情圖集均按需載入。更換貼圖需同時檢查 `expressions.mjs` 的像素座標。八人 GLB 包含獨立基礎貼圖及四個形態鍵，額外表情貼圖在遊戲執行時才套用。
+- 兩手各有 14 根指骨。持劍、雙刃及盾牌的手指鏈連到對應的 Gear 骨，拳頭與施法手指連到 Hand 骨。進入 `/characters/?fighter=fu&grip=1` 即可檢查，將 fu 改成對應角色 ID 可更換角色。
+- 更新 GLB 後，以 meshoptimizer 0.24.0 執行 `node tools/blender/arena-lod.cjs` 同步戰鬥用索引，再執行 `node --test tests/*.test.mjs`、`node tests/browser-blender.cjs` 與 `node tests/browser-cast.cjs`。最後一項逐人使用戰鬥指令，檢查傷害、出招表情與光軌。可用 CEM_TEST_URL 指定站點，CEM_CAST_SHOTS 指定已建立的截圖資料夾。
 
 ## 重建與編輯
 
@@ -13,7 +20,7 @@ blender -b --factory-startup -t 2 --python-exit-code 1 --python tools/blender/ca
 
 命令最後附加角色 ID，例如 `xiang`，可單獨輸出。九人檔以橫列排開，GLB 在位移前匯出。從九人檔手動匯出單一角色時，將該角色的骨架物件位置歸零，選取骨架和子網格，保留蒙皮、頂點色及 UV。模型原點在地面，Blender 的 -Y 方向匯出為 Three.js 的 +Z。骨骼名稱與材質後綴須保留。遊戲的動作由 `deployment/duel/astra/blender.mjs` 依狀態與有效幀即時驅動，沒有把遊戲動作烘焙成 Blender Actions。
 
-## 圖像與限制
+## 初版圖像與限制（歷史紀錄）
 
 - `assets/<id>_portrait.png` 是臉部依據。以近側眼睛、鼻子和嘴唇的像素定位補償斜視角，另一側使用鏡像近似。既有臉部基礎網格、髮束與眼鏡由 identity.mjs 取得，服裝、四肢、裝備和骨架由 Blender Python 產生。
 - `assets/<id>_idle.png` 對應外衣、袖子、褲管和鞋面。裁片範圍共用 reference.mjs。背部、遠側五官和被遮住的衣物僅能推估，沒有完整正側背圖。表情目前固定，頭髮沒有獨立動力學，長衣擺仍可能在大幅轉身時穿插。

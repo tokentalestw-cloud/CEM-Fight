@@ -21,10 +21,10 @@ function createStage(){
   grip.id='figure-grip';
   grip.type='button';
   grip.setAttribute('aria-label','手部特寫，切換右手握劍、左手和一般視角');
-  const state={view,id:'xiang',action:null,start:0,angle:0};
+  const state={view,classic:batch.cast.classic,id:'xiang',action:null,start:0,angle:0};
   let drag=null,last=-100;
   const poses=[
-    ['微笑','Idle',0],['專注','Idle',0],['出招','Attack1',profiles.xiang.moves.Attack1.start+2],
+    ['微笑','Idle',0],['專注','Idle',0],['出招','Attack1',0],
     ['受擊','HitHeavy',3],['眨眼','Idle',0]
   ];
   const zoom=document.createElement('button');
@@ -36,7 +36,9 @@ function createStage(){
   const setGrip=index=>{
     state.grip=index;
     state.detailAngle=0;
-    grip.textContent=['看手部','握劍 ›','左手 ›'][index];
+    const label=state.id==='xiang'||state.id==='wei'?'握劍':'右手';
+    grip.textContent=['看手部',label+' ›','左手 ›'][index];
+    grip.setAttribute('aria-label','手部特寫，切換'+label+'、左手和一般視角');
     grip.setAttribute('aria-pressed',String(index>0));
   };
   const closeup=active=>{
@@ -112,8 +114,8 @@ function createStage(){
       const pose=poses[state.pose];
       if(pose){
         f.state=pose[1];
-        f.age=pose[2];
         f.move=profiles[id].moves[f.state];
+        f.age=f.move?Math.min(f.move.start+2,f.move.activeEnd):pose[2];
         f.showcase=state.pose!==1;
       }
       actor(batch,f,pose?(state.pose===4?1.91:0):t,x,0,z,pose?state.angle+.16:yaw);
@@ -122,7 +124,8 @@ function createStage(){
         if(rig?.digits){
           // Orbit around the moving palm rather than the actor's feet.
           const right=state.grip===1;
-          const hand=rig.joints[right?'Gear_R':'Hand_L'];
+          const armed=id==='wei'||(id==='xiang'&&right)||(id==='sheng'&&!right);
+          const hand=rig.joints[(armed?'Gear':'Hand')+(right?'_R':'_L')];
           rig.joints[right?'Gear_R':'Gear_L'].bone.getWorldPosition(head);
           hand.bone.getWorldQuaternion(handRotation).multiply(inverse.copy(hand.post).invert());
           const angle=(right?-1.63:1.49)+state.detailAngle;
@@ -166,6 +169,6 @@ export function showModel(img,id,action=null){
   display.selectPose(-1);
   if(img.closest('.portrait-stage')){
     view.after(display.zoom,display.inspect,display.gripButton);
-    display.inspect.hidden=display.gripButton.hidden=id!=='xiang';
+    display.inspect.hidden=display.gripButton.hidden=display.classic;
   }
 }

@@ -52,3 +52,26 @@ test('shout follows the active move and recovers without stale facial weights',(
   assert.deepEqual(face('Knockdown',30),[0,0,0,1]);
   assert.deepEqual(face('GetUp',12),[1,0,0,0]);
 });
+
+for(const id of ['fu','sheng','qi','xuan','chi','min','wei','yun']){
+  test(id+' uses articulated digits, independent portrait UVs and four live shape keys',()=>{
+    const file=readFileSync(new URL('../assets/researchers/'+id+'.glb',import.meta.url));
+    const doc=JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
+    const bones=doc.skins[0].joints.map(i=>doc.nodes[i].name);
+    assert.equal(new Set(bones).size,47);
+    for(const side of ['L','R'])for(const digit of ['Thumb','Index','Middle','Ring','Little']){
+      for(let i=1;i<=(digit==='Thumb'?2:3);i++)assert.ok(bones.includes(digit+i+'_'+side));
+    }
+    const mesh=doc.meshes[0];
+    assert.deepEqual(mesh.extras.targetNames,['Focus','Blink','Kiai','Flinch']);
+    const face=mesh.primitives.find(p=>doc.materials[p.material].name.endsWith('portrait'));
+    const n=doc.accessors[face.attributes.POSITION].count;
+    assert.equal(doc.accessors[face.attributes.TEXCOORD_0].count,n);
+    for(const target of face.targets){
+      const a=doc.accessors[target.POSITION];
+      assert.equal(a.count,n);
+      assert.ok(a.max.some(v=>v>.0001)||a.min.some(v=>v<-.0001));
+    }
+    assert.ok(file.length<=3*1024*1024);
+  });
+}

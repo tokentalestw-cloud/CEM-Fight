@@ -6,8 +6,8 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
   try{
     const page=await browser.newPage({viewport:{width:932,height:430},isMobile:true,hasTouch:true,deviceScaleFactor:1.5});
     const errors=[];
-    let atlases=0;
-    page.on('response',r=>{if(r.ok()&&r.url().endsWith('/xiang-expressions.webp'))atlases++});
+    let atlases=0,castSheets=0;
+    page.on('response',r=>{if(r.ok()&&r.url().endsWith('/xiang-expressions.webp'))atlases++;if(r.ok()&&r.url().endsWith('/cast-expressions.webp'))castSheets++});
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(!r.ok()&&r.url().includes('researchers/'))errors.push(r.url())});
@@ -36,29 +36,35 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
         if(!rig.root.visible||peer.joints.Head.bone===rig.joints.Head.bone)throw Error('Shared pose');
         const meshes=[];
         rig.root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
-        if(meshes.length!==3||Object.keys(rig.joints).length!==(id==='xiang'?47:19))throw Error('Incomplete model '+id);
-        if(id==='xiang'){
+        if(meshes.length!==3||Object.keys(rig.joints).length!==47)throw Error('Incomplete model '+id);
+        {
           const joint=name=>rig.joints[name].bone;
           for(const side of ['L','R']){
-            const palm=joint(side==='R'?'Gear_R':'Hand_L');
+            const armed=id==='wei'||(id==='xiang'&&side==='R')||(id==='sheng'&&side==='L');
+            const palm=joint((armed?'Gear_':'Hand_')+side);
             for(const finger of ['Index','Middle','Ring','Little','Thumb']){
               if(joint(finger+'1_'+side).parent!==palm)throw Error('Loose finger '+finger);
             }
           }
           const tip=()=>joint('Index3_L').getWorldPosition(new T.Vector3());
-          const local=()=>joint('Hand_L').worldToLocal(tip());
-          const grip=()=>joint('Gear_R').worldToLocal(joint('Middle1_R').getWorldPosition(new T.Vector3()));
+          const local=()=>joint(['sheng','wei'].includes(id)?'Gear_L':'Hand_L').worldToLocal(tip());
+          const grip=()=>joint(['xiang','wei'].includes(id)?'Gear_R':'Hand_R').worldToLocal(joint('Middle1_R').getWorldPosition(new T.Vector3()));
           const startGrip=grip(),startLeft=local(),startRight=joint('Little3_R').quaternion.clone();
-          for(let age=0;age<=17;age++){
-            show({...f,state:'Attack1',move:profiles.xiang.moves.Attack1,age});
-            if(grip().distanceTo(startGrip)>1e-5)throw Error('Sword handle slipped');
-            if(age===7 && (local().distanceTo(startLeft)<.01 || startRight.angleTo(joint('Little3_R').quaternion)<.09))throw Error('Frozen grip');
+          const move=profiles[id].moves.Attack1;
+          let left=0,right=0;
+          for(let age=0;age<=move.end;age++){
+            show({...f,state:'Attack1',move,age});
+            if(grip().distanceTo(startGrip)>1e-5)throw Error('Grip slipped '+id);
+            left=Math.max(left,local().distanceTo(startLeft));
+            right=Math.max(right,startRight.angleTo(joint('Little3_R').quaternion));
           }
-          if(startLeft.distanceTo(local())>1e-5)throw Error('Recovery left fingers open');
+          if(id==='xiang' && (left<.01||right<.09))throw Error('Frozen sword grip');
+          if(left<.0001||right<.001)throw Error('Frozen grip '+id+' '+left+' '+right);
+          if(startLeft.distanceTo(local())>1e-5)throw Error('Recovery left fingers open '+id);
           show(f);
           if(meshes.filter(m=>m.geometry.morphAttributes.position).length!==1)throw Error('Unexpected costume morph targets');
           if(!rig.expression||rig.expression===peer.expression)throw Error('Shared face');
-          show({...f,state:'Attack1',move:profiles.xiang.moves.Attack1,age:7});
+          show({...f,state:'Attack1',move,age:move.start+1});
           show({...f,slot:1,state:'HitHeavy',age:2});
           if(rig.expression.join()!=='0,0,1,0'||peer.expression.join()!=='0,0,0,1')throw Error('Pose leakage');
           const atlas=meshes.find(m=>m.userData.cemExpression).material;
@@ -67,7 +73,7 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
           const {width,height}=shader.uniforms.cemAtlas.value.image;
           if(width!==1254||height!==1254)throw Error('Invalid expression atlas dimensions');
           show(f);
-        }else if(rig.expression)throw Error('Unexpected face binding '+id);
+        }
         // Check the actual imported armature, with model scale, yaw and root travel.
         for(const sign of [-1,1]){
           const foot=rig.joints[sign>0?'Foot_L':'Foot_R'].bone;
@@ -114,8 +120,8 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
       return [game.displayDamage,camera.astra.live.cast.slots.get(0).id,camera.astra.renderer.getContext().getError()];
     });
     assert.ok(result[0]>0);assert.equal(result[1],'xiang');assert.equal(result[2],0);
-    assert.equal(atlases,1);
-    assert.deepEqual(errors,[]);console.log('PASS WebGL, independent faces, one atlas and live damage',result);
+    assert.equal(atlases,1);assert.equal(castSheets,1);
+    assert.deepEqual(errors,[]);console.log('PASS WebGL, independent faces, one request per sheet and live damage',result);
 
     await page.goto(base+'/characters/?fighter=xiang&detail=1');
     const inspect=page.locator('#figure-expression');
@@ -136,7 +142,9 @@ const base=process.env.CEM_TEST_URL||'http://localhost:3000';
     await page.tap('#action');
     assert.equal(await page.getAttribute('#action','aria-pressed'),'true');
     await page.locator('#roster button').first().tap();
-    assert.equal(await inspect.isVisible(),false);assert.equal(await grip.isVisible(),false);
+    assert.equal(await inspect.isVisible(),true);assert.equal(await grip.isVisible(),true);
+    await inspect.tap();assert.equal(await inspect.innerText(),'微笑 ›');
+    await grip.tap();assert.equal(await grip.innerText(),'右手 ›');
     assert.deepEqual(errors,[]);console.log('PASS portrait pose inspection');
 
     await page.route('**/xiang-expressions.webp',route=>route.abort());

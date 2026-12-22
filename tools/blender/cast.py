@@ -10,18 +10,6 @@ data = json.loads(Path(source).read_text())
 art = Path(__file__).resolve().parents[2] / 'assets'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
-# Near eye, nose and lips on the *original portrait*, in image pixels.
-# Use the near eye on both sides, undo the turn of the face at the cheek.
-marks = {
-    'fu': (109,67,130,89,119,100,29, .17),
-    'sheng': (112,61,134,77,128,92,34, -.04),
-    'qi': (119,64,137,84,127,98,31, .27),
-    'xuan': (119,63,143,75,140,87,28, -.25),
-    'chi': (113,59,138,73,134,86,28, -.22),
-    'min': (109,52,133,69,129,82,31, -.12),
-    'wei': (103,61,125,78,123,88,25, -.17),
-    'yun': (102,53,128,68,125,80,24, -.20)
-}
 # Jacket shell, binding, sleeve, trousers, metal hardware
 dyes = {
  'xiang':('192942','199cf3','222946','242539','a9c5eb'),
@@ -120,37 +108,54 @@ def joint(upper,lower,y0,extent):
     return bind
 
 def head():
-    if id=='xiang':
-        sys.path.insert(0,str(Path(__file__).resolve().parent))
-        from xiang import sculpt
-        return sculpt(vert,poly)
-    ex,ey,nx,ny,mx,my,mw,a=marks[id]
-    w,h=materials[2].node_tree.nodes.get('Image Texture').image.size
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from xiang import sculpt
+    if id=='xiang':return sculpt(vert,poly)
+    face_range=sculpt(vert,poly,id)
     for item in data['models'][id]:
-        k=len(V); face=item['name']=='face'
-        for x,y,z,r,g,b,*coord in item['vertices']:
-            uv=(0,0)
-            if face:
-                u,v=coord
-                # Reproject cheek, lips and eyes separately to compensate
-                # for the original 3/4 view. No billboard or head card.
-                u=(u-.5)*256; v=(.5-v)*256
-                dx=min(74,abs(u))
-                px=ex+(47-dx)*.325
-                py=ey+(v+3)*.396+(px-ex)*a
-                for h0,h1,cx,cy,v0,scale in [(11,21,nx,ny,29,.37),(34,46,mx,my,57,mw/92)]:
-                    q=max(0,min(1,(v-h0)/(h1-h0)))
-                    xx=cx-min(56,abs(u))*scale
-                    yy=cy+min(11,(v-v0)*.368)+(xx-cx)*a
-                    px+=q*(xx-px);py+=q*(yy-py)
-                # The original drawing has no far temple. Return to an
-                # unmarked skin swatch on that side and below the jaw.
-                d=max(0,min(1,(abs(u)-69)/31))
-                px+=(ex-5-px)*d;py+=(ey+16-py)*d
-                uv=px/w,1-py/h
-            vert((x*.414,2.059+y*.46,z*.435-.005),'Head',(r,g,b),uv)
-        for tri in item['triangles']: poly(tuple(k+i for i in tri),2 if face else 0)
-def xiang_hood():
+        name=item['name']
+        if name=='face':continue
+        if name=='round' and .33<abs(item['vertices'][0][0])<.38:
+            continue # ear cartilage is now part of the head study
+        k=len(V)
+        hair=name.startswith('hair_')
+        cap=name=='round' and item['vertices'][0][0]==0
+        for j,(x,y,z,r,g,b,*coord) in enumerate(item['vertices']):
+            if cap:
+                # Keep the solid inner cap below the sculpted forelock.
+                z-=.12*max(0,min(1,z/.23))
+            pos=(x*.414,2.078+y*.46,z*.435-.005)
+            if hair:
+                # Each swept lock follows the fibre direction of a strip
+                # in the crown of the character's own front drawing.
+                lock=j//99
+                u=159+(lock*43)%95+17*cos(j%9*2*pi/9)
+                v=24+((j//9)%11)*3.2
+                gloss=min(1.08,.48+max(r,g,b)*7)
+                vert(pos,'Head',(gloss,gloss,gloss),(u/418,1-v/418))
+            else:
+                vert(pos,'Head',(r,g,b))
+        for tri in item['triangles']:poly(tuple(k+i for i in tri),2 if hair else 0)
+        if hair:
+            # Two thin tapered ribbons over each existing swept lock.
+            # Keep tips separate from the silhouette of the brow.
+            src=item['vertices']
+            for root in range(0,len(src)-98,99):
+                for side in (1,3):
+                    for n in range(1,11):
+                        t=n/10
+                        a=src[root+n*9+side];b=src[root+n*9+side+1]
+                        for k in (0,1):
+                            w=.34+.19*sin(n*.39+root)+k*.21*(1-t*t)
+                            x,y,z=[a[j]+w*(b[j]-a[j]) for j in range(3)]
+                            u=164+root%98+9*k
+                            vert((x*.421,2.078+y*.468,z*.445-.005),'Head',
+                                 (.91,.87,.86),(u/418,1-(31+25*t)/418))
+                        h=len(V)-1
+                        if n>1:poly((h-3,h-2,h,h-1),2)
+    return face_range
+
+def jacket_hood():
     # Fabric draped across the shoulder blades. The centre hangs below the
     # two collar seams. Return the top edge into a deep, dark lining.
     S='Spine'
@@ -160,6 +165,12 @@ def xiang_hood():
           (.91,-.249,'469eea'),(.94,-.248,'84ccf7'),(1,-.241,'2479d1'),
           (.97,-.213,'184179'),(.74,-.191,'172d56'),(.7,-.09,'101a34')]
     n=32
+    if id!='xiang':
+        edge=ivory if id=='xuan' else trim
+        fabric=coat if id=='chi' else edge
+        rows=[(t,z,black if i in (0,12,13,14) else metal if i==10 else
+               edge if i==9 else fabric if i not in (2,5,8) else coat)
+              for i,(t,z,c) in enumerate(rows)]
     for j,(t,z,color) in enumerate(rows):
         for i in range(n+1):
             u=i*2/n-1
@@ -170,6 +181,7 @@ def xiang_hood():
             vert((x,y,depth),S,color)
             k=len(V)-1
             if j and i:poly((k-n-2,k-1,k,k-n-1))
+    if id!='xiang':return
     # Form a raised shoulder yoke, welt seams and reflective chevrons.
     for s in (-1,1):
         line(S,(s*.153,1.686,-.157),(s*.234,1.732,-.11),.043,'285ca1')
@@ -190,11 +202,12 @@ def xiang_hood():
             for a,b in zip(coords,coords[1:]):
                 if a!=b:line(S,a,b,.0054,'c6e4ee')
 
-def xiang_gloves(s,x,D):
+def gloves(s,x,D):
     # Bind the sword hand around the actual grip, keeping the gauntlet
     # cuff on Hand_R. The left palm follows the wrist independently.
     side='R' if s<0 else 'L'
-    palm='Gear_R' if s<0 else D
+    weapon=id=='wei' or (id=='xiang' and s<0) or (id=='sheng' and s>0)
+    palm='Gear_'+side if weapon else D
     oval(D,(x,.999,0),(.056,.054,.059),'192337',12)
     oval(palm,(x+s*.033,.974,.012),(.036,.058,.086),'182035',14)
     # Raised leather welts and inset hard plates follow the metacarpals.
@@ -230,8 +243,67 @@ def xiang_gloves(s,x,D):
         segment=('Thumb1_' if j==0 else 'Thumb2_')+side
         line(segment,a,b,.042,'20273a')
         oval(segment,b,(.024,.023,.021),'2c394d',8)
-    box(D,(x+s*.072,.996,.016),(.012,.034,.103),'224769')
-    box(D,(x+s*.079,.998,.018),(.008,.01,.083),'56c8ff')
+    box(D,(x+s*.072,.996,.016),(.012,.034,.103),'224769' if id=='xiang' else coat)
+    box(D,(x+s*.079,.998,.018),(.008,.01,.083),'56c8ff' if id=='xiang' else trim)
+    if id in ('fu','sheng'):
+        # Reinforced striking plates follow the knuckles of the closed fist.
+        for i,name in enumerate(('Index','Middle','Ring','Little')):
+            key=name+'1_'+side
+            oval(key,(x+s*.07,.954,.079-.039*i),(.023,.03,.021),metal,8)
+        box(D,(x+s*.08,.99,.018),(.031,.073,.153),black)
+        box(D,(x+s*.098,.99,.018),(.011,.052,.13),trim)
+        for i in range(3):
+            box(D,(x+s*.105,.99,.06-i*.04),(.006,.036,.016),metal, (.38,0,0))
+
+
+def harness():
+    S='Spine'
+    # The back stays readable over the shoulder. Raised welts, two pieces
+    # of hardware, a tapered yoke, and the fighter's individual insignia.
+    for s in (-1,1):
+        line(S,(s*.219,1.735,-.09),(s*.131,1.54,-.15),.034,black)
+        line(S,(s*.131,1.54,-.15),(s*.163,1.288,-.11),.032,black)
+        line(S,(s*.203,1.691,-.124),(s*.139,1.549,-.162),.009,trim)
+        box(S,(s*.135,1.523,-.159),(.053,.073,.013),metal)
+        box(S,(s*.135,1.523,-.17),(.037,.047,.009),black)
+        line(S,(0,1.293,-.165),(s*.151,1.358,-.132),.018,trim)
+        line(S,(s*.151,1.36,-.132),(s*.192,1.41,-.104),.012,metal)
+        # Jacket placket and shoulder piping.
+        line(S,(s*.052,1.77,.126),(s*.148,1.868,.027),.021,metal)
+        line(S,(s*.198,1.77,.087),(s*.229,1.63,.074),.019,trim)
+    if id in ('sheng','xuan'):
+        for s in (-1,1):
+            for y in (1.46,1.676):
+                box(S,(s*.103,y,-.392),(.065,.048,.018),metal)
+                box(S,(s*.103,y,-.405),(.041,.023,.01),black)
+            line(S,(0,1.64,-.386),(s*.078,1.527,-.386),.016,trim)
+            line(S,(0,1.528,-.386),(s*.078,1.527,-.386),.016,trim)
+        if id=='xuan':
+            for s in (-1,1):
+                oval(S,(s*.179,1.359,-.264),(.051,.092,.052),'899748')
+                box(S,(s*.179,1.43,-.267),(.069,.035,.063),metal)
+    if id=='wei':
+        for s in (-1,1):
+            line(S,(s*.068,1.632,-.231),(-s*.029,1.724,-.242),.027,black)
+            line(S,(-s*.029,1.724,-.242),(s*.026,1.757,-.237),.015,metal)
+    if id=='min':
+        for s in (-1,1):
+            line(S,(s*.165,1.309,-.145),(s*.164,1.596,-.157),.016,trim)
+            box(S,(s*.16,1.37,-.156),(.039,.072,.025),metal)
+    if id in ('qi','chi'):
+        for i in range(12):
+            a=i*pi/6
+            box(S,(.071*cos(a),1.395+.071*sin(a),-.168),(.026,.014,.01),metal,(0,0,a))
+    if id=='yun':
+        for s in (-1,1):
+            for j in (0,1):
+                orb=(s*(.108-.031*j),1.413+.046*j,-.165)
+                oval(S,orb,(.019,.019,.019),ivory,8)
+                line(S,orb,(s*.047,1.403,-.169),.009,trim)
+    if id=='fu':
+        for s in (-1,1):
+            for j in range(3):
+                line(S,(s*.069,1.416+.024*j,-.159),(s*.117,1.443+.024*j,-.15),.011,trim)
 
 def body():
     S='Spine'; P='Pelvis'
@@ -239,7 +311,8 @@ def body():
         tube(joint('Head',S,1.906,.14),0,-.012,[(1.785,.111,.107),(1.858,.081,.089),
              (1.906,.073,.087),(1.949,.078,.094),(1.995,.09,.091)],'c78568')
     else:
-        tube(S,0,0,[(1.78,.115,.115),(1.90,.077,.091),(1.985,.078,.088)],skin)
+        tube(joint('Head',S,1.895,.14),0,-.019,[(1.78,.113,.117),(1.84,.084,.093),
+             (1.889,.071,.084),(1.93,.076,.094),(1.983,.086,.096)],'cf896c')
     tube(P,0,0,[(1.012,.176,.111),(1.08,.21,.147),(1.213,.204,.136)],trousers)
     width=1.17 if id=='sheng' else .94 if girl else 1
     tube(joint(S,P,1.21,.15),0,0,[(y,x*width,r) for y,x,r in [
@@ -249,10 +322,10 @@ def body():
     box(P,(0,1.199,.161),(.1,.063,.018),metal)
     box(P,(0,1.199,.174),(.07,.037,.013),black)
     hood=id in ('xiang','fu','wei','yun','xuan','chi')
-    if id=='xiang':
-        xiang_hood()
-    elif hood:
-        oval(S,(0,1.796,-.142),(.254,.127,.135),trim if id not in ('xuan','xiang') else ('386fb7' if id=='xiang' else ivory),24)
+    if hood:jacket_hood()
+    if id!='xiang':
+        harness()
+
     for s in (-1,1):
         if hood:
             line(S,(s*.102,1.782,.117),(s*.18,1.875,-.137),.079,trim if id!='xuan' else ivory)
@@ -347,17 +420,22 @@ def tails(s,b):
                 k=len(V)-1
                 if j and i:poly((k-steps-2,k-steps-1,k,k-1)[::s])
         return
-    for j,t in enumerate((0,.13,.45,.82,.97,1)):
-        k=len(V)
-        for i in range(17):
-            a=.516+(pi-.511)*i/16
-            r=.245+.146*t
-            x=s*r*sin(a);z=(.18+.112*t)*cos(a)-t*t*.082
-            y=1.246-length*t+.095*t*sin(a*3+.62)**2
-            vert((x,y,z),{b:t,'Pelvis':1-t},metal if i==0 or j==5 else trim if i==1 or j==4 else coat)
-            if j and i:
-                f=len(V)-1
-                poly((f-18,f-17,f,f-1)[::s])
+    # Bound panels with profile-specific pleats, side slits and lining.
+    flare=.103 if id in ('min','qi','chi') else .064
+    for j,t in enumerate((0,.07,.21,.39,.56,.76,.86,.91,.966,.991,1)):
+        for i in range(25):
+            u=i/24
+            a=.52+(pi-.52+.13*t)*u
+            fold=(.003+.013*t)*sin(7*pi*u+.68*t+s*.22)
+            r=.242+flare*t+fold
+            x=s*r*sin(a);z=(.185+flare*.74*t+fold)*cos(a)-t*t*.085
+            y=1.246-length*t+min(.091,.28*length)*t*sin(a*3+.62)**2+.21*length*u**9*t*t
+            binding=metal if i==0 or j==9 else trim if i==1 or j==8 else black if j==10 else coat
+            if id=='qi' and abs(abs(i-8)-abs(j-6))==0 and j in (4,5,6,7):
+                binding=metal
+            vert((x,y,z),{b:t,'Pelvis':1-t},binding)
+            f=len(V)-1
+            if j and i:poly((f-26,f-25,f,f-1)[::s])
 def legs(s,T,K,F):
     x=s*.125
     tube(joint(T,K,.63,.226),x,0,[(.237,.072,.073),(.271,.083,.08),(.306,.089,.09),
@@ -405,19 +483,9 @@ def arms(s,A,B,D):
     box(A,(x+s*.104,1.667,0),(.018,.102,.102),black,(.785,0,0))
     for sign in (-1,1):line(A,(x+s*.115,1.701,0),(x+s*.115,1.637,sign*.032),.009,ivory)
     line(A,(x+s*.115,1.637,-.032),(x+s*.115,1.637,.032),.009,ivory)
-    glove=id in ('fu','sheng')
     tube(B,x,0,[(1.01,.072,.081),(1.05,.084,.085),(1.103,.076,.081)],black)
     tube(B,x,0,[(1.054,.084,.086),(1.08,.079,.086)],trim)
-    if id=='xiang':
-        xiang_gloves(s,x,D)
-        return
-    oval(D,(x,.958,.016),(.093 if glove else .07,.095,.092),black)
-    for n in range(4):
-        q=.08-n*.04
-        oval(D,(x-s*.024,.914,q),(.062,.049,.026),trim if glove else '3d3540',8)
-    oval(D,(x-s*.048,.974,.073),(.044,.062,.044),'4b3d3e')
-    box(D,(x+s*(.087 if glove else .066),.971,.025),(.032,.081,.109),trim if glove else coat)
-    box(D,(x+s*(.105 if glove else .082),.969,.025),(.012,.039,.04),metal,(.78,0,0))
+    gloves(s,x,D)
 def gear(s,G):
     x=s*shoulder
     if id=='xiang' and s<0 or id=='wei':
@@ -449,9 +517,19 @@ def gear(s,G):
     if id=='yun' and s>0:
         box(G,(x,.993,.183),(.244,.03,.315),black,(.43,0,0))
         box(G,(x,1.013,.193),(.204,.018,.275),trim,(.43,0,0))
+        for i in range(6):
+            a=i*pi/3
+            pos=(x+.068*cos(a),1.027-.027*sin(a),.193+.061*sin(a))
+            oval(G,pos,(.013,.011,.013),ivory,8)
+            line(G,pos,(x,1.027,.193),.006,ivory)
     if id in ('qi','min','xuan') and s>0:
         col={'qi':'57266b','min':'183d50','xuan':'335e32','yun':'602032'}[id]
         for j in (-1,1):
+            # Raised leaves, page rules and gilt lettering on the open book.
+            for i in range(5):
+                k=.114+i*.039
+                y=1.027+.315*(k-.174)
+                line(G,(x+j*.058,y-.012,k),(x+j*.179,y+.027,k),.006,col)
             box(G,(x+j*.11,.975,.17),(.222,.056,.298),col,(.3,0,j*.33))
             box(G,(x+j*.11,1.002,.182),(.203,.049,.27),ivory,(.3,0,j*.33))
             box(G,(x+j*.11,.975,.32),(.19,.034,.022),metal,(0,0,j*.33))
@@ -518,7 +596,7 @@ def assemble():
     mod=obj.modifiers.new('Pose','ARMATURE');mod.object=rig
     if face_range:
         from expressions import build
-        build(obj,*face_range)
+        build(obj,*face_range,identity=None if id=='xiang' else id)
     obj.select_set(True)
     return obj
 
@@ -529,7 +607,7 @@ for index,id in enumerate(data['models']):
     girl=id in ('xuan','chi','wei','yun')
     shoulder=.33 if id=='sheng' else .267 if girl else .289
     coat,trim,sleeve,trousers,metal=dyes[id]
-    portrait=Path(__file__).resolve().with_name('xiang_front.png') if id=='xiang' else id+'_portrait.png'
+    portrait=Path(__file__).resolve().with_name('xiang_front.png') if id=='xiang' else Path(__file__).resolve().parent/'faces'/(id+'.jpg')
     materials=[material(id+' • dye'),material(id+' • tailoring',id+'_idle.png'),
                material(id+' • portrait',portrait)]
     W,H=materials[1].node_tree.nodes.get('Image Texture').image.size
@@ -541,7 +619,7 @@ for index,id in enumerate(data['models']):
     bpy.ops.export_scene.gltf(filepath=str(art/'researchers'/(id+'.glb')),export_format='GLB',use_selection=True,
         export_animations=False,export_skins=True,export_morph=True,
         export_morph_normal=False,export_try_sparse_sk=True,export_vertex_color='MATERIAL',export_all_vertex_colors=False,
-        export_image_format='JPEG' if id=='xiang' else 'AUTO', export_jpeg_quality=95)
+        export_image_format='JPEG', export_jpeg_quality=95)
     if id=='xiang':
         from expressions import preview_material
         preview_material(obj, art/'researchers'/'xiang-expressions.webp')

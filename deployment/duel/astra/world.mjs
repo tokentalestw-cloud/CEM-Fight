@@ -87,7 +87,7 @@ export class World{
     this.focus=new T.Vector3();
     this.cam=new T.Vector3();
     this.yaws=[];
-    this.projected=[];this.rendered=[];this.sweeps=[];
+    this.projected=[];this.rendered=[];this.sweeps=[];this.offhand=[];
     if(gl.getContextAttributes()?.stencil)this.cue=new OcclusionCue();
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
@@ -96,6 +96,7 @@ export class World{
     this.specials.reset();
     for(const p of this.pool)p.life=0;
     for(const strip of this.sweeps)strip?.reset();
+    for(const strip of this.offhand)strip?.reset();
     for(const a of this.arcs)a.visible=false;
     this.shake=this.slow=this.cine=this.flash.intensity=0;
     this.labels.length=0;this.framed=false;this.yaws.length=0;
@@ -327,6 +328,7 @@ export class World{
       for(const s of [-1,1])b.part('box',0x473b35,X(p.x)+.29*s,.39,Z(p.y),.067,.81,.86);
     }
     for(const strip of this.sweeps)if(strip)strip.mesh.visible=false;
+    for(const strip of this.offhand)if(strip)strip.mesh.visible=false;
     for(const f of game.players){
       const old=previous?.[f.slot],x=X(mix(old?.x,f.x,alpha)),y=mix(old?.z,f.z,alpha)/48,z=Z(mix(old?.y,f.y,alpha));
       const slot=f.slot;
@@ -353,10 +355,15 @@ export class World{
       const frame=poseAge(f,old,alpha);
       actor(b,f,t,x,y,z,this.yaws[slot],combatScale,gait,frame);
       const rig=b.cast.slots.get(slot)?.rig;
-      if(!this.reduced && rig?.root.visible && (f.id==='xiang'||f.id==='wei'||f.id==='fu')){
+      const swinging=!this.reduced&&rig?.root.visible&&f.move;
+      if(swinging){
         const strip=this.sweeps[slot]??=new Sweep(this.scene);
         strip.update(f,rig,frame);
       }else this.sweeps[slot]?.reset();
+      if(swinging&&f.id==='wei'){
+        const second=this.offhand[slot]??=new Sweep(this.scene);
+        second.update(f,rig,frame,true);
+      }else this.offhand[slot]?.reset();
       for(let i=0;i<3;i++){
         const r=combatScale*(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);

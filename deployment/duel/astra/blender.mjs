@@ -7,14 +7,16 @@ import {clone} from './build/SkeletonUtils.mjs';
 
 import {bindExpressionMaterial,expression} from './expressions.mjs';
 
-async function expressionAtlas(){
+// One texture per art sheet, shared by the roster and every active fighter.
+const sheets=new Map();
+async function expressionAtlas(key){
   try{
-    const atlas=await new T.TextureLoader().loadAsync('/duel/art/researchers/xiang-expressions.webp');
+    const atlas=await new T.TextureLoader().loadAsync('/duel/art/researchers/'+key+'-expressions.webp');
     atlas.flipY=false;
     atlas.colorSpace=T.SRGBColorSpace;
     return atlas;
   }catch{
-    console.warn('R03 expressions unavailable, retaining the original smile');
+    console.warn(key+' expressions unavailable, retaining the original smile');
     return null;
   }
 }
@@ -22,9 +24,11 @@ const sources=new Map(), loader=new GLTFLoader();
 export function loadResearcher(id,detail=false){
   const key=detail?id+'-portrait':id;
   if(!sources.has(key)){
+    const sheet=id==='xiang'?'xiang':'cast';
+    if(!sheets.has(sheet))sheets.set(sheet,expressionAtlas(sheet));
     const request=Promise.all([
       loader.loadAsync('/duel/art/researchers/'+id+'.glb'),
-      id==='xiang'?expressionAtlas():null,
+      sheets.get(sheet),
       detail?null:fetch('/duel/art/researchers/'+id+'.lod.bin')
         .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
     ]).then(([{scene},atlas,lod])=>{
@@ -41,10 +45,10 @@ export function loadResearcher(id,detail=false){
           emissiveMap:m.map,emissive:face?skinLight:m.map?0x716f75:0x000000,
           color:face?0xc8bcb8:m.map?0xe6e6e6:0xffffff
         });
-        if(face)bindExpressionMaterial(o,atlas);
+        if(face)bindExpressionMaterial(o,atlas,id);
         // The GLB exporter emits empty targets even for the separate costume
         // primitives. Avoid allocating four floating-point textures for them.
-        if(id==='xiang' && !o.userData.cemExpression && o.morphTargetDictionary?.Kiai===2){
+        if(!o.userData.cemExpression && o.morphTargetDictionary?.Kiai===2){
           o.geometry.morphAttributes={};
           delete o.morphTargetInfluences;
           delete o.morphTargetDictionary;
@@ -108,16 +112,25 @@ class Rig {
     const {bone,pre,post}=this.joints['Foot'+suffix];
     bone.quaternion.copy(pre).multiply(q).multiply(post);
   }
-  hands(t,m){
+  hands(t,m,id){
     const {guard,wind,strike,run,jump,hit,down,posing}=m;
     const closing=Math.min(1,wind*1.2+strike*1.45);
     // Local Z flexion straightens the authored closed grip. Angle limits
     // preserve contact with the hilt even when the little finger relaxes.
     for(const {sign,thumb,chains} of this.digits){
-      const sword=sign===-1;
+      const sword=id==='wei'||(id==='xiang'&&sign===-1);
+      const book=sign===1&&['qi','min','xuan','yun'].includes(id);
       let open;
       if(sword){
         open=(guard?.025:posing?.27:run?.14:.21+.022*Math.sin(t*3))*(1-closing);
+      }else if(id==='fu'){
+        open=(posing?.33:guard?.03:run?.18:.09)*(1-closing)+.36*down;
+      }else if(id==='sheng'){
+        open=sign===1?.042*(1-closing):.35*(1-closing)+.08*strike;
+      }else if(book){
+        open=.72+.09*strike-.13*wind;
+      }else if(id!=='xiang'){
+        open=(posing?.58:guard?.37:run?.33:.56)+.38*strike-.28*wind+.036*Math.sin(4*t+sign);
       }else{
         const rest=posing?.85:guard?.08:hit?.59:jump?.76:run?.28:.46+.047*Math.sin(t*3);
         open=rest*(1-closing)+.89*strike+.24*wind+.16*down;
@@ -140,7 +153,7 @@ class Rig {
     const step=feet?.step??m.step;
     const {id}=f,sword=id==='xiang'||id==='wei',boxer=id==='fu',tank=id==='sheng';
     if(this.expression)expression(this.expression,f,t,m);
-    if(this.digits)this.hands(t,m);
+    if(this.digits)this.hands(t,m,id);
     const age=m.age??0;
     const hard=f.state==='HitHeavy'||f.state==='Launch'||f.state==='GuardBreak';
     const impact=hit?Math.max(0,1-age/(hard?17:11)):0;
@@ -233,6 +246,17 @@ class Rig {
       }else{
         upper+=.47*strike-.42*wind;
         elbow-=.56*action;
+      }
+      // The free hand traces the spell while the left supports the prop.
+      // Keep gestures additive to the move clock, including recovery.
+      if(action&&!down){
+        if(id==='wei'&&!lead){upper+=.65*wind-.31*follow;out+=.47*strike}
+        if(id==='sheng'&&lead){elbow-=.68*wind;out+=.27*strike}
+        if(id==='qi'&&lead){upper-=1.09*wind+.55*strike;out+=.46*follow}
+        if(id==='xuan'&&lead){upper-=.29*wind+.96*strike;out+=.43*strike}
+        if(id==='chi'){upper-=(lead?.8:.24)*strike;out+=.33*wind+.45*follow}
+        if(id==='min'&&lead){upper-=.67*action;elbow-=.57*wind;out-=.18*wind}
+        if(id==='yun'&&lead){upper-=.84*wind+.49*strike;elbow-=.39*follow}
       }
       this.rotate('Upper'+l,upper,-s*(.04+.19*strike),s*out);
       this.rotate('Fore'+l,elbow,-s*(guard?.4:.07),-s*.04);

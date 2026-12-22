@@ -3,8 +3,29 @@ on the centre line. All surfaces deform with the existing Head bone."""
 from math import sin, cos, pi, exp, copysign, asin
 from mathutils import Vector
 
-def sculpt(vert, poly):
+# Front drawing landmarks in the 418px source tiles: centre line, eyes,
+# nose, mouth, chin and spacing; then cheek width, jaw taper and nose depth.
+faces={
+    'fu':    (226,204,281,320,397,55,1.035,.98,.99),
+    'sheng': (222,198,268,312,399,57,1.09,1.045,1.04),
+    'qi':    (226,188,258,305,391,56,1.038,.995,.96),
+    'xuan':  (223,190,262,307,386,57,1.015,.94,.82),
+    'chi':   (226,190,260,305,385,59,1.01,.96,.87),
+    'min':   (225,186,266,310,394,57,1.065,1.035,1.07),
+    'wei':   (215,194,271,314,392,56,1.016,.945,.88),
+    'yun':   (224,194,270,312,391,58,1.02,.965,.87)
+}
+
+def sculpt(vert, poly, identity=None):
+    if identity:
+        cx,eye,nose,mouth,chin,spacing,width,jaw,bridge=faces[identity]
     def point(x,y,z,uv=None,color='ffffff'):
+        if identity:
+            taper=max(0,min(1,(y-605)/310))
+            x*=width*(1+(jaw-1)*taper)
+            tex=((uv[0]+.5)/418,1-(uv[1]+.5)/418)
+            return vert((x*.000423,2.087+(480-y)*.000378,z*.000426-.009),
+                        'Head',color,tex)
         if uv and uv[1]<300:color='e1e6f1'
         tex=((uv[0]+.5)/1254,1-(uv[1]+.5)/1254) if uv else (0,0)
         return vert((x*.000423,2.092+(480-y)*.000389,z*.000426-.009),
@@ -61,7 +82,18 @@ def sculpt(vert, poly):
                 # Allow a small amount of texture travel along the cheeks.
                 px=copysign(rx*.759934+(edge-rx*.759934)*sin((.65-cos(a))*2.41661),x)
                 if cos(a)<0: px=copysign(edge*(.88+.12*cos(cos(a)*1.08)),x)
-            row.append(point(x,y,z,(center+px*.972,py)))
+            if identity:
+                # Wrap only as far as clear cheek skin. The lower jaw
+                # converges within the chin, away from neck and background.
+                z+=(bridge-1)*(46*bell(x,y-551,44,112)+64*bell(x,y-637,56,46))*max(0,cos(a))
+                py=mix([(46,48),(380,eye-43),(480,eye),(675,nose),
+                        (782,mouth),(938,chin-17),(995,chin-8)],y)[0]
+                edge=min(102,rx*.34)
+                px=copysign(min(edge,abs(px)*spacing/135),x)
+                if cos(a)<.51: px=copysign(edge,x)
+                row.append(point(x,y,z,(cx+px,py)))
+            else:
+                row.append(point(x,y,z,(center+px*.972,py)))
         if j==0:start=row[0]
         prev=band(prev,row)
         if j in (0,58):poly(tuple(row[::1 if j==0 else -1]),2)
@@ -81,9 +113,15 @@ def sculpt(vert, poly):
                 v=r*cos(a)
                 x=s*(depth-16*v-24*u)
                 z=-12+63*u+14*v
-                row.append(point(x,597+104*v,z,((967 if s>0 else 292)-s*17*u,663+49*v)))
+                if identity:
+                    row.append(point(x,597+104*v,z,(cx+s*(87-8*u),eye+46+21*v),
+                                     'e99e93' if r<.6 else 'ffe4cf'))
+                else:
+                    row.append(point(x,597+104*v,z,((967 if s>0 else 292)-s*17*u,663+49*v)))
             prev=band(prev,row[::s])
         poly(tuple(prev),2)
+
+    if identity:return face_range
 
     # Hair volume and individual swept locks. The front samples the illustrated
     # fringe directly. Side and back locks sample hair-only strips near the crown.

@@ -1,7 +1,7 @@
 """R03 facial shape keys. Rig-local face coordinates match xiang.sculpt."""
 from math import exp
 
-def build(obj, start, end):
+def build(obj, start, end, identity=None):
     basis = obj.shape_key_add(name='Basis', from_mix=False)
     focus, blink, cry, pain = [obj.shape_key_add(name=n, from_mix=False)
                               for n in ('Focus', 'Blink', 'Kiai', 'Flinch')]
@@ -12,7 +12,7 @@ def build(obj, start, end):
         if vy > -.024:
             continue
         x = abs(vx/.000423)
-        y = 480-(vz-2.092)/.000389
+        y = 480-(vz-2.087)/.000378 if identity else 480-(vz-2.092)/.000389
         side = 1 if vx > 0 else -1
         def patch(cx,cy,w,h):
             return exp(-(((x-cx)/w)**2+((y-cy)/h)**2))
