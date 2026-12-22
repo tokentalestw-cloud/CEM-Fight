@@ -1,5 +1,6 @@
 // Visual-only: cast phase comes from the fighter's move, trajectory from the
 // live projectile, sparks from confirmed events. No independent damage clock.
+import {attachmentScale as fit} from './forward.mjs';
 import {SkillLayer} from './skill-layer.mjs';
 import {decoySpec} from '../training/skill-slice.mjs';
 const {sin,cos,PI,min,max,abs}=Math, tau=2*PI;
@@ -85,7 +86,7 @@ export class Specials extends SkillLayer{
     if(a<0){
       const r=radius*(1.24-.79*pre);
       this.orbit(x,y+.08,z,r,c,.83*pre,phase,.17+pre*.52);
-      this.stamp(id,charge[id][i],x+d*.66,y+1.23,z,dir*(.52+.8*pre),.78*pre,dir*.32);
+      this.stamp(id,charge[id][i],x+d*.66*fit,y+1.23*fit,z,dir*fit*(.52+.8*pre),.78*pre,dir*.32);
       return;
     }
     const reach=max(.7,m.box[1]/48),p=x+d*reach*.57;
@@ -94,13 +95,13 @@ export class Specials extends SkillLayer{
         this.stamp(id,'fire',x-d*.31,y+.51,z,dir*(1.77+1.65*u),opacity,.55*dir,.72,.76,.34);
         this.orbit(x,y+.11,z,.7+u*1.85,c,opacity,phase,.76*(1-u));
       }else{
-        this.stamp(id,'fire',x+d*.48,y+1.09,z,dir*(1.15+u),opacity*.83,.63*dir,.71);
+        this.stamp(id,'fire',x+d*.48*fit,y+1.09*fit,z,dir*(1.15+u),opacity*.83,.63*dir,.71);
         if(big)this.orbit(x,.15,z,1.7,c,.74*opacity,phase,1.54);
       }
     }else if(id==='sheng'){
       const slam=clamp((a-16)/5),wall=big?1.5*(1-slam)*u:0;
-      this.stamp(id,['charge','counter','tower'][i],x+d*(.84+.48*slam),y+.98+wall,z,
-        dir*[1.18,2.26,2.56][i],.95*opacity,dir*(i===0?.21:0));
+      this.stamp(id,['charge','counter','tower'][i],x+d*(.84*fit+.48*slam),y+.98*fit+wall,z,
+        dir*fit*[1.18,2.26,2.56][i],.95*opacity,dir*(i===0?.21:0));
       if(i===0||slam>.3){
         this.stamp(id,slam?'shock':'debris',x+d,y+.13,z,dir*(slam?5.55:2.76),opacity,0,.5,.8);
         this.orbit(x+d,.12,z,slam?3.3*u:1.26,c,.84*opacity,phase);
@@ -160,7 +161,7 @@ export class Specials extends SkillLayer{
         this.orbit(p,.15,z,(i===1?2.68:1.25)*(1-.57*u),c,opacity,-phase*2,.41);
       }
     }else if(id==='min'){
-      this.stamp(id,i===1?'rewind':'book',x+d*.78,y+1.48,z,dir*(1.67+.61*u),opacity,i===1?-phase*2:0);
+      this.stamp(id,i===1?'rewind':'book',x+d*.78*fit,y+1.48*fit,z,dir*fit*(1.67+.61*u),opacity,i===1?-phase*2:0);
       if(i===1||big)this.orbit(x,.14,z,1.63,c,.88*opacity,-phase,1.1);
       if(big)for(let j=0;j<3;j++){
         const angle=phase*1.41+j*tau/3;
@@ -255,7 +256,7 @@ export class Specials extends SkillLayer{
       this.orbit(x,y+.06,z,1.13,color[f.id],.79*a,r,.46);
       if(!f.move){
         const shield=f.id==='sheng';
-        this.stamp(f.id,shield?'counter':'rear',x+f.face*.76,y+.94,z,f.face*this.side*1.85,a*.56);
+        this.stamp(f.id,shield?'counter':'rear',x+f.face*.76*fit,y+.94*fit,z,f.face*this.side*1.85*fit,a*.56);
       }
     }
     if(f.immobilizedUntil<=tick||!f.immobilizedUntil)return false;
@@ -264,10 +265,10 @@ export class Specials extends SkillLayer{
     const life=f.immobilizedUntil-tick,k=clamp(life/8);
     if(id==='chi')return true; // Cast already has the moving fingers.
     if(id==='qi'){
-      this.stamp(id,'cube',x,y+.85,z,1.69,.68*k);
+      this.stamp(id,'cube',x,y+.85*fit,z,1.69*fit,.68*k);
       if(life<10)this.stamp(id,'shards',x,y+1.18,z,3.5-1.4*k,1-k);
     }else{
-      this.stamp(id,'cuff',x,y+.58,z,1.42,.94*k);
+      this.stamp(id,'cuff',x,y+.58*fit,z,1.42*fit,.94*k);
     }
     return true;
   }

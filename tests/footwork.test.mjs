@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {combatScale} from '../deployment/duel/astra/forward.mjs';
 import {Footwork} from '../deployment/duel/astra/footwork.mjs';
 import {profiles} from '../deployment/duel/training/moves.mjs';
 
-const pose={scale:.9,run:true,wind:0,strike:0,slash:0,crouch:0};
+const pose={scale:combatScale,run:true,wind:0,strike:0,slash:0,crouch:0};
 for(const state of ['Walk','RunLoop']){
   test(state+' keeps each support foot still in scene space, with opposite arm leading',()=>{
     const gait=new Footwork();
@@ -24,9 +25,9 @@ for(const state of ['Walk','RunLoop']){
     }
   });
 }
-test('nine rigs maintain reachable legs and a seamless cycle at both presentation scales',()=>{
+test('nine rigs maintain reachable legs and a seamless cycle at current, previous and showcase scales',()=>{
   for(const id of ['xiang','wei','fu','chi','qi','yun','sheng','min','xuan']){
-    for(const scale of [.9,1]){
+    for(const scale of [combatScale,.9,1]){
       const gait=new Footwork();
       let start;
       for(let i=0;i<=120;i++){

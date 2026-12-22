@@ -62,6 +62,10 @@ test('training opening frame leaves space for controls and places the opponent a
     feet.project(w.camera);head.project(w.camera);
     const ratio=(head.y-feet.y)/2;
     assert.ok(ratio>.16 && ratio<.25);
+    const oldHead=frame(w,g.players,0);
+    oldHead.y+=2.27*.90;
+    const prior=(oldHead.project(w.camera).y-feet.y)/2;
+    assert.ok(ratio/prior>.88 && ratio/prior<.91);
     assert.ok(feet.y>-.55 && feet.y<-.12 && Math.abs(feet.x)<.2);
     const enemy=g.players[1];
     const target=new Vector3((enemy.x-480)/48,0,(enemy.y-370)/48).project(w.camera);

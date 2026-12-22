@@ -3,7 +3,7 @@ import {Sweep} from './sweep.mjs';
 import {kick,applyImpulse,poseAge} from './impact.mjs';
 import {setback} from './grounds.mjs';
 import {arrangeBars,drawBars,placeDamage,OcclusionCue} from './visibility.mjs';
-import {combatScale,forwardSide} from './forward.mjs';
+import {attachmentScale,combatScale,forwardSide} from './forward.mjs';
 import {BlenderCast} from "./blender.mjs";
 import {campusHuman} from './campus-enemies.mjs';
 import {labCast,labProjectile} from './lab-effects.mjs';
@@ -306,7 +306,7 @@ export class World{
       if(p.hp<=0)continue;
       if(p.decoy){
         if(art.ready('xuan')){
-          art.stamp('xuan','decoy',X(p.x),.02,Z(p.y),1.48,1,0,.5,.99);
+          art.stamp('xuan','decoy',X(p.x),.02,Z(p.y),1.48*attachmentScale,1,0,.5,.99);
           continue;
         }
         b.part('rod',0x417859,X(p.x),.52,Z(p.y),.26,1.07,.26);
