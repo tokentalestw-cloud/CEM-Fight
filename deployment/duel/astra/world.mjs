@@ -1,3 +1,4 @@
+import {setback} from './grounds.mjs';
 import {arrangeBars,drawBars,OcclusionCue} from './visibility.mjs';
 import {combatScale,forwardSide} from './forward.mjs';
 import {BlenderCast} from "./blender.mjs";
@@ -250,7 +251,9 @@ export class World{
     this.track(game.players,hero,dt,w/h,game.focusSlot??0);
     b.reset();
     const t=game.tick/60;
+    b.push(0,0,-setback);
     districtMotion(b,game.map,this.time);
+    b.pop();
     if(game.map==='ch2_stage01'){
       traffic(b,this.time);
     }

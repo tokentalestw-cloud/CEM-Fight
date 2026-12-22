@@ -41,10 +41,10 @@ def resolve_cosmetics(character, value):
     }
 
 
-GROUND_MIN_Y = 250.0
-GROUND_MAX_Y = 485.0
-ARENA_MIN_X = 18.0
-ARENA_MAX_X = 942.0
+GROUND_MIN_Y = 130.0
+GROUND_MAX_Y = 658.0
+ARENA_MIN_X = -288.0
+ARENA_MAX_X = 1248.0
 
 # Substantial HP pools for tactical, satisfying fights
 CHARACTER_HP = {

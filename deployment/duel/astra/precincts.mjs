@@ -54,7 +54,7 @@ export function precinct(b,n,wall){
   if(n!==3){
     for(const s of pair){
       wing(s*14,-16.5,0,6,n===1?2:n>=4?4:3,wall);
-      wing(s*22,-5,-s*PI/2,8,2+n%2,wall);
+      wing(s*34,-5,-s*PI/2,8,2+n%2,wall);
     }
   }
   if(n===0){

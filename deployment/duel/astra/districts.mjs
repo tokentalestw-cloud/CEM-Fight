@@ -1,3 +1,4 @@
+import {setback} from './grounds.mjs';
 // Landmarks sit behind the shared combat boundary. No scenery participates in hit tests.
 export function landmarks(b,n){
   const box=b.part.bind(b,'box'), rod=b.part.bind(b,'rod'),part=b.part.bind(b);
@@ -136,6 +137,7 @@ export function landmarks(b,n){
   }else{
     const energy=n===5?0x3be4ff:0xff4770;
     const boss=n===6;
+    b.push(0,0,setback);
     // Machine bays on the reverse approach. Keep the rail below the
     // camera sightline, including the far ends of the playable lanes.
     for(let i=-6;i<=6;i++){
@@ -153,6 +155,7 @@ export function landmarks(b,n){
         }
       }
     }
+    b.pop();
     for(let i=-6;i<=6;i++){
       const x=i*4;
       part('tech',0x577184,x,5.6,-17,3.981,13,3.98);

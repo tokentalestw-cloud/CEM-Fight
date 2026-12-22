@@ -1,3 +1,4 @@
+import {gateZ,islandScale} from './grounds.mjs';
 import * as T from './build/three.module.min.js';
 import {citySurface,randomStream} from './materials.mjs';
 const {sin,cos,PI}=Math;
@@ -121,7 +122,7 @@ function band(g,r,width,y,color){
   });
 }
 export function gateModel(scene){
-  const group=new T.Group();group.position.z=-8.5;
+  const group=new T.Group();group.position.z=gateZ;
   fort(group);
   const plaza=new Surface();
   plaza.grid(144,18,(u,v)=>{
@@ -129,7 +130,7 @@ export function gateModel(scene){
     const edge=Math.hypot(Math.max(0,Math.abs(x)-6.6),Math.max(0,Math.abs(z)-3.8));
     return [x,0,z,0xffffff,x/7.5,z/7.5,1-.57*Math.exp(-edge*1.65)];
   });
-  const island=new T.Group();island.scale.set(1.21,1,1.21);group.add(island);
+  const island=new T.Group();island.scale.set(islandScale,1,islandScale);group.add(island);
   plaza.mesh(island,citySurface(false));
   const road=new Surface();
   band(road,16,7.7,-.12,0x38474b);
@@ -151,7 +152,7 @@ export function gateModel(scene){
 
 export function gateDetail(b){
   const p=b.part.bind(b),box=p.bind(null,'box'),rod=p.bind(null,'rod');
-  b.push(0,0,-8.5);
+  b.push(0,0,gateZ);
   box(stone,0,4.18,0,13.59,.28,7.89);
   box(0x776657,0,4.34,0,13.27,.11,7.62);
   box(red,0,5.33,0,8.9,2.03,3.71);
@@ -208,7 +209,7 @@ export function gateDetail(b){
     b.pop();
   }
   for(let i=0;i<30;i++){
-    const a=tau*i/30,r=34+(i%3),h=9+(i*19%8);
+    const a=tau*i/30,r=47+(i%3),h=9+(i*19%8);
     b.push(sin(a)*r,0,cos(a)*r,0,a);
     box([0xddcbb1,0xc8c3b6,0x9a9e96,0xf1d8b4][i%4],0,h/2,0,5.33,h,5);
     box(0xeedcbc,0,h,0,5.6,.26,5.22);
@@ -224,8 +225,8 @@ export function gateDetail(b){
 
 export function traffic(b,time){
   for(let i=0;i<12;i++){
-    const a=i*.524+time*.103+(i%2)*.18,r=(i%2?18.06:21.46)*1.21;
-    b.push(r*sin(a),-.11,r*cos(a)-8.5,0,PI/2+a,0,.82);
+    const a=i*.524+time*.103+(i%2)*.18,r=(i%2?18.06:21.46)*islandScale;
+    b.push(r*sin(a),-.11,r*cos(a)+gateZ,0,PI/2+a,0,.82);
     const p=b.part.bind(b),color=[0xf2a91b,0xdcdedb,0x843d21,0x234047][i%4];
     p('shade',0x161219,0,.013,0,1.73,2.96,1,-PI/2);
     p('trim',color,0,.51,0,1.62,.64,3.22);

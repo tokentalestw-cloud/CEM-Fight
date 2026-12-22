@@ -1,3 +1,4 @@
+import {landscaping,setback} from './grounds.mjs';
 import {precinct} from './precincts.mjs';
 import {gateDetail} from "./east-gate.mjs";
 import {landmarks} from "./districts.mjs";
@@ -16,6 +17,7 @@ export function campus(b,scene,map,label){
   label.visible=!zone&&n!==3;
   const signs=[[4.78,-9.63],[4.16,-11.6],[4.67,-7.18],[4,-10],[8.19,-13.4],[3.8,-7.86]];
   label.position.set(0,...(signs[n]??signs[0]));
+  label.position.z-=setback;
   const index=n>=0?n:lab?4+Number(map.slice(-1))%2:0;
   const wall=walls[index];
   const part=b.part.bind(b), box=part.bind(null,'box');
@@ -27,6 +29,7 @@ export function campus(b,scene,map,label){
   b.reset();
   scene.background.set(lab?0x345278:zone===4?0x88b9ad:index===3?0xffd1a9:0x95d9fa);
   scene.fog.color.set(lab?0x596a8d:0xffeed2);
+  landscaping(b,map);
   if(zone===1){
     gateDetail(b);
     scene.background.set(0xb5d5e4);scene.fog.color.set(0xcfd9d4);
@@ -47,7 +50,7 @@ export function campus(b,scene,map,label){
   // landscaping behind the play lanes and away from the tracking camera.
   if(!zone)for(const side of [-1,1]){
     for(let i=0;i<6;i++){
-      const x=side*(16.7+3.64*i);
+      const x=side*(19.8+3.64*i);
       box(stone,x,.16,-6.6,3.42,.36,1.61);
       for(let j=-1;j<=1;j++)part('ball',j===0?0x506c32:0x728847,x+1.05*j,.79,-6.64,1.79,1.19,1.69);
       part('rod',roof,x,1.83,-7.6,.19,3.66,.19);
@@ -74,15 +77,17 @@ export function campus(b,scene,map,label){
       }
     }
   }
+  b.push(0,0,-setback);
   if(zone)landmarks(b,zone);
   else precinct(b,index,wall);
+  b.pop();
   if(zone===2||zone===3||zone===4||n===3){
     // Side ground cover prevents hard edges beyond the battle apron.
     for(const s of [-1,1])for(let i=0;i<17;i++){
-      const x=s*(15.57+rand()*3),z=-11+i*.997;
+      const x=s*(18.84+rand()*3),z=-11+i*.997;
       if(zone===2){
         part('rod',roof,x,.54,z,.53,1.24,.53);
-        part('wood',0xb5865d,s*16.44,.024,z,4.075,.149,1.02);
+        part('wood',0xb5865d,s*19.44,.024,z,4.075,.149,1.02);
       }else{
         part('ball',i%2?0x54722f:0x6c873b,x,.325,z,2.49,1.47,2.09);
         if(i%3===0)part('ball',index===3?0xfab39c:0xd0bf69,x-.32,.907,z,.72,.47,.65);
@@ -90,14 +95,6 @@ export function campus(b,scene,map,label){
     }
   }
   if(n===3||zone)return;
-  if(!lab)for(const s of [-1,1])for(let i=0;i<4;i++){
-    const x=s*(3.7+i*3.9);
-    box(stone,x,.22,-5.5,3.45,.44,1);
-    for(let j=-1;j<2;j++)part('ball',j===0?0x648f47:0x487339,x+1.1*j,.67,-5.5,1.6,.9,1.3);
-    part('rod',roof,x+1.8*s,1.55,-5.5,.11,3.1,.11);
-    part('light',0xffecab,x+1.8*s,3.22,-5.5,.32,.52,.32);
-    box(roof,x+1.8*s,3.55,-5.5,.5,.15,.5);
-  }
   for(let i=0;i<180;i++)part('gem',colors[i%5],rand()*26-13,.013,rand()*10-5,.15,.018,.082,0,rand()*6);
 
 }
