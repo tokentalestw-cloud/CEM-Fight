@@ -27,6 +27,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   await p.tap('[data-fighter="xiang"]');
   await p.tap("#campaign-confirm");
   await p.tap("#create");
+  await p.tap("#talk-skip");
   await rig(p,1);
   await p.tap('[data-action="skill1"]');
   await p.waitForFunction(()=>window.__cemEngine3.game.players[0].cooldown.skill1>0);

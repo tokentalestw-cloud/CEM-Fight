@@ -36,7 +36,8 @@ try{
    await page.locator('[data-mode="free"]').click();await page.locator("#select-map").click();
    await page.locator('[data-map="delta"]').click();
   }else{
-   await page.goto(base+"/solo/"+query);await page.locator("#create").click();
+   await page.goto(base+"/solo/"+query);await page.click("#campaign-confirm");
+   await page.click("#create");await page.click("#talk-skip");
    await page.waitForFunction(()=>window.__cemEngine3?.game?.tick>5);
    await page.evaluate(()=>window.__cemEngine3.game._spawnSoloStage(4));
   }

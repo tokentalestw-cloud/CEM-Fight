@@ -23,6 +23,7 @@ fs.mkdirSync(output,{recursive:true});
         if(id==="xiang")await page.screenshot({path:output+"/select-"+flag+".jpg",quality:90});
         await page.tap("#campaign-confirm");
         await page.tap("#create");
+        await page.tap("#talk-skip");
         await page.waitForFunction(()=>window.__cemEngine3?.camera._commands.some(c=>c.transient));
         if(id==="xiang")await page.screenshot({path:output+"/combat-"+flag+".jpg",quality:90});
         if(flag===60){

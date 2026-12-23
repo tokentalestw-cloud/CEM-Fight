@@ -237,7 +237,9 @@ async def run_all():
                 (() => {
                     const sel = document.getElementById('fighter');
                     sel.value = 'xiang';
+                    document.getElementById('campaign-confirm').click();
                     document.getElementById('create').click();
+                    document.getElementById('talk-skip').click();
                 })()
             """)
             await asyncio.sleep(1.4)

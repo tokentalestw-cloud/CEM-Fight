@@ -30,6 +30,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
    await page.click('#campaign-fighters [data-fighter="xiang"]');
    await page.click("#campaign-confirm");
    await page.tap("#create");
+   if(chapter===1)await page.tap("#talk-skip");
    await page.waitForFunction(ch=>window.__cemEngine3?.game.chapter===ch&&window.__cemEngine3.game.soloStageIndex===5,chapter);
    await waitText(expect);
    await capture("boss-chapter-"+chapter);

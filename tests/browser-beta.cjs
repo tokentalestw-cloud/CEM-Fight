@@ -72,10 +72,14 @@ const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:45000});
   console.log("PASS six playable maps, 1v1, 2v2, FFA, movement, pause, results and restart");
 
   await p.goto(base+"/solo/?stage=5");
+  await p.click("#campaign-confirm");
   await p.locator("#create").click();
+  await p.click("#talk-skip");
   await wait(p,()=>window.__cemEngine3?.game?.soloStageIndex===0);
   for(let i=1;i<=5;i++){
    await p.evaluate(()=>window.__cemEngine3.game.players.slice(1).forEach(f=>{f.hp=0;f.state="Defeat";}));
+   await p.click("#result-continue");
+   await p.click("#talk-skip");
    await wait(p,i=>window.__cemEngine3.game.soloStageIndex===i,i);
   }
   await p.evaluate(()=>{const a=window.__cemEngine3.game.players[1];a.hp=Math.ceil(a.maxHp/5);});
@@ -83,8 +87,10 @@ const wait=(page,test,arg)=>page.waitForFunction(test,arg,{timeout:45000});
   if(art)await p.screenshot({path:art+"/boss.png"});
   await p.evaluate(()=>window.__cemEngine3.game.players.slice(1).forEach(f=>{f.hp=0;f.state="Defeat";}));
   await wait(p,()=>window.__cemEngine3.game.result===0);
-  await p.locator("#leave").click();
+  await p.click("#result-exit");
+  await p.click("#ch1-stage-grid [data-stage-index='0']");
   await p.locator("#create").click();
+  await p.click("#talk-skip");
   await wait(p,()=>window.__cemEngine3.game.soloStageIndex===0);
   await p.evaluate(()=>{window.__cemEngine3.game.players[0].hp=0;});
   await wait(p,()=>window.__cemEngine3.game.result===1);

@@ -21,6 +21,7 @@ async function mobilePilot(browser) {
       await page.tap('[data-fighter="xiang"]');
       await page.tap("#campaign-confirm");
       await page.tap("#create");
+      if(chapter===1)await page.tap("#talk-skip");
       await page.waitForFunction(()=>window.__cemEngine3?.camera.harmony && document.querySelector(".visual-harmony #touch"));
       if (polish) {
         await page.waitForFunction(()=>window.__cemEngine3?.camera._commands.some(command=>command.transient));

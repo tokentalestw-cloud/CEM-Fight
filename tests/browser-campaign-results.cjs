@@ -64,6 +64,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   }
   await page.click("#tab-ch1");
   await page.click("#create");
+  await page.click("#talk-skip");
   await page.waitForFunction(()=>window.__cemEngine3?.game?.mode==="solo");
   assert.equal(await page.evaluate(()=>window.__cemEngine3.game.players[0].id),"xiang");
   await page.evaluate(()=>{for(const f of window.__cemEngine3.game.players.slice(1))f.hp=0});
@@ -88,6 +89,7 @@ const base=process.env.CEM_TEST_URL||"http://localhost:3000";
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(()=>window.__cemEngine3.game.soloStageIndex),stage);
   await page.click("#result-continue");
+  await page.click("#talk-skip");
   await page.waitForFunction(()=>window.__cemEngine3.game.soloStageIndex===1);
   await page.evaluate(()=>{window.__cemEngine3.game.players[0].hp=0});
   await page.waitForFunction(()=>!document.querySelector("#battle-result").hidden);

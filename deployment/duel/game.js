@@ -1,3 +1,4 @@
+import {campusDialogue} from "./training/campus-dialogue.mjs";
 import {poseAge} from './astra/impact.mjs';
 import {showModel} from "./astra/showcase.mjs";
 import {largeHeads} from "./training/depth.mjs";
@@ -211,6 +212,14 @@ try { hapticsEnabled=localStorage.getItem("cem.alpha.haptics") !== "false"; musi
 const camera = new CameraController($("arena"));
 let effects = new EffectManager();
 const clock = new FixedClock();
+const dialogue=solo?campusDialogue($("campus-talk"),kitProfiles,closing=>{
+  input.clear();
+  // Do not reset the accumulator inside a fixed step that opens the next scene.
+  if(closing){
+    clock.previous=null;
+    clock.accumulator=0;
+  }
+}):null;
 
 try {
   const savedJoystick = localStorage.getItem("cem.alpha.joystick");
@@ -322,6 +331,7 @@ async function startSoloCampaign(overrideStageIndex = null) {
     : (soloGame.isBossStage ? "⚠ 第一章最終首領「HY」登場！" : "");
   setTimeout(() => { if (soloActive && soloGame === campaign && soloGame?.result === null) $("status").textContent = ""; }, 2600);
   camera.resize();
+  dialogue.show(campaign,true);
   await Promise.all([
     camera.preloadLineup(campaign.players, campaign.map),
     !camera.astra && camera.harmony41 ? preparePreviewOutfit(campaign.players[0]) : Promise.resolve()
@@ -329,6 +339,7 @@ async function startSoloCampaign(overrideStageIndex = null) {
   if (soloGame !== campaign) return;
   snapCoords(campaign.players, soloPrev);
   soloActive = true;
+  dialogue.loaded();
   window.__cemEngine3 = {game: soloGame, camera, effects, input};
 }
 
@@ -349,6 +360,7 @@ async function preparePreviewOutfit(fighter) {
 }
 
 function leaveSoloCampaign() {
+  dialogue.close();
   resetSettlement();
   input.clear();
   audio.music(false);
@@ -916,12 +928,22 @@ function frameLoop(now) {
     audio.music(canPlayMusic);
   }
 
+  if (dialogue?.active) {
+    requestAnimationFrame(frameLoop);
+    return;
+  }
   if (solo && soloActive && soloGame) {
     const alpha = clock.advance(now, () => {
-      if(settlement)return;
+      if(settlement||dialogue.active)return;
+      const previousStage=soloGame.soloStageIndex;
       snapCoords(soloGame.players, soloPrev);
       const cmd = camera.readInput(input,0,debugEnabled);
       const events = soloGame.step(cmd);
+      if(soloGame.soloStageIndex!==previousStage && soloGame.chapter===1){
+        snapCoords(soloGame.players,soloPrev);
+        camera.astra?.reset();
+        dialogue.show(soloGame);
+      }
       battleStats.ticks++;recordBattleEvents(battleStats,events);
       for(const foe of soloGame.players.slice(1))if(foe.hp<=0&&!countedDefeats.has(foe)){countedDefeats.add(foe);battleStats.defeated++;}
       if(camera.astra)camera.astra.events(events,soloGame.players);
@@ -993,6 +1015,10 @@ function frameLoop(now) {
         }
       }
     }, camera.astra?.rate);
+    if(dialogue.active){
+      requestAnimationFrame(frameLoop);
+      return;
+    }
 
     const hero = soloGame.players[0];
     updateSkillButtons(

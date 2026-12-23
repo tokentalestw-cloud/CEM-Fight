@@ -1,0 +1,75 @@
+#campus-talk {
+  --left:max(4vw,env(safe-area-inset-left));
+  --right:max(4vw,env(safe-area-inset-right));
+  position:fixed; inset:0; z-index:14; display:grid; grid-template-rows:74% 26%;
+  background:#0a1629; color:white; font-family:system-ui,"PingFang TC","Noto Sans CJK TC",sans-serif;
+  cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+#campus-talk img {display:block; pointer-events:none; position:absolute}
+.talk-scene {position:relative; isolation:isolate; overflow:hidden}
+.talk-campus {inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 13%; z-index:-2}
+.talk-scene::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(#0510228c,transparent 25%,transparent 70%,#07162499),
+    linear-gradient(90deg,#121e38a8,transparent 42%,transparent 59%,#1c18277d);
+}
+.talk-cast {position:absolute; inset:0 var(--right) 0 var(--left); max-width:156vh; margin:auto}
+.talk-cast img {height:91%; width:45%; bottom:-1px; object-fit:contain; object-position:center bottom;
+  filter:drop-shadow(0 4px 8px #06112494); transform-origin:center bottom;
+  transition:filter .19s,scale .19s}
+.talk-hero {left:0}
+.talk-foe {right:0; transform:scaleX(-1)}
+.talk-cast .talk-hd {object-fit:cover; aspect-ratio:1; width:auto; max-width:49%; max-height:44vw; left:22%; transform:translateX(-50%)}
+.talk-cast .talk-hd.talk-fu {object-position:50% bottom}
+.talk-cast .talk-hd.talk-xiang {object-position:left bottom}
+.talk-cast .talk-hd.talk-yun {object-position:right bottom}
+.talk-cast .talk-yun:not(.talk-hd) {transform:scaleX(-1)}
+#campus-talk[data-map=delta] .talk-foe {height:178%;bottom:auto;top:9%;object-position:center top}
+#campus-talk:is([data-map=lawn],[data-map=cafeteria]) .talk-foe {height:79%;bottom:0}
+#campus-talk:is([data-map=library],[data-map=plum],[data-map=materials]) .talk-foe {height:165%;bottom:auto;top:9%;object-position:50% top}
+#campus-talk[data-speaker=hero] .talk-foe,
+#campus-talk[data-speaker=foe] .talk-hero {filter:brightness(.72) saturate(.75) drop-shadow(0 3px 8px #0611248a);scale:.965}
+#talk-heading, #talk-skip {position:absolute; top:max(3.4dvh,env(safe-area-inset-top)); display:flex; align-items:center;
+  margin:0; line-height:1.2; background:#081424df; font-size:clamp(13px,3.65dvh,24px)}
+#talk-heading {left:var(--left); gap:.75em; padding-right:1.4em; clip-path:polygon(0 0,100% 0,calc(100% - .83em) 100%,0 100%)}
+.talk-number {font:900 italic 1.05em ui-monospace,monospace; color:#0b1928; background:#ffd079;
+  padding:.49em 1.22em .49em .8em;clip-path:polygon(0 0,100% 0,calc(100% - .8em) 100%,0 100%)}
+#talk-skip {right:var(--right); gap:.56em; padding:.46em .9em; border:1px solid #ffffff75; border-radius:2em;
+  min-height:34px; font-weight:700; color:#fff}
+#talk-skip svg {width:1.12em;height:1em}
+#talk-skip::after {content:"";position:absolute;inset:-6px}
+.talk-box {
+  display:flex; align-items:center; justify-content:space-between; gap:2vw; position:relative;
+  padding:0 var(--right) env(safe-area-inset-bottom) var(--left);
+  border-top:2px solid var(--speaker);
+  background:repeating-linear-gradient(115deg,transparent 0 9px,#6b9bb307 9px 10px),
+    linear-gradient(100deg,#10243b,#091628 60%,#142439);
+}
+.talk-box::before {content:"";width:clamp(19px,5.8dvh,45px);height:clamp(10px,2.8dvh,24px);position:absolute;
+  top:0;left:27%;transform:translate(-50%,-100%);background:var(--speaker);clip-path:polygon(0 100%,50% 0,100% 100%)}
+[data-speaker=foe] .talk-box::before {left:73%}
+#talk-words {line-height:1.32;letter-spacing:.035em;font-size:clamp(16px,min(2.9vw,5.4dvh),38px);font-weight:600;text-wrap:pretty}
+.talk-name {display:flex;align-items:center;gap:.5em; color:var(--speaker);font-size:.83em;font-weight:900; margin-bottom:.32em}
+.talk-name::before {content:"";width:.73em;height:.85em;transform:skew(-20deg);
+  background:linear-gradient(90deg,currentColor 39%,transparent 39% 57%,currentColor 57%)}
+.talk-actions {display:flex;align-items:center;gap:1.4vw}
+.talk-progress {font:600 clamp(12px,3.2dvh,19px) ui-monospace,monospace;white-space:nowrap;color:#b4c9dc}
+#talk-next {display:flex; align-items:center; gap:.65em; min-height:42px; padding:.66em 1.16em;
+  font-size:clamp(14px,3.8dvh,24px);font-weight:800; white-space:nowrap; background:var(--speaker);
+  color:#081423;border-radius:5px;border:0;box-shadow:inset 0 -3px #12274530}
+#talk-next::after {content:""; width:.5em;height:.5em;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#talk-next:active,#talk-skip:active {filter:brightness(.84)}
+#campus-talk button:focus-visible {outline:2px solid white;outline-offset:3px}
+@media (max-height:360px) {
+  #campus-talk {grid-template-rows:71% 29%}
+  .talk-name {margin-bottom:.08em}
+  .talk-box {padding-bottom:min(env(safe-area-inset-bottom),16px)}
+}
+@media (max-aspect-ratio:3/2){
+  .talk-cast img {width:49%}
+  .talk-cast .talk-hd {height:auto;width:49%;left:24.5%}
+  #campus-talk:is([data-map=library],[data-map=plum],[data-map=materials],[data-map=delta]) .talk-foe {top:18%}
+  .talk-progress {display:none}
+}
+@media (prefers-reduced-motion:reduce){.talk-cast img{transition:none}}

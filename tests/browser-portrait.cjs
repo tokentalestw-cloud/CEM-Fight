@@ -64,6 +64,7 @@ const base=process.env.CEM_TEST_URL || "http://localhost:3000";
     await page.tap('[data-fighter="xiang"]');
     await page.tap("#campaign-confirm");
     await page.tap("#create");
+    await page.tap("#talk-skip");
     await page.waitForFunction(()=>window.faceSamples.some(([x,y,w,h])=>x===29 && y===0 && w===158 && h===158));
     console.log("PASS R03 live campaign HUD source and destination rectangles");
     assert.deepEqual(errors,[]);
