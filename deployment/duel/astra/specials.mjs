@@ -1,3 +1,4 @@
+import {channel,imprint,pillar,landing} from './resonance.mjs';
 import {windup,release,moleculeRadius,contact} from './skill-motion.mjs';
 // Visual-only: cast phase comes from the fighter's move, trajectory from the
 // live projectile, sparks from confirmed events. No independent damage clock.
@@ -39,6 +40,11 @@ export class Specials extends SkillLayer{
       this.stamp(id,impact[id],x+face*.32*k,y+.28*k,z,
         face*this.side*(big?3.2:2.15)*(.45+k),h.life*(this.reduced?.43:.87),.17*face*this.side);
       contact(this,h,color[id]);
+      if(!this.reduced){
+        const radius=(big?2.36:1.52)*k;
+        imprint(this,3,x+face*.34*k,z,radius,radius*.77,face*k,color[id],h.life);
+        if(big)pillar(this,x,.04,z,3.8*(1-.6*k),.94,color[id],h.life*.88);
+      }
       this.glint(x,y,z,big?1.37:.92,color[id],h.life);
       this.pool(x,z,(big?2:1.2)*k,color[id],.62*h.life);
       h.life-=dt/(big?.33:.22);
@@ -84,6 +90,9 @@ export class Specials extends SkillLayer{
     const t=a/60,u=ease(a/11),big=i===2,phase=this.reduced?0:t*4;
     const opacity=fade*(this.reduced?.7:1);
     const radius=big?2.65:1.64;
+    // Local contrast on bright paving without darkening the HUD or sky.
+    if(big)this.pool(x+d*.9,z,5.6,0x13152f,.53*opacity*pre);
+    channel(this,id,i,x,z,d,age,m,c,opacity);
     this.pool(x,z,radius,c,pre*.41*opacity);
     const reach=max(.7,m.box[1]/48),p=x+d*reach*.57;
     const solid=this.solids;
@@ -131,6 +140,14 @@ export class Specials extends SkillLayer{
     }else if(id==='xiang'){
       if(big){
         const k=clamp((m.activeEnd-age)/22);
+        if(!this.reduced){
+          // Each summoning stream winds up to the airborne sword fan.
+          const lift=clamp((a+4)/12);
+          for(const s of [-1,1])this.path(this.low?10:18,.119,c,k,(v,u)=>{
+            const a=phase+s*PI+u*3.9,r=1.52-.46*sin(u*PI);
+            v.set(x+cos(a)*r,y+.12+3.45*u*lift,z+sin(a)*r);
+          });
+        }
         this.orbit(x,y+3.54,z,1.63,0x2f8bff,k,phase,.52);
         this.stamp(id,'trail',x,y+3.82,z,dir*3.81,k*.84);
       }else{
@@ -260,6 +277,7 @@ export class Specials extends SkillLayer{
       }
       return true;
     }
+    if(p.vz<0)landing(this,p,x,y,z,c);
     if(kind==='thorn_field'){
       const grow=ease((age+1)/11);
       this.stamp(id,'rear',x,.05,z,3.25*grow,.95,0,.5,.94);
@@ -276,7 +294,13 @@ export class Specials extends SkillLayer{
         });
       }
       // The snout remains at the live hit volume. Coil the spine behind it.
-      const turn=.73*dir;
+      const turn=this.heading(this.side,0)*dir;
+      if(!this.reduced)for(let j=0;j<2;j++){
+        this.path(this.low?9:16,.145,0xfff4ab,.91,(v,u)=>{
+          const q=wave-u*7+j*PI;
+          v.set(x-d*3.12*u*k,y+.47*sin(q)-u*.37,z+.62*cos(q)*k);
+        });
+      }
       const bend=sin(wave)*.29;
       this.stamp(id,'tail',x-3.08*d*k,y-.61*k+bend,z-.53*dir,dir*2.24*k,.94,turn-.21*sin(wave-2),.92,.5,0);
       this.stamp(id,'body',x-1.19*d*k,y-.32*k,z-.27*dir,dir*2.55*k,.97,turn+.16*cos(wave),.89,.5,.58);
@@ -288,6 +312,7 @@ export class Specials extends SkillLayer{
       return true;
     }
     if(kind==='storm_bolt'){
+      pillar(this,x,.04,z,4.7,.92,0xffcf25,.93);
       this.stamp(id,'storm',x,y,z,2.74,1,0,.5,.91);
       this.bolt(x,y,z,.14,3.72,.39,t,.96);
       this.pool(x,z,1.32,c,.61);
@@ -317,6 +342,14 @@ export class Specials extends SkillLayer{
     if(blade){
       if(final||!this.low)this.glint(x,y,z,final?.86:.43,0x40dfff,final?.98:.75);
       if(!this.low)this.stamp(id,'trail',x,y,z,2.55,.74,angle,1);
+    }
+    // Fine moving cores read against the warm paving, even where a textured
+    // blade is almost edge-on. Anchor both ends to the simulated trajectory.
+    if(!this.reduced&&length>0&&(!this.low||final||!blade)){
+      const span=length*.82;
+      this.path(6,final?.104:.064,0xfffbe2,.97,(v,u)=>{
+        v.set(x-vx*span*u/48,y-vy*span*u/48,z);
+      });
     }
     const rot=id==='yun'?t*3:id==='min'?.14*cos(t*9):angle;
     if(blade||id==='chi'||id==='wei'){

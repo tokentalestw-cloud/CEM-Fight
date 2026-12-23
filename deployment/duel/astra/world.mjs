@@ -1,3 +1,5 @@
+import {danger,imprint} from './resonance.mjs';
+import {frameEngagement} from './tactical.mjs';
 import {cityShot,cityStrike} from "./taichung-creatures.mjs";
 import {cityMotion} from "./taichung-city.mjs";
 import {countyMotion} from "./miaoli-town.mjs";
@@ -50,6 +52,7 @@ function ribbon(){
 
 export class World{
   constructor(canvas){
+    this.tactical=new URLSearchParams(location.search).get("camera")!=="rear";
     this.renderer=new T.WebGLRenderer({canvas,stencil:true,antialias:!matchMedia('(pointer: coarse)').matches,powerPreference:'high-performance'});
     const gl=this.renderer.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
     this.software=!!info && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
@@ -206,33 +209,38 @@ export class World{
   }
   track(players,hero,dt,ratio,slot=hero.slot??0){
     const camera=this.camera, side=forwardSide(slot);
-    // Follow the local engagement, keeping the view down the lane even when
-    // the player backs up, dashes past an enemy, or casts an ultimate.
-    let ahead=0,behind=0;
-    for(const p of players){
-      if(p.hp<=0 || p===hero || (hero.team!=null && p.team===hero.team))continue;
-      const distance=(p.x-hero.x)*side/48;
-      ahead=Math.max(ahead,distance);
-      behind=Math.max(behind,-distance);
+    if(this.tactical&&!this.vista){
+      frameEngagement(this,players,hero,side,dt,ratio);
+    }else{
+      if(camera.fov!==46){camera.fov=46;camera.updateProjectionMatrix();}
+      // Follow the local engagement, keeping the view down the lane even when
+      // the player backs up, dashes past an enemy, or casts an ultimate.
+      let ahead=0,behind=0;
+      for(const p of players){
+        if(p.hp<=0 || p===hero || (hero.team!=null && p.team===hero.team))continue;
+        const distance=(p.x-hero.x)*side/48;
+        ahead=Math.max(ahead,distance);
+        behind=Math.max(behind,-distance);
+      }
+      const back=clamp(behind,0,7);
+      const lead=clamp(1.72+.16*(ahead-3),1.4,3.2)-back*.62;
+      const zoom=this.reduced?0:this.cine;
+      const range=11.35+back*.72+Math.max(0,1.52-ratio)*3.6-zoom*1.6;
+      const shoulder=this.reduced?0:shoulderView(players,hero,side);
+      const pitch=.56-.045*zoom+.087*shoulder, yaw=.34+.48*shoulder;
+      const damping=this.framed && this.side===side ? 1-Math.exp(-dt*10) : 1;
+      this.side=side;
+      this.focus.lerp(vec.set(X(hero.x)+side*lead,.97+Math.min(1.5,hero.z/95),Z(hero.y)*.72),damping);
+      // Recenter more rapidly than we open the view. Blend the angles, not
+      // the chord through the orbit, to avoid a zoom pulse on every stop.
+      const blend=damping===1?1:1-Math.exp(-dt*(shoulder?5:12));
+      this.yaw=(this.yaw??yaw)+(yaw-(this.yaw??yaw))*blend;
+      this.pitch=(this.pitch??pitch)+(pitch-(this.pitch??pitch))*blend;
+      this.range=(this.range??range)+(range-(this.range??range))*damping;
+      const horizontal=cos(this.pitch)*this.range;
+      this.cam.set(-side*cos(this.yaw)*horizontal,sin(this.pitch)*this.range,
+        side*sin(this.yaw)*horizontal);
     }
-    const back=clamp(behind,0,7);
-    const lead=clamp(1.72+.16*(ahead-3),1.4,3.2)-back*.62;
-    const zoom=this.reduced?0:this.cine;
-    const range=11.35+back*.72+Math.max(0,1.52-ratio)*3.6-zoom*1.6;
-    const shoulder=this.reduced?0:shoulderView(players,hero,side);
-    const pitch=.56-.045*zoom+.087*shoulder, yaw=.34+.48*shoulder;
-    const damping=this.framed && this.side===side ? 1-Math.exp(-dt*10) : 1;
-    this.side=side;
-    this.focus.lerp(vec.set(X(hero.x)+side*lead,.97+Math.min(1.5,hero.z/95),Z(hero.y)*.72),damping);
-    // Recenter more rapidly than we open the view. Blend the angles, not
-    // the chord through the orbit, to avoid a zoom pulse on every stop.
-    const blend=damping===1?1:1-Math.exp(-dt*(shoulder?5:12));
-    this.yaw=(this.yaw??yaw)+(yaw-(this.yaw??yaw))*blend;
-    this.pitch=(this.pitch??pitch)+(pitch-(this.pitch??pitch))*blend;
-    this.range=(this.range??range)+(range-(this.range??range))*damping;
-    const horizontal=cos(this.pitch)*this.range;
-    this.cam.set(-side*cos(this.yaw)*horizontal,sin(this.pitch)*this.range,
-      side*sin(this.yaw)*horizontal);
     camera.position.copy(this.focus).add(this.cam);
     camera.lookAt(this.focus);
     applyImpulse(this,dt);
@@ -290,7 +298,7 @@ export class World{
     this.time+=dt;
     this.slow=Math.max(0,this.slow-dt);this.cine=Math.max(0,this.cine-dt);
     this.flash.intensity*=Math.exp(-dt*14);
-    this.scene.fog.density=this.vista?.011:.021;
+    this.scene.fog.density=this.vista?.011:this.tactical?.013:.021;
     this.sun.position.x=18+1.4*sin(this.time*.48);
     this.track(game.players,hero,dt,w/h,game.focusSlot??0);
     b.reset();
@@ -380,7 +388,11 @@ export class World{
         const r=combatScale*(.84-i*.21)/(1+y*.24)*(f.aiStyle==='acrobat'?.71:1);
         b.part('shade',0x19172a,x,.019+i*.002,z,r,r*.7,1,-PI/2);
       }
-      if(f===hero)b.part('ring',0x35f7ff,x,.029,z,.635*combatScale,.635*combatScale,1,-PI/2);
+      if(f===hero){
+        art.pool(x,z,.89,0x063653,.84);
+        imprint(art,13,x,z,.69,.69,0,0x47fff7,1);
+      }
+      if(f.team!==hero.team)danger(art,f,frame,x,z);
       if(!art.ready(f.id)&&!f.enemyArt)art.load(f.id);
       art.cast(f,frame,x,y,z);
       halo(b,f,t,game.tick,x,y,z,art.ready(f.id),art.status(f,game.tick,x,y,z));
@@ -433,7 +445,11 @@ export class World{
       const pos=this.rendered[f.slot];
       vec.copy(pos).project(camera);
       const x=480*(vec.x+1),y=480*h/w*(1-vec.y);
-      const offscreen=Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1;
+      // The upper cards can cover a distant target entirely even while
+      // its feet are technically on screen. Keep the direction cue visible.
+      const underCard=this.tactical&&f!==hero&&vec.y>(game.players.length>2&&game.mode!=='solo'?.77:.68)
+        && Math.abs(vec.x)>.32;
+      const offscreen=underCard||Math.abs(vec.x)>.96||Math.abs(vec.y)>.99||vec.z>1;
       const depth=vec.z;
       if(f.hp>0 && !offscreen){
         const stature=/dog|squirrel/.test(f.enemyArt??f.id)?1.23:2.34;

@@ -1,5 +1,6 @@
 // Transparent artwork is depth-tested against the level and actors. Quads and
 // tapered bands share the same dynamic buffers, one draw per visible atlas.
+import {brushPixels} from './resonance.mjs';
 import * as T from './build/three.module.min.js';
 import * as frames from '../training/skill-atlases.mjs';
 
@@ -93,15 +94,7 @@ class Layer{
 // A soft spot for light spilled on the floor and a cross-section with a
 // bright silk core for flowing energy. No full-screen blur or extra pass.
 function brush(){
-  const data=new Uint8Array(128*64*4);
-  for(let i=0;i<128*64;i++){
-    const x=(i%64-31.5)/32,y=(Math.floor(i/128)-31.5)/32;
-    const a=i%128<64?Math.max(0,1-x*x-y*y)**3:
-      Math.min(1,.55*Math.exp(-6*y*y)+.67*Math.exp(-150*y*y));
-    data.fill(255,i*4,i*4+3);
-    data[i*4+3]=Math.round(a*255);
-  }
-  const texture=new T.DataTexture(data,128,64);
+  const texture=new T.DataTexture(brushPixels(),512,512);
   texture.magFilter=texture.minFilter=T.LinearFilter;
   texture.needsUpdate=true;
   return texture;
@@ -203,7 +196,7 @@ export class SkillLayer{
       for(let j=0;j<4;j++){
         const u=j===1||j===2?1:0,v=j>=2?1:0;
         this.project(l,i+j,m,x,y,z,size*(2*u-1),height*(2*v-1),
-          .004+u*.487,v,k?white:c,opacity*(k?1:.54));
+          .002+u*.246,.002+.246*v,k?white:c,opacity*(k?1:.54));
       }
     }
   }
@@ -213,7 +206,7 @@ export class SkillLayer{
     const i=4*l.n++;
     for(let k=0;k<4;k++){
       const u=k===1||k===2?1:0,v=k>=2?1:0;
-      l.vertex(i+k,x+r*(2*u-1),.034,z+r*(2*v-1),.004+u*.487,v,c,opacity);
+      l.vertex(i+k,x+r*(2*u-1),.034,z+r*(2*v-1),.002+u*.246,.002+.246*v,c,opacity);
     }
   }
   // Join world-space samples with a camera-facing strip. Adjacent segments
@@ -230,10 +223,10 @@ export class SkillLayer{
         const a=dx*m[0]+dy*m[1]+dz*m[2],b=dx*m[4]+dy*m[5]+dz*m[6];
         const r=width*Math.sqrt(Math.max(0,sin(Math.PI*u)))/Math.max(.001,Math.hypot(a,b));
         const bx=-b*r,by=a*r,j=4*l.n++;
-        this.project(l,j,m,x,y,z,-ax,-ay,.75,0,color,alpha);
-        this.project(l,j+1,m,point.x,point.y,point.z,-bx,-by,.75,0,color,alpha);
-        this.project(l,j+2,m,point.x,point.y,point.z,bx,by,.75,1,color,alpha);
-        this.project(l,j+3,m,x,y,z,ax,ay,.75,1,color,alpha);
+        this.project(l,j,m,x,y,z,-ax,-ay,.375,.002,color,alpha);
+        this.project(l,j+1,m,point.x,point.y,point.z,-bx,-by,.375,.002,color,alpha);
+        this.project(l,j+2,m,point.x,point.y,point.z,bx,by,.375,.248,color,alpha);
+        this.project(l,j+3,m,x,y,z,ax,ay,.375,.248,color,alpha);
         ax=bx;ay=by;
       }
       x=point.x;y=point.y;z=point.z;
