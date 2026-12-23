@@ -126,7 +126,7 @@ export class World{
           if(!authored)for(let i=0;i<3;i++)this.emit('ring',ox,.09+i*.17,z,i===1?c:0xffed96,.87-i*.12,10-i*1.1);
           for(let i=0;i<(authored?16:74);i++){
             const a=i*2.4;
-            this.emit('spark',ox,.23,z,i%3?0xffc029:c,.48+Math.random()*.51,.105,cos(a)*9,3+Math.random()*5,sin(a)*9);
+            this.emit('spark',ox,.23,z,i%3?(authored?c:0xffc029):0xffefc8,.48+Math.random()*.51,.105,cos(a)*9,3+Math.random()*5,sin(a)*9);
           }
         }
         if(authored)continue;
@@ -145,10 +145,11 @@ export class World{
         }
       }
       if(e.kind==='hit'||e.kind==='block'||e.kind==='debris'){
-        const color=e.kind==='block'?0x89faff:0xffbd28;
+        const color=e.kind==='block'?0x89faff:authored?c:0xffbd28;
         kick(this,e,e.face??face);
         if(authored&&e.kind==='hit')this.specials.hit(id,x,y,z,e.face??face,big);
         const solid=skill||e.tier==='heavy'||e.power>=5;
+        this.flash.color.set(color);
         this.flash.position.set(x,y+.32,z);this.flash.intensity=this.reduced?0:15;
         this.emit('burst',x,y,z,color,.14,solid?.86:.49);
         if(solid&&e.kind==='hit'){

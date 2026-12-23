@@ -1,3 +1,4 @@
+import {windup,release,moleculeRadius,contact} from './skill-motion.mjs';
 // Visual-only: cast phase comes from the fighter's move, trajectory from the
 // live projectile, sparks from confirmed events. No independent damage clock.
 import {attachmentScale as fit} from './forward.mjs';
@@ -37,6 +38,7 @@ export class Specials extends SkillLayer{
       const {id,x,y,z,face,big}=h,k=ease(1-h.life);
       this.stamp(id,impact[id],x+face*.32*k,y+.28*k,z,
         face*this.side*(big?3.2:2.15)*(.45+k),h.life*(this.reduced?.43:.87),.17*face*this.side);
+      contact(this,h,color[id]);
       this.glint(x,y,z,big?1.37:.92,color[id],h.life);
       this.pool(x,z,(big?2:1.2)*k,color[id],.62*h.life);
       h.life-=dt/(big?.33:.22);
@@ -101,11 +103,11 @@ export class Specials extends SkillLayer{
       }
     }
     if(a<0){
-      const r=radius*(1.24-.79*pre);
-      this.orbit(x,y+.08,z,r,c,.83*pre,phase,.17+pre*.52);
+      windup(this,id,i,x,y,z,d,c,pre);
       this.stamp(id,charge[id][i],x+d*.66*fit,y+1.23*fit,z,dir*fit*(.52+.8*pre),.78*pre,dir*.32);
       return;
     }
+    release(this,f,i,x,y,z,c,a,opacity);
     if(id==='fu'){
       if(i===1){
         this.stamp(id,'fire',x-d*.31,y+.51,z,dir*(1.77+1.65*u),opacity,.55*dir,.72,.76,.34);
@@ -115,7 +117,7 @@ export class Specials extends SkillLayer{
         if(big)this.orbit(x,.15,z,1.7,c,.74*opacity,phase,1.54);
       }
     }else if(id==='sheng'){
-      const slam=clamp((a-16)/5),wall=big?1.5*(1-slam)*u:0;
+      const slam=big?clamp((age-m.windows[1][0]+5)/5):0,wall=big?1.5*(1-slam)*u:0;
       const span=fit*[1.18,2.26,2.56][i],cx=x+d*(.84*fit+.48*slam);
       this.surface(id,['charge','counter','tower'][i],6,1,.94*opacity,(v,s,h)=>{
         const a=(s-.5)*1.82;
@@ -133,21 +135,25 @@ export class Specials extends SkillLayer{
         this.stamp(id,'trail',x,y+3.82,z,dir*3.81,k*.84);
       }else{
         const rise=i===1;
+        const swing=ease((a+1)/(m.activeEnd-m.start+3));
+        const head=swing*3.48-1.74;
+        const span=.58+2.78*swing*(.51+.49*fade);
+        const blade=(v,s,r)=>{
+          const angle=head-span*(1-s);
+          v.set(x+d*(.19+r*cos(angle)),y+1.12+r*sin(angle)*(rise?.76:.14),z+d*r*sin(angle)*(rise?.42:1));
+        };
         // Wrap the atlas crescent round the same swing plane as the edge.
-        this.surface(id,'slash',3,6,opacity,(v,s,h)=>{
-          const q=(.5-h)*2.36+u*.59,w=(s-.5)*1.96,r=1.24+.6*u;
-          v.set(x+d*(.12+r*cos(q)+w),y+1.12+r*sin(q)*(rise?.89:.14),z+r*sin(q)*(rise?.39:1));
-        });
+        this.surface(id,'slash',3,8,opacity*.83,(v,s,h)=>blade(v,1-h,1.22+s*1.49+.46*u));
         for(let n=0;n<(this.low?1:2);n++){
-          this.path(22,n?.084:.33,n?0xbcfaff:0x008aff,opacity,(v,s)=>{
-            const angle=(s-.5)*3.77+u*.59,r=(1.44+.6*u+n*.13);
-            v.set(x+d*(.12+r*cos(angle)),y+1.12+r*sin(angle)*(rise?.89:.14),z+r*sin(angle)*(rise?.39:1));
-          });
+          this.path(22,n?.069:.31,n?0xe2ffff:0x008aff,opacity,(v,s)=>blade(v,s,1.84+.42*u+n*.12));
         }
+        const r=2.25+.42*u;
+        this.glint(x+d*(.19+r*cos(head)),y+1.12+r*sin(head)*(rise?.76:.14),
+          z+d*r*sin(head)*(rise?.42:1),.54,c,opacity*(1-swing*.65));
       }
     }else if(id==='qi'){
       const cx=i===0?p:x, r=(big?2.14:1.55)*(.56+.44*u);
-      const pop=clamp((a-(i===1?14:big?17:10))/11);
+      const pop=clamp((a-(i===1?m.windows[1][0]-m.start:big?17:10))/11);
       this.ground(id,'seal',cx,z,r*1.17,.93*opacity,phase*.38);
       this.orbit(cx,.1,z,r,c,opacity,phase);
       for(let j=0;j<(big?7:4);j++){
@@ -157,6 +163,7 @@ export class Specials extends SkillLayer{
         if(solid&&pop<1&&width>.02){
           const ht=width*(1-pop)*1.43;
           solid.part('gem',j%2?0x8952cb:0xb773df,px,.49*ht,pz,width*.74,ht,width*.65,.17,angle,.12);
+          solid.part('spark',0xefd2ff,px-.09*d,.57*ht,pz+.15*width,.082*width,ht*.96,.107*width,.17,angle,.12);
           this.pool(px,pz,width*.75,0x2d1542,.56*(1-pop));
         }
         this.stamp(id,'wall',px,.05,pz,dir*width,(1-pop)*opacity*.55,.18*cos(angle),.5,1);
@@ -169,18 +176,33 @@ export class Specials extends SkillLayer{
       const n=big?5:2;
       for(let j=0;j<n;j++){
         const angle=j*tau/n+phase*.52,r=(big?2.36:1.3)*u;
-        this.path(18,.135,0x509626,opacity,(v,s)=>{
+        this.path(18,.171,0x4b8726,opacity,(v,s)=>{
           const q=angle+1.85*s;
           v.set(cx+r*s*cos(q),.11+1.52*s**3,z+r*s*sin(q));
         });
         const end=angle+1.85,px=cx+r*cos(end),pz=z+r*sin(end);
+        // Pin leaves directly to the growing stem's curve.
+        if(solid&&!this.reduced)for(let l=1;l<=(this.low?2:4);l++){
+          const s=.19*l,theta=angle+1.85*s,size=.31*u*opacity;
+          solid.part('gem',l%2?0x4a9229:0xa9cd34,cx+r*s*cos(theta),.11+1.52*s**3,z+r*s*sin(theta),
+            size,.091*u,size*1.79,.37,theta+l*1.27,.3);
+        }
+        if(big&&solid&&!this.reduced){
+          const w=opacity*u;
+          for(let leaf=0;leaf<5;leaf++){
+            const rot=leaf*tau/5+angle;
+            solid.part('round',leaf%2?0xfff4cc:0xfffeea,px+.21*w*cos(rot),1.55*u,pz+.21*w*sin(rot),
+              .39*w,.16*w,.24*w,.15,-rot,.31);
+          }
+          solid.part('spark',0xffb92a,px,1.62*u,pz,.25*w,.21*w,.25*w);
+        }
         this.stamp(id,'cuff',px,.97*u,pz,dir*1.42*u,opacity*.86,angle);
         if(!this.low)this.stamp(id,'debris',px,1.32*u,pz,dir*1.57*u,opacity*.94,angle+phase);
         this.glint(px,1.36*u,pz,.52,0xcaff23,opacity);
       }
     }else if(id==='chi'){
       if(big){
-        const fall=ease((a-14)/5);
+        const fall=ease((a-m.followup.delay+5)/5);
         this.hand(p,1.22+1.05*u-fall*1.52,z,d,(a-5)/10,opacity);
         this.orbit(p,.12,z,1.63,c,opacity,-phase*2,.37);
         this.stamp(id,'fragments',p,1.04+u-fall,z,dir*3.96,opacity*.83,-phase*.58);
@@ -194,30 +216,32 @@ export class Specials extends SkillLayer{
       if(i===1||big)this.orbit(x,.14,z,1.63,c,.88*opacity,-phase,1.1);
       if(big)for(let j=0;j<3;j++){
         const angle=phase*1.41+j*tau/3;
-        this.surface(id,'memory',3,1,opacity*.84,(v,s,h)=>{
+        const launch=clamp((age-m.windows[j][0]+5)/8);
+        if(launch===1)continue;
+        this.surface(id,'memory',3,1,opacity*.84*(1-launch),(v,s,h)=>{
           const q=angle+(s-.5)*.85;
-          v.set(x+1.46*cos(q),1.48+.46*sin(angle*2)+(.5-h),z+1.46*sin(q));
+          v.set(x+1.46*cos(q)*(1-launch)+d*.58*launch,1.48+.46*sin(angle*2)+(.5-h),z+1.46*sin(q)*(1-launch));
         });
       }
     }else if(id==='wei'){
       if(big){
         this.orbit(p,.1,z,1.94,c,opacity,phase);
         for(let j=0;j<3;j++){
-          const strength=1-abs(a-j*10)/10;
-          if(strength>0)this.bolt(x+d*(85+j*52)/48,.1,z,.24,4.4,.21,t,strength*opacity);
+          const strength=1-abs(age-m.windows[j][0])/10;
+          if(strength>0)this.bolt(x+d*m.projectiles[j].offset/48,.1,z,.24,4.4,.21,t,strength*opacity);
         }
       }else{
         this.stamp(id,i?'spear':'dash',x+d*.42,y+1.02,z,dir*(2+1.32*u),opacity,.67*dir,.63);
         this.bolt(x-d*2,y+.63,z,d*(3+u),.55,0,t,opacity);
       }
     }else if(id==='yun'){
-      const cx=big?x:p,r=big?2.23+.57*cos(phase*3):1.47;
+      const cx=big?x:p,r=moleculeRadius(m,a,big);
       if(big)this.ground(id,'vortex',cx,z,r*1.12,opacity,phase);
       else this.stamp(id,i?'field':'orb',cx,.91,z,dir*2.38*(.65+.35*u),opacity,phase*.35);
       if(i!==0){
         this.orbit(cx,.18,z,r,c,opacity,phase*2,.72);
         for(let j=0;j<6;j++){
-          const angle=j*tau/6+phase*2;
+          const angle=j*tau/6+(this.reduced?0:a*.168);
           this.stamp(id,'orb',cx+r*cos(angle),.82+.55*cos(angle*2),z+r*sin(angle),.48,opacity);
         }
       }
@@ -245,6 +269,12 @@ export class Specials extends SkillLayer{
     }
     if(kind==='fire_dragon'){
       const wave=t*11,k=ease((age+3)/14);
+      if(!this.reduced)for(const side of [-1,1]){
+        this.path(this.low?9:17,.25,side>0?0xff6422:0xffb332,.94,(v,u)=>{
+          const phase=wave-u*6;
+          v.set(x-d*3.91*u*k,y+.34*sin(phase)-u*.49,z+side*(.49+.37*cos(phase))*k);
+        });
+      }
       // The snout remains at the live hit volume. Coil the spine behind it.
       const turn=.73*dir;
       const bend=sin(wave)*.29;
@@ -262,6 +292,17 @@ export class Specials extends SkillLayer{
       this.bolt(x,y,z,.14,3.72,.39,t,.96);
       this.pool(x,z,1.32,c,.61);
       return true;
+    }
+    if(!this.reduced&&(kind==='molecular_orb'||kind==='memory_echo'||kind==='magnetic_blade'||kind==='flame_fist')){
+      for(const s of [-1,1]){
+        const phase=t*17,dy=.43*sin(phase)*s,dz=.43*cos(phase)*s;
+        if(kind==='molecular_orb')this.stamp(id,'orb',x,y+dy,z+dz,.38,.95);
+        if(kind==='memory_echo')this.stamp(id,'memory',x-d*(s===1?.79:1.33),y-.12,z+.25*s,1.16,.32,s*.16);
+        this.path(9,.099,c,.83,(v,u)=>{
+          const angle=phase-5.3*u,r=(.4+.19*u)*s;
+          v.set(x-d*min(age/60,.21)*u*abs(vx)/48,y+r*sin(angle),z+r*cos(angle));
+        });
+      }
     }
     const blade=id==='xiang',final=kind==='skyblade_final';
     const key=blade?(final?'final':'blade'):id==='min'?'memory':id==='fu'?'fist':

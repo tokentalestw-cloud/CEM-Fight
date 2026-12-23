@@ -124,11 +124,11 @@ export class Batch {
 export function vertexLighting(sun,flash,fog){
   return new T.ShaderMaterial({
     uniforms:{
-      sun:{value:sun.position},flash:{value:flash.position},
+      sun:{value:sun.position},flash:{value:flash.position},flashColor:{value:flash.color},
       density:{value:.027},intensity:{value:0},haze:{value:fog.color}
     },
     vertexShader:`
-      uniform vec3 sun, flash, haze;
+      uniform vec3 sun, flash, haze, flashColor;
       uniform float intensity,density;
       varying vec3 rgb;
       void main(){
@@ -139,7 +139,7 @@ export function vertexLighting(sun,flash,fog){
         float diffuse = max(0., dot(n,normalize(sun)));
         vec3 light = vec3(.32,.36,.48) + vec3(.83,.69,.49)*diffuse;
         vec3 toLight = flash-world.xyz;
-        light += vec3(1.,.55,.08)*intensity/(2.+dot(toLight,toLight));
+        light += flashColor*intensity/(2.+dot(toLight,toLight));
         float mist = 1.-exp(-density*density*view.z*view.z);
         rgb = sqrt(clamp(mix(instanceColor*light,haze,mist),0.,1.));
         gl_Position = projectionMatrix * view;

@@ -42,12 +42,13 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
           draw();
           ctx.drawImage(camera.gpuCanvas,0,0,844,390);
           ctx.drawImage(camera.overlay,0,0,844,390);
-          await window.saveShot(id+'-'+key,out.toDataURL('image/jpeg',.89).split(',')[1]);
           if(!baseline){
             if(!w.specials?.visibleArt(id))throw Error(id+' '+key+' missing artwork');
             maxCalls=Math.max(maxCalls,w.specials.calls);
           }
           if(gl.getError())throw Error(id+' '+key+' GPU error');
+          // Inspect the submitted frame before the asynchronous screenshot callback yields.
+          await window.saveShot(id+'-'+key,out.toDataURL('image/jpeg',.89).split(',')[1]);
           tested++;
         }
       }
